@@ -2086,3 +2086,5 @@ html.hm-night #hm .hm-note { background: #3B3736; color: #F4F2EE; }
 /* the i's reach: a finger's width round the small circle (44 px), so a tap near it opens the label, never the card behind */
 #hm .hm-i::before { content: ''; position: absolute; inset: -11px; border-radius: 50%; }
 #hm .hm-i.hm-i-nine::before { inset: -13px; }
+/* the book club's card is its own receipt: no title over it (the card keeps its name for screen readers) */
+#hm .hm-card[data-id="bookclub"] .hm-t { display: none; }
