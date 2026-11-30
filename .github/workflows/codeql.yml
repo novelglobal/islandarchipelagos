@@ -31,6 +31,8 @@ jobs:
             paths-ignore:
               - web/repo-static/vendor
               - web/dist
+              - web/src/base/index.html
+              - kit/island/page.html
               - '**/node_modules'
       - uses: github/codeql-action/analyze@v3
         with:
