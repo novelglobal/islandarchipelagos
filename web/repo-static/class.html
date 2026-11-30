@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Class</title>
+<link rel="icon" href="/iruk.svg" type="image/svg+xml">
+<style>
+@font-face { font-family: Plex; src: url(/vendor/fonts/ibm-plex-mono-latin-500-normal.woff2) format('woff2'); font-weight: 500; font-display: swap; }
+@font-face { font-family: Plex; src: url(/vendor/fonts/ibm-plex-mono-latin-600-normal.woff2) format('woff2'); font-weight: 600 700; font-display: swap; }
+@font-face { font-family: Pop; src: url(/vendor/fonts/poppins-latin-600-normal.woff2) format('woff2'); font-weight: 600; font-display: swap; }
+/* the class: one 80 mm column, as a slip is; black on bone, square keys, mono */
+:root { --bone: #F2EFE8; --ink: #111; --dim: #77736B; --rule: #CFCAC0; color-scheme: light; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: #E4E0D7; color: var(--ink); font: 500 13px/1.45 Plex, ui-monospace, monospace; -webkit-text-size-adjust: 100%; }
+main { width: min(100%, 420px); min-height: 100dvh; margin: 0 auto; padding: 52px 16px 40px; background: var(--bone); }
+button, input, textarea, select { font: inherit; color: inherit; }
+button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+h1 { margin: 0; font: 600 26px/1.05 Pop, sans-serif; letter-spacing: -.02em; }
+.when { margin: 4px 0 0; font-size: 11px; letter-spacing: .14em; color: var(--dim); }
+.cls[hidden] { display: none; }
+.cls { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 0; } .cls button { padding: 5px 9px; border: 1px solid var(--ink); background: none; font-size: 10.5px; letter-spacing: .1em; } .cls button[aria-pressed="true"] { background: var(--ink); color: var(--bone); }
+.tabs { display: grid; grid-template-columns: 1fr 1fr 1fr 44px; gap: 6px; margin: 16px 0 14px; position: sticky; top: 0; padding: 6px 0; background: var(--bone); z-index: 2; }
+.tabs button { min-height: 42px; border: 2px solid var(--ink); background: none; font-size: 11px; font-weight: 600; letter-spacing: .12em; }
+.tabs button[aria-pressed="true"] { background: var(--ink); color: var(--bone); }
+.tabs .lk { display: grid; place-items: center; padding: 0; } .tabs .lk svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; } .tabs .lk:disabled { cursor: default; border-color: var(--rule); }
+.row { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--rule); }
+.row .n { flex: 1; min-width: 0; } .row .sp { font-size: 10.5px; letter-spacing: .1em; color: var(--dim); }
+.row button.x { border: 0; background: none; font-size: 16px; padding: 0 4px; color: var(--dim); }
+.who { width: 100%; padding: 12px 0; border: 0; border-bottom: 1px solid var(--rule); background: none; text-align: left; font-size: 15px; display: flex; justify-content: space-between; }
+.who i { font-style: normal; font-size: 11px; letter-spacing: .1em; color: var(--dim); }
+.box { margin: 8px 0 14px; padding: 12px; border: 2px solid var(--ink); display: grid; gap: 8px; }
+.box input, .box textarea, .ed input, .ed textarea, .ed select { width: 100%; padding: 9px 10px; border: 1px solid var(--ink); border-radius: 0; background: #fff; }
+.go { min-height: 42px; border: 2px solid var(--ink); background: var(--ink); color: var(--bone); font-weight: 600; letter-spacing: .14em; font-size: 11px; }
+.alt { min-height: 36px; padding: 0 12px; border: 1px solid var(--ink); background: none; font-weight: 600; letter-spacing: .1em; font-size: 10.5px; }
+.acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.wk { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; margin: 0 0 12px; } .wk::-webkit-scrollbar { display: none; }
+.wk button { flex: none; min-width: 36px; height: 36px; border: 1px solid var(--ink); background: none; font-size: 11px; }
+.wk button[aria-pressed="true"] { background: var(--ink); color: var(--bone); } .wk button.now { box-shadow: inset 0 -4px 0 var(--ink); } .wk button.now[aria-pressed="true"] { box-shadow: inset 0 -4px 0 var(--bone); }
+.dots { display: flex; gap: 3px; flex-wrap: wrap; } .dots b { width: 10px; height: 10px; border: 1px solid var(--ink); } .dots b.on { background: var(--ink); }
+.it { padding: 12px 0; border-bottom: 1px solid var(--rule); }
+.it h3 { margin: 0 0 6px; font-size: 11px; letter-spacing: .14em; } .it p { margin: 0 0 8px; white-space: pre-line; }
+.it ul { list-style: none; margin: 0 0 8px; padding: 0; } .it li label { display: flex; gap: 8px; align-items: baseline; padding: 4px 0; }
+.it a { color: inherit; font-weight: 600; text-underline-offset: 3px; }
+.view { position: relative; aspect-ratio: 4 / 3; margin: 0 0 8px; border: 1px solid var(--ink); background: #fff; } .view iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.it .hid { opacity: .45; }
+.dt { width: 100%; padding: 12px 0; border: 0; border-bottom: 1px solid var(--rule); background: none; text-align: left; display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; }
+.dt b { font-size: 14px; } .dt span { grid-column: 2; grid-row: 1; font-size: 11px; color: var(--dim); } .dt i { font-style: normal; font-size: 10.5px; letter-spacing: .1em; color: var(--dim); }
+.ed { display: grid; gap: 6px; padding: 10px 0; border-bottom: 1px dashed var(--rule); }
+.ed .two { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.add { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
+.say { min-height: 1.4em; margin: 8px 0 0; font-size: 11px; letter-spacing: .12em; color: var(--dim); }
+.none { color: var(--dim); font-size: 11px; letter-spacing: .12em; padding: 16px 0; }
+.ok { font-weight: 600; letter-spacing: .12em; }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="nm">&nbsp;</h1>
+  <p class="when" id="when">&nbsp;</p>
+  <div class="cls" id="cls" hidden></div>
+  <nav class="tabs" id="tabs">
+    <button type="button" data-t="students" aria-pressed="true">STUDENTS</button>
+    <button type="button" data-t="content" aria-pressed="false">CONTENT</button>
+    <button type="button" data-t="dates" aria-pressed="false">DATES</button>
+    <button type="button" class="lk" id="lk" aria-label="Unlocked"></button>
+  </nav>
+  <section id="pane" aria-live="polite"></section>
+  <p class="say" id="say"></p>
+</main>
+<script src="/class.js"></script>
+<script src="/home-back.js" defer></script>
+</body>
+</html>

@@ -536,6 +536,13 @@
   }
   /* OPEN JOINING: while on (the pilot), a new island joins by itself the moment it asks, and its keeper gets their key; off, each waits for PAIR AN ISLAND here */
   let MESH_ON = false;
+  /* CLASS: novel.global's own class; locked, students see it; unlocked, it is the owner's to change (opened in this tab, with this key) */
+  async function classCard() { const c = el('section', { class: 'printer' }); let j = null; try { const r = await fetch('/api/class?own=1', { headers: { authorization: 'Bearer ' + KEY }, cache: 'no-store' }); j = r.ok ? await r.json() : null; } catch (e) { j = null; }
+    const d = (j && j.doc) || { locked: false, classes: [] }, n = d.classes.reduce((a, x) => a + x.students.length, 0);
+    c.append(el('h3', { text: 'CLASS' }), el('div', { class: 'hint', text: (d.locked ? 'LOCKED: STUDENTS SEE IT. ' : 'UNLOCKED: YOURS TO CHANGE. ') + d.classes.length + ' CLASSES · ' + n + ' STUDENTS' }),
+      el('div', { class: 'acts' }, el('a', { href: '/class', class: 'btn', text: 'OPEN', style: 'display:inline-block;padding:8px 14px;border:1px solid currentColor;text-decoration:none;color:inherit' }),
+        el('button', { type: 'button', class: d.locked ? 'on' : '', text: d.locked ? 'LOCKED' : 'UNLOCKED', onclick: async () => { d.locked = !d.locked; await fetch('/api/class', { method: 'POST', headers: { authorization: 'Bearer ' + KEY, 'content-type': 'application/json' }, body: JSON.stringify({ doc: d }) }); show('printers'); } })));
+    return c; }
   async function joinCard() { const st = await (await api('settings')).json(); MESH_ON = !!st.meshOn; const c = el('section', { class: 'printer' });
     c.append(el('h3', { text: 'OPEN JOINING' }), el('div', { class: 'note', text: st.openJoin ? 'ON: A NEW ISLAND JOINS BY ITSELF (UP TO 160), WITHOUT APPROVAL HERE. IT PRINTS ONLY ON ITS OWN PRINTER UNTIL IT IS MADE TWO-WAY.' : 'OFF: EACH NEW ISLAND WAITS FOR ITS CODE TO BE APPROVED BELOW.' }),
       el('div', { class: 'acts' }, el('button', { type: 'button', class: st.openJoin ? 'on' : '', text: st.openJoin ? 'OPEN JOINING ON' : 'OPEN JOINING OFF', onclick: async () => { await api('settings', { method: 'POST', body: JSON.stringify({ openJoin: !st.openJoin }) }); show('printers'); } })),
@@ -791,7 +798,7 @@
   }
 
   async function printers() { const r = await api('printers'); const { printers: list } = await r.json(); try { const st0 = await (await api('settings')).json(); BUILD = st0.builds ? JSON.parse(st0.builds) : {}; } catch (e) { BUILD = {}; }
-    main.replaceChildren(...head("Printers"), pairCard(list), await joinCard(), await codesCard(), await welcomeCard(), buildsCard(), ...list.map(printerCard)); }
+    main.replaceChildren(...head("Printers"), pairCard(list), await joinCard(), await classCard(), await codesCard(), await welcomeCard(), buildsCard(), ...list.map(printerCard)); }
   /* ───────── builds: what an island's keeper can change from their home. One choice an island (and one for islands with none of their
      own); CUSTOM opens the parts. A keeper only ever sees what is in theirs, and the site refuses the rest ───────── */
   const BPARTS = [['name', 'NAME'], ['pics', 'PICTURES'], ['links', 'CONNECTIONS'], ['cards', 'CARDS'], ['picks', 'PICKS'], ['passes', 'PASSES'], ['use', 'STAMPS'], ['gap', 'GAP'], ['gang', 'GANG'], ['joins', 'JOINS'], ['home', 'HOME']];

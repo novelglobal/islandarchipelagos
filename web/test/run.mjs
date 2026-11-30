@@ -1816,6 +1816,32 @@ if (run('paper')) try {
   await ctx.close();
 } catch (e) { results.push(`FAIL  section paper: ${e.message.split('\n')[0]}`); }
 
+// ───────── CLASS: a teacher's card. Played on a phone with no island: names in, species given, locked; a student opens their name
+// with their species and ticks this week; a week's words show, the hidden ones only while unlocked (ONLY=class) ─────────
+if (run('class')) try {
+  const ctx = await newCtx({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }); await wire(ctx, { nocode: true }); const page = await ctx.newPage(); watch(page, 'class');
+  await ctx.addInitScript(() => { try { localStorage.removeItem('da.hm.key'); sessionStorage.removeItem('da.admin'); } catch (e) { /* none */ } });
+  await page.goto('https://oan.test/class'); await page.waitForSelector('#pane'); await sleep(800);
+  const s0 = await page.evaluate(() => ({ tabs: [...document.querySelectorAll('#tabs [data-t]')].map(b => b.textContent).join(), lock: document.getElementById('lk').getAttribute('aria-label'), w: document.querySelector('main').getBoundingClientRect().width }));
+  /* this week as the course's first, so a week is open whatever the day */
+  await page.click('#tabs [data-t="dates"]'); const mon = await page.evaluate(() => { const t = new Date(new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Melbourne' }).format(new Date()) + 'T00:00:00Z'); return new Date(t - ((t.getUTCDay() + 6) % 7) * 864e5).toISOString().slice(0, 10); });
+  await page.fill('[data-f="start"]', mon); await page.dispatchEvent('[data-f="start"]', 'change'); await page.fill('[data-f="breaks"]', ''); await page.dispatchEvent('[data-f="breaks"]', 'change'); await sleep(200);
+  await page.click('#tabs [data-t="students"]'); await page.fill('#names', 'Ada, WOMBAT\nBo\nCy'); await page.click('[data-do="names"]'); await page.click('[data-do="give"]'); await sleep(200);
+  const sp = await page.evaluate(() => [...document.querySelectorAll('[data-k="sp"]')].map(i => i.value));
+  await page.click('#tabs [data-t="content"]'); await page.click('[data-add="text"]'); await page.fill('[data-k="t"]', 'Bring a printer.'); await page.dispatchEvent('[data-k="t"]', 'change');
+  await page.click('[data-add="text"]'); await page.locator('[data-k="t"]').nth(1).fill('Only for me.'); await page.dispatchEvent('[data-k="t"] >> nth=1', 'change'); await page.click('[data-hide="1"]'); await sleep(200);
+  await shot(page, 'class-edit.png');
+  await page.click('#lk'); await sleep(300); const content = await page.evaluate(() => document.getElementById('pane').textContent);
+  await page.click('#tabs [data-t="students"]'); await page.click('[data-who]'); await page.fill('#sp', 'koala'); await page.click('[data-do="in"]'); await sleep(200); const no = await page.textContent('#say');
+  await page.fill('#sp', 'wombat'); await page.click('[data-do="in"]'); await sleep(200); await page.click('[data-do="here"]'); await sleep(200);
+  const s1 = await page.evaluate(() => ({ ok: (document.querySelector('.ok') || {}).textContent || '', sp: /WOMBAT/.test(document.getElementById('pane').textContent), tick: (document.querySelector('[data-who] i') || {}).textContent }));
+  await shot(page, 'class-student.png');
+  check('CLASS (no island, on this phone): three tabs and a lock, 80 mm wide; names in with a species each; locked, a student opens their name with their species (the wrong one refused), ticks this week, and never sees a species; hidden content left out',
+    s0.tabs === 'STUDENTS,CONTENT,DATES' && s0.lock === 'UNLOCKED' && s0.w <= 420 && sp.length === 3 && sp[0] === 'WOMBAT' && sp.every(Boolean) && new Set(sp).size === 3 && /Bring a printer/.test(content) && !/Only for me/.test(content) && /NOT THAT SPECIES/.test(no) && /WEEK 1/.test(s1.ok) && !s1.sp && s1.tick === '✓',
+    JSON.stringify({ s0, sp, content: content.slice(0, 120), no, s1 }));
+  await ctx.close();
+} catch (e) { results.push(`FAIL  section class: ${e.message.split('\n')[0]}`); }
+
 // ───────── the book club: another island's hero card (ONLY=bookclub) ─────────
 if (run('bookclub')) try {
   const ctx = await newCtx({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }); await wire(ctx); const page = await ctx.newPage(); watch(page, 'bookclub');

@@ -579,7 +579,7 @@
   dotsAt(); addEventListener('resize', dotsAt);
   envDraw(); $('#hm-env').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b || b.getAttribute('aria-pressed') === 'true') return; beep(660, 0.05); envGo(b.dataset.env); });
   /* the cards as novel.global writes them on the approval page (CARDS): # a card, then its lines; the order they are written in */
-  var OPENS = /^(aura|paper|radio|kit|panel|bench|portfolio|press|research|unlock|stack:[a-z0-9-]{1,24})$/, KEYS = ['title', 'line', 'tag', 'island', 'opens', 'where', 'motion', 'art', 'size', 'sea'];
+  var OPENS = /^(aura|paper|radio|kit|panel|bench|portfolio|press|research|unlock|bookclub|class|stack:[a-z0-9-]{1,24})$/, KEYS = ['title', 'line', 'tag', 'island', 'opens', 'where', 'motion', 'art', 'size', 'sea'];
   var SZN = 0;
   /* THE WALL: each artwork whole on the screen, never cropped; swipe for the next, pinch or double tap to look closer.
      The only thing over it is its keys, and only the ones it has: PLAY (sound or motion), PRINT, SAVE */
@@ -1111,6 +1111,8 @@
   function devLocals() { var l = [{ id: 'species', g: 'dev', size: 'small', title: 'SPECIES LIST', opens: 'stack:species', skin: 'play', art: 'slot', pal: 6, motion: 'shadow', where: [-37.77, 144.96] },
       /* another island's hero card, as any island could build one on the archipelagos (bookclub.html) */
       { id: 'bookclub', g: 'dev', size: 'small', title: 'EFTPOS BOOK CLUB', opens: 'bookclub', skin: 'play', art: 'slot', pal: 1, pic: 'bookclub-card.svg', motion: 'shadow', where: [-37.8136, 144.9631] },
+      /* a teacher's card: a class's students, its weeks, what is due (class.html) */
+      { id: 'class', g: 'dev', size: 'small', title: 'CLASS', opens: 'class', skin: 'play', art: 'slot', pal: 1, pic: 'class-card.svg', motion: 'shadow', where: [-37.8136, 144.9631] },
       { id: 'tape', g: 'dev', size: 'small', title: 'NIGHT FIELD', opens: 'stack:tape', skin: 'play', art: 'slot', pal: 6, pic: 'tapes/night-field.svg', motion: 'shadow', where: [-37.8136, 144.9631] }];
     (store.get('da.tapes.v1', []) || []).slice(0, 3).forEach(function (t) { if (!t || !/^[\w-]{1,40}$/.test(t.id || '')) return; var ph = String((t.sp || {}).ph || ''); l.push({ id: 'tp-' + t.id.toLowerCase().replace(/[^a-z0-9-]/g, ''), g: 'dev', size: 'small', title: String(t.name || 'MIXTAPE').toUpperCase().slice(0, 24), opens: 'stack:tape', tp: t.id, skin: 'play', art: 'slot', pal: 6, pic: /^(https:\/\/|\/[^/])/.test(ph) ? ph : tapeArt(t), motion: 'shadow', where: [-37.8136, 144.9631] }); });
     if (DEV.sh || DEV.isle) return []; var q = DEV.q.toUpperCase(); return l.filter(function (o) { return !q || o.title.indexOf(q) >= 0; }); }
@@ -1286,6 +1288,7 @@
     if (c.opens === 'radio') return sheet(c.title, inFrame('studio?from=aura&only=radio' + (wired('radio', 'wish') ? '' : '&solo=1') + '#radio'));
     if (c.opens === 'paper') { location.href = '/paper'; return; }
     if (c.opens === 'bookclub') { location.href = '/bookclub'; return; }
+    if (c.opens === 'class') { location.href = '/class'; return; }
     if (c.opens === 'portfolio') { return sheet(c.title, inFrame('art?in=1&one=1')); }
     if (c.opens === 'press') return sheet(c.title, inFrame('studio?from=aura&only=print#print'));
     if (c.opens === 'research') return sheet(c.title, function (b) { var w = wired('wish', 'research'); inFrame('research?in=1' + (w ? '&wish=1' : '') + '#b')(b); var fr = xv.querySelector('iframe:not(.hm-air):not(.hm-warm)');
@@ -1750,6 +1753,9 @@
     { k: 'test', part: 'home', name: 'TEST', say: 'A copy to try changes on.',
       show: function (p, own, isle) { return own && !isle && ('test' in p || !!p.testOf); }, set: function (p) { return !!(p.test || p.testOf); }, badge: ikNo,
       pane: function (p) { return testKeep(p).replace(/^<p class="hm-h"[^>]*>TEST<\/p>/, ''); } },
+    { k: 'class', part: 'home', name: 'CLASS', say: 'Your class: students, weeks, dates.',
+      show: function (p) { return p.home !== undefined; }, set: function () { return !!HK.cls; }, badge: ikNo,
+      pane: function () { return '<div class="hm-row"><a class="hm-btn ik-go" href="/class">OPEN</a><button class="hm-btn' + (HK.cls === 'locked' ? ' on' : '') + '" data-clk aria-pressed="' + (HK.cls === 'locked') + '">' + (HK.cls === 'locked' ? 'LOCKED' : 'UNLOCKED') + '</button></div>'; } },
     { k: 'radio', part: 'home', name: 'RADIO', say: 'Where your radio listens.',
       show: function (p) { return p.home !== undefined; }, set: function (p) { return !!(p.home && p.home.radio); }, badge: ikNo,
       pane: function (p) { var r = (p.home || {}).radio || null, w = HK.rat || r, km = (w && w.km) || 3;
@@ -1767,7 +1773,7 @@
           (on.length ? '<div class="hm-row"><button class="hm-btn" data-bkall title="Every book on the site">ALL</button></div>' : ''); } }
   ];
   var MYCODE = function () { return store.get('da.who.ok', 0) ? store.get('da.who', '') : ''; };
-  var IK_ORD = ['build', 'name', 'pics', 'home', 'radio', 'books', 'passes', 'cards', 'use', 'picks', 'gang', 'links', 'gap', 'printer', 'test'];
+  var IK_ORD = ['build', 'name', 'pics', 'home', 'class', 'radio', 'books', 'passes', 'cards', 'use', 'picks', 'gang', 'links', 'gap', 'printer', 'test'];
   /* the next good thing to do on it, shown as a small sun */
   function ikNext(p, has) { var l = (p.home || {}).label || {};
     if (has('pics') && !(p.pics || []).length) return 'pics';
@@ -1777,7 +1783,7 @@
   function ikSeed(s) { var h = 2166136261; s = String(s || 'island'); for (var i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); h = h || 7;
     return function () { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; return (h >>> 0) / 4294967296; }; }
   /* where each thing stands on the island drawing (isle-art.js, ISLE.AT), as a share of the scene, so the keys sit on the things */
-  var IK_AT = { use: [125, 7, 1], home: [113, 29], cards: [145, 43], picks: [97, 50], printer: [196, 36, 1], pics: [229, 47], gang: [171, 52], passes: [136, 80], links: [40, 90], gap: [284, 18], test: [292, 84], radio: [-52, 24], books: [376, 48] };
+  var IK_AT = { use: [125, 7, 1], home: [113, 29], cards: [145, 43], picks: [97, 50], printer: [196, 36, 1], pics: [229, 47], gang: [171, 52], passes: [136, 80], links: [40, 90], gap: [284, 18], test: [292, 84], radio: [-52, 24], books: [376, 48], class: [-90, 64] };
   var ikPos = function (k) { var a = IK_AT[k] || [160, 40]; return 'left:' + ((a[0] + 120) / 5.6).toFixed(2) + '%;top:' + ((a[1] + 30) / 1.4).toFixed(2) + '%'; };
   /* the cards' own painter (card-art.js), for a code or a key kept as a picture; fetched when the menu opens */
   var ARTQ = null; function needArt(cb) { if (window.CARDART) return cb && cb(); if (ARTQ) { if (cb) ARTQ.push(cb); return; } ARTQ = cb ? [cb] : [];
@@ -1861,6 +1867,10 @@
       if (HK.at === 'books' && !HK.shelf && !HK.shelfQ) { HK.shelfQ = 1; fetch('/api/book?list=1').then(function (r) { return r.json(); }).then(function (j) { HK.shelfQ = 0; if (j && j.ids) { HK.shelf = { ids: j.ids, all: j.all }; fill(p); } }, function () { HK.shelfQ = 0; }); }
       $$('[data-bk]', box).forEach(function (b) { b.addEventListener('click', function () { var l = ((p.home || {}).books || []).slice(), id = +b.dataset.bk, i = l.indexOf(id); if (i >= 0) l.splice(i, 1); else l.push(id); beep(i >= 0 ? 440 : 660, 0.04); post({ home: { books: l } }); }); });
       var ba = $('[data-bkall]', box); if (ba) ba.addEventListener('click', function () { beep(440, 0.05); post({ home: { books: [] } }); });
+      /* CLASS: locked, students see it; unlocked, it is yours to change */
+      if (HK.at === 'class' && HK.clsAt !== key) { HK.clsAt = key; fetch('/api/class?own=1', { headers: { authorization: 'Bearer ' + key }, cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j && j.own) { HK.clsDoc = j.doc; HK.cls = j.doc && j.doc.locked ? 'locked' : 'open'; fill(p); } }, function () {}); }
+      var clk = $('[data-clk]', box); if (clk) clk.addEventListener('click', function () { var d = HK.clsDoc || { classes: [] }; d.locked = HK.cls !== 'locked'; beep(d.locked ? 660 : 440, 0.05);
+        fetch('/api/class', { method: 'POST', headers: { authorization: 'Bearer ' + key, 'content-type': 'application/json' }, body: JSON.stringify({ doc: d }) }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j && j.doc) { HK.clsDoc = j.doc; HK.cls = j.doc.locked ? 'locked' : 'open'; fill(p); } }); });
       /* RADIO: a centre from this phone, how far, the place and whose Country; held here until SAVE */
       var rw = function (o) { HK.rat = Object.assign({}, HK.rat || (p.home || {}).radio || { km: 3 }, o); fill(p); };
       var rh = $('[data-rhere]', box); if (rh) rh.addEventListener('click', function () { if (!navigator.geolocation) { rh.textContent = '×'; return; } rh.textContent = '· · ·';

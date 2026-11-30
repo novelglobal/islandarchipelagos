@@ -64,10 +64,14 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS cardpics (card TEXT NOT NULL, slot INTEGER NOT NULL, type TEXT NOT NULL, bytes INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (card, slot))`,
   `CREATE TABLE IF NOT EXISTS cardset (card TEXT PRIMARY KEY, speed REAL, shade REAL)`,
   `CREATE TABLE IF NOT EXISTS tapes (id TEXT PRIMARY KEY, who TEXT, name TEXT NOT NULL, type TEXT NOT NULL, bytes INTEGER NOT NULL, at INTEGER NOT NULL)`,
+  /* CLASS: an island's classes (one document), a student's week ticked, and the code or island a student linked */
+  `CREATE TABLE IF NOT EXISTS classes (isle TEXT PRIMARY KEY, doc TEXT NOT NULL, at INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS class_marks (isle TEXT NOT NULL, cls TEXT NOT NULL, sid TEXT NOT NULL, week INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (isle, cls, sid, week))`,
+  `CREATE TABLE IF NOT EXISTS class_links (isle TEXT NOT NULL, cls TEXT NOT NULL, sid TEXT NOT NULL, link TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (isle, cls, sid))`,
 ];
 /* SCHEMA_V: the database's version. Raise it by one whenever a table or a column is added below: each database (the live one and the
    preview's) then makes the changes once and keeps the number, and every start after is one read */
-const SCHEMA_V = 24;
+const SCHEMA_V = 25;
 const readied = new WeakMap();
 function ready(db) {
   if (!readied.has(db)) readied.set(db, (async () => {
@@ -1464,6 +1468,79 @@ async function bookThrough(url, env, ctx) {
   const n = pages.length, p0 = Math.max(1, Math.min(1e6, Math.round(+q.get('p') || 1))), p = ((p0 - 1) % n) + 1;
   return json({ b: bi, books: L.length, all: L.map(x => x[1] + ' · ' + x[2]), ids: L.map(x => x[0]), title: bk[1], author: bk[2], year: bk[3], review: p === 1 ? bk[4] : '', p, of: n, text: pages[p - 1] });
 }
+/* ───────── CLASS (/class): a teacher's card on their island. Up to four classes at once, each its students, its weeks and what each
+   week holds, and its dates (what is due). Locked, students see names, the week's content and the dates; each opens their own name with
+   their species, ticks this week only, and can link their print code or their ghost island. Unlocked, it is the owner's to edit. The
+   species are never shown to anyone but the owner ───────── */
+const CLS = { classes: 4, students: 60, weeks: 20, items: 12, dates: 20, file: 15 * 1024 * 1024 };
+const clsTxt = (v, n) => typeof v === 'string' ? v.replace(/\r/g, '').trim().slice(0, n) : '';
+const clsDay = v => /^\d{4}-\d{2}-\d{2}$/.test(v || '') && !isNaN(Date.parse(v)) ? v : '';
+const clsUrl = v => typeof v === 'string' && /^(https:\/\/[^\s"<>]{3,500}|\/api\/class\/file\/[a-z0-9-]{1,40}\/[a-z0-9]{8,16})$/.test(v) ? v : '';
+const clsId = (v, d) => typeof v === 'string' && /^[a-z0-9]{1,12}$/.test(v) ? v : d;
+/* one week's items: words, a checklist, a link, a file (a PDF or Google Slides), a book from the book club */
+const clsItem = it => { if (!it || typeof it !== 'object') return null; const k = ['text', 'list', 'link', 'file', 'book'].includes(it.k) ? it.k : null; if (!k) return null;
+  const o = { k, t: clsTxt(it.t, k === 'text' ? 3000 : 120), ...(it.hide ? { hide: true } : {}) };
+  if (k === 'list') o.l = (Array.isArray(it.l) ? it.l : []).map(x => clsTxt(x, 160)).filter(Boolean).slice(0, 20);
+  if (k === 'link' || k === 'file') { o.u = clsUrl(it.u); if (!o.u) return null; }
+  if (k === 'book') { o.a = clsTxt(it.a, 80); if (!o.t) return null; }
+  return k === 'text' && !o.t ? null : o; };
+const clsOne = (c, i) => { c = c && typeof c === 'object' ? c : {};
+  const students = (Array.isArray(c.students) ? c.students : []).map((s, j) => s && typeof s === 'object' && clsTxt(s.name, 60) ? { id: clsId(s.id, 's' + j), name: clsTxt(s.name, 60), sp: clsTxt(s.sp, 40).toUpperCase() } : null).filter(Boolean).slice(0, CLS.students);
+  const weeks = Math.max(1, Math.min(CLS.weeks, Math.round(+c.weeks) || 12)), content = {};
+  for (let w = 1; w <= weeks; w++) { const l = (c.content && Array.isArray(c.content[w]) ? c.content[w] : []).map(clsItem).filter(Boolean).slice(0, CLS.items); if (l.length) content[w] = l; }
+  const dates = (Array.isArray(c.dates) ? c.dates : []).map(d => d && typeof d === 'object' && clsTxt(d.t, 120) ? { t: clsTxt(d.t, 120), due: clsDay(d.due), w: clsTxt(d.w, 12), r: clsTxt(d.r, 3000), u: clsUrl(d.u) } : null).filter(Boolean).slice(0, CLS.dates);
+  return { id: clsId(c.id, 'c' + i), name: clsTxt(c.name, 80) || 'CLASS', start: clsDay(c.start), weeks, breaks: (Array.isArray(c.breaks) ? c.breaks : []).map(clsDay).filter(Boolean).slice(0, 6), students, content, dates }; };
+const clsDoc = d => { d = d && typeof d === 'object' ? d : {}; const classes = (Array.isArray(d.classes) ? d.classes : []).slice(0, CLS.classes).map(clsOne);
+  return { locked: !!d.locked, classes }; };
+/* the teaching week a day falls in: weeks run Monday to Sunday from the start; a break week (its Monday listed) is not counted */
+const clsMonday = s => { const t = Date.parse(s + 'T00:00:00Z'), d = new Date(t).getUTCDay(); return t - ((d + 6) % 7) * DAY; };
+function clsWeekOf(c, day) { if (!c.start) return 0; const t = Date.parse(day + 'T00:00:00Z'), m0 = clsMonday(c.start), br = new Set(c.breaks.map(b => clsMonday(b)));
+  if (t < Date.parse(c.start + 'T00:00:00Z')) return 0; let n = 0;
+  for (let m = m0; n < c.weeks; m += 7 * DAY) { if (br.has(m)) { if (t >= m && t < m + 7 * DAY) return 0; continue; } n++; if (t >= m && t < m + 7 * DAY) return n; } return 0; }
+/* each class's weeks as days: week n's Monday, and the last day the course runs */
+function clsCal(c) { if (!c.start) return { days: [], end: '' }; const br = new Set(c.breaks.map(b => clsMonday(b))), out = []; let m = clsMonday(c.start);
+  while (out.length < c.weeks) { if (!br.has(m)) out.push(new Date(m).toISOString().slice(0, 10)); m += 7 * DAY; }
+  return { days: out, end: out.length ? new Date(Date.parse(out[out.length - 1]) + 4 * DAY).toISOString().slice(0, 10) : '' }; }
+/* who may change a class: the island's keeper by their key, or the approval page for novel.global's own */
+async function clsOwner(db, env, req) { const k = bearer(req); if (!k) return null; if (env.ADMIN_KEY && await same(k, env.ADMIN_KEY)) return 'novelglobal';
+  if (!/^[A-Za-z0-9_-]{16,64}$/.test(k)) return null; const p = await db.prepare('SELECT id FROM printers WHERE owner = ?').bind(await sha256(k)).first(); return p ? p.id : null; }
+const clsGet = async (db, isle) => { const r = await db.prepare('SELECT doc FROM classes WHERE isle = ?').bind(isle).first(); return r ? clsDoc(jsonOf(r.doc) || {}) : null; };
+/* what anyone sees: names without species, the week's content but not what is hidden, the dates */
+const clsPublic = (d, day) => ({ locked: true, classes: d.classes.map(c => ({ id: c.id, name: c.name, start: c.start, weeks: c.weeks, breaks: c.breaks, ...clsCal(c), now: clsWeekOf(c, day),
+  students: c.students.map(s => ({ id: s.id, name: s.name })), content: Object.fromEntries(Object.entries(c.content).map(([w, l]) => [w, l.filter(i => !i.hide)]).filter(([, l]) => l.length)), dates: c.dates })) });
+async function classApi(req, env, url, db, ctx) {
+  const p = url.pathname.split('/').filter(Boolean).slice(2), m = req.method, day = melDay();
+  /* a file kept for a class: a PDF its owner put up */
+  if (p[0] === 'file' && m === 'GET') { if (!env.MEDIA || !/^[a-z0-9-]{1,40}$/.test(p[1] || '') || !/^[a-z0-9]{8,16}$/.test(p[2] || '')) return fail(404, 'not found');
+    const o = await env.MEDIA.get(`class/${p[1]}/${p[2]}.pdf`); if (!o) return fail(404, 'not found');
+    return new Response(o.body, { headers: { 'content-type': 'application/pdf', 'content-disposition': 'inline', 'cache-control': 'public, max-age=86400', 'x-content-type-options': 'nosniff' } }); }
+  if (p[0] === 'file' && m === 'POST') { const isle = await clsOwner(db, env, req); if (!isle) return fail(401, 'key'); if (!env.MEDIA) return fail(503, 'no store');
+    const b = new Uint8Array(await req.arrayBuffer()); if (!b.length || b.length > CLS.file) return fail(400, 'size'); if (String.fromCharCode(...b.slice(0, 5)) !== '%PDF-') return fail(400, 'pdf');
+    const id = rid(12).toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 12).padEnd(8, '0'); await env.MEDIA.put(`class/${isle}/${id}.pdf`, b, { httpMetadata: { contentType: 'application/pdf' } });
+    return json({ u: `/api/class/file/${isle}/${id}` }, 201); }
+  /* a student opens their name: their species, then this week ticked (only this week), and a code or a ghost island linked if they like */
+  if (p[0] === 'in' && m === 'POST') { if (await tooMany(db, env, req, 'class', 30, 10 * 60e3)) return fail(429, 'slow down');
+    const b = await body(req, 4096), isle = /^[a-z0-9-]{1,40}$/.test(b.isle || '') ? b.isle : 'novelglobal', d = await clsGet(db, isle); if (!d || !d.locked) return fail(404, 'no class');
+    const c = d.classes.find(x => x.id === b.c), s = c && c.students.find(x => x.id === b.s); if (!s) return fail(404, 'not found');
+    if (!s.sp || String(b.sp || '').trim().toUpperCase().replace(/\s+/g, ' ') !== s.sp) return fail(403, 'species');
+    const wk = clsWeekOf(c, day), t = now(), ops = [];
+    if (b.here && wk) ops.push(db.prepare('INSERT OR IGNORE INTO class_marks (isle, cls, sid, week, at) VALUES (?, ?, ?, ?, ?)').bind(isle, c.id, s.id, wk, t));
+    const link = typeof b.link === 'string' ? b.link.trim() : null; if (link !== null) { const ok = /^(?:[A-HJ-NP-Z2-9]{3}|[A-HJ-NP-Z2-9]{6})$/i.test(link) || JOIN_ID.test(link) || link === '';
+      if (!ok) return fail(400, 'link'); ops.push(link ? db.prepare('INSERT INTO class_links (isle, cls, sid, link, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(isle, cls, sid) DO UPDATE SET link = excluded.link, at = excluded.at').bind(isle, c.id, s.id, link.toUpperCase() === link || /^[a-z]/.test(link) ? link : link.toUpperCase(), t) : db.prepare('DELETE FROM class_links WHERE isle = ? AND cls = ? AND sid = ?').bind(isle, c.id, s.id)); }
+    if (ops.length) await db.batch(ops);
+    const { results } = await db.prepare('SELECT week FROM class_marks WHERE isle = ? AND cls = ? AND sid = ? ORDER BY week').bind(isle, c.id, s.id).all(), ln = await db.prepare('SELECT link FROM class_links WHERE isle = ? AND cls = ? AND sid = ?').bind(isle, c.id, s.id).first();
+    return json({ ok: true, now: wk, here: results.map(r => r.week), link: ln ? ln.link : '' }); }
+  if (p.length) return fail(404, 'not found');
+  /* the owner: the whole of it, species and who came which week; and the changes */
+  const own = await clsOwner(db, env, req);
+  if (m === 'POST') { if (!own) return fail(401, 'key'); const b = await body(req, 400e3), doc = clsDoc(b.doc);
+    await db.prepare('INSERT INTO classes (isle, doc, at) VALUES (?, ?, ?) ON CONFLICT(isle) DO UPDATE SET doc = excluded.doc, at = excluded.at').bind(own, JSON.stringify(doc), now()).run(); }
+  if (own && (m === 'POST' || url.searchParams.get('own') === '1')) { const d = (await clsGet(db, own)) || { locked: false, classes: [] };
+    const { results: mk } = await db.prepare('SELECT cls, sid, week FROM class_marks WHERE isle = ?').bind(own).all(), { results: lk } = await db.prepare('SELECT cls, sid, link FROM class_links WHERE isle = ?').bind(own).all();
+    return json({ own: true, isle: own, doc: d, cal: d.classes.map(c => ({ ...clsCal(c), now: clsWeekOf(c, day) })), marks: mk, links: lk }); }
+  const isle = /^[a-z0-9-]{1,40}$/.test(url.searchParams.get('isle') || '') ? url.searchParams.get('isle') : 'novelglobal', d = await clsGet(db, isle);
+  return json(d && d.locked && d.classes.length ? { isle, ...clsPublic(d, day) } : { isle, locked: false });
+}
 /* ───────── the book club (another island's card, /bookclub): a hundred titles a genre from Open Library, most printed first (it changes
    slowly, so each list is kept a month); a book's preview (its description and first line); a book a list names, looked up. Each answer
    is kept (R2), so the club opens at once after the first ask, and an island keeps the lists on its shelf ───────── */
@@ -2073,6 +2150,7 @@ async function api(req, env, url, ctx) {
   if (url.pathname === '/api/c' && req.method === 'GET') return cartFor(env, url);
   const db = dbOf(env); if (!db) return fail(503, 'no database');
   if (url.pathname === '/api/bookclub' && req.method === 'GET') return clubThrough(req, env, url, db, ctx);
+  if (url.pathname === '/api/class' || url.pathname.startsWith('/api/class/')) return classApi(req, env, url, db, ctx);
   await ready(db); if (Math.random() < 0.05) await tidy(db, env);
   const p = url.pathname.replace(/^\/api\//, '').split('/').filter(Boolean).map(decodeURIComponent); const m = req.method;
   if (p[0] === 'stories' && !p[1] && m === 'GET') return listStories(db, url);
