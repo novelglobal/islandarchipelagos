@@ -1,0 +1,11 @@
+{
+  "name": "islandarchipelagos",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": { "version": "22" },
+    "ghcr.io/devcontainers/features/go:1": { "version": "1.23" }
+  },
+  "postCreateCommand": "cd web && npm ci && npx playwright install --with-deps chromium && cd ../spec && npm ci",
+  "forwardPorts": [8787],
+  "customizations": { "codespaces": { "openFiles": ["README.md"] } }
+}

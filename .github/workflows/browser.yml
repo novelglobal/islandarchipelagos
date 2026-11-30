@@ -1,0 +1,48 @@
+name: browser
+# the whole browser suite (web/test/run.mjs): every staging push, or by hand. It reports; it never fails the build
+on:
+  push:
+    branches: [staging]
+  workflow_dispatch:
+    inputs:
+      only:
+        description: 'Groups to run, e.g. class,home (empty: all)'
+        required: false
+permissions:
+  contents: read
+concurrency:
+  group: browser-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    continue-on-error: true
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: node build.mjs
+      - name: run
+        env:
+          ONLY: ${{ inputs.only }}
+        run: |
+          set +e
+          node test/run.mjs > run.log 2>&1
+          code=$?
+          { echo '### browser'; echo; grep -a -E '^(FAIL|[0-9]+/[0-9]+ passed)' run.log | sed 's/^/    /'; } >> "$GITHUB_STEP_SUMMARY"
+          exit $code
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-${{ github.sha }}
+          path: |
+            web/run.log
+            web/test/shots
+          retention-days: 14
