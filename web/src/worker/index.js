@@ -1482,14 +1482,16 @@ const clsItem = it => { if (!it || typeof it !== 'object') return null; const k 
   const o = { k, t: clsTxt(it.t, k === 'text' ? 3000 : 120), ...(it.hide ? { hide: true } : {}) };
   if (k === 'list') o.l = (Array.isArray(it.l) ? it.l : []).map(x => clsTxt(x, 160)).filter(Boolean).slice(0, 20);
   if (k === 'link' || k === 'file') { o.u = clsUrl(it.u); if (!o.u) return null; }
-  if (k === 'book') { o.a = clsTxt(it.a, 80); if (!o.t) return null; }
+  if (k === 'book') { o.a = clsTxt(it.a, 80); const bu = clsUrl(it.u); if (bu) o.u = bu; if (!o.t) return null; }
   return k === 'text' && !o.t ? null : o; };
 const clsOne = (c, i) => { c = c && typeof c === 'object' ? c : {};
   const students = (Array.isArray(c.students) ? c.students : []).map((s, j) => s && typeof s === 'object' && clsTxt(s.name, 60) ? { id: clsId(s.id, 's' + j), name: clsTxt(s.name, 60), sp: clsTxt(s.sp, 40).toUpperCase() } : null).filter(Boolean).slice(0, CLS.students);
   const weeks = Math.max(1, Math.min(CLS.weeks, Math.round(+c.weeks) || 12)), content = {};
   for (let w = 1; w <= weeks; w++) { const l = (c.content && Array.isArray(c.content[w]) ? c.content[w] : []).map(clsItem).filter(Boolean).slice(0, CLS.items); if (l.length) content[w] = l; }
   const dates = (Array.isArray(c.dates) ? c.dates : []).map(d => d && typeof d === 'object' && clsTxt(d.t, 120) ? { t: clsTxt(d.t, 120), due: clsDay(d.due), w: clsTxt(d.w, 12), r: clsTxt(d.r, 3000), u: clsUrl(d.u) } : null).filter(Boolean).slice(0, CLS.dates);
-  return { id: clsId(c.id, 'c' + i), name: clsTxt(c.name, 80) || 'CLASS', start: clsDay(c.start), weeks, breaks: (Array.isArray(c.breaks) ? c.breaks : []).map(clsDay).filter(Boolean).slice(0, 6), students, content, dates }; };
+  const wk = {}; for (let w = 1; w <= weeks; w++) { const x = c.wk && c.wk[w]; if (!x || typeof x !== 'object') continue; const n = clsTxt(x.n, 40), code = clsTxt(x.code, 24).toUpperCase().replace(/\s+/g, ' '), read = clsTxt(x.read, 300), copy = clsTxt(x.copy, 1500), chal = clsTxt(x.chal, 600);
+    if (n || code || read || copy || chal) wk[w] = { ...(n ? { n } : {}), ...(code ? { code } : {}), ...(read ? { read } : {}), ...(copy ? { copy } : {}), ...(chal ? { chal } : {}) }; }
+  return { id: clsId(c.id, 'c' + i), name: clsTxt(c.name, 80) || 'CLASS', start: clsDay(c.start), weeks, wk, breaks: (Array.isArray(c.breaks) ? c.breaks : []).map(clsDay).filter(Boolean).slice(0, 6), students, content, dates }; };
 const clsDoc = d => { d = d && typeof d === 'object' ? d : {}; const classes = (Array.isArray(d.classes) ? d.classes : []).slice(0, CLS.classes).map(clsOne);
   return { locked: !!d.locked, classes }; };
 /* the teaching week a day falls in: weeks run Monday to Sunday from the start; a break week (its Monday listed) is not counted */
@@ -1506,7 +1508,8 @@ async function clsOwner(db, env, req) { const k = bearer(req); if (!k) return nu
   if (!/^[A-Za-z0-9_-]{16,64}$/.test(k)) return null; const p = await db.prepare('SELECT id FROM printers WHERE owner = ?').bind(await sha256(k)).first(); return p ? p.id : null; }
 const clsGet = async (db, isle) => { const r = await db.prepare('SELECT doc FROM classes WHERE isle = ?').bind(isle).first(); return r ? clsDoc(jsonOf(r.doc) || {}) : null; };
 /* what anyone sees: names without species, the week's content but not what is hidden, the dates */
-const clsPublic = (d, day) => ({ locked: true, classes: d.classes.map(c => ({ id: c.id, name: c.name, start: c.start, weeks: c.weeks, breaks: c.breaks, ...clsCal(c), now: clsWeekOf(c, day),
+const clsPublic = (d, day) => ({ locked: true, classes: d.classes.filter(c => c.students.length).map(c => ({ id: c.id, name: c.name, start: c.start, weeks: c.weeks, breaks: c.breaks, ...clsCal(c), now: clsWeekOf(c, day),
+  wk: Object.fromEntries(Object.entries(c.wk || {}).map(([w, x]) => { const { code, ...o } = x; return [w, { ...o, ...(code ? { lock: true } : {}) }]; })),
   students: c.students.map(s => ({ id: s.id, name: s.name })), content: Object.fromEntries(Object.entries(c.content).map(([w, l]) => [w, l.filter(i => !i.hide)]).filter(([, l]) => l.length)), dates: c.dates })) });
 async function classApi(req, env, url, db, ctx) {
   const p = url.pathname.split('/').filter(Boolean).slice(2), m = req.method, day = melDay();
@@ -1524,6 +1527,7 @@ async function classApi(req, env, url, db, ctx) {
     const c = d.classes.find(x => x.id === b.c), s = c && c.students.find(x => x.id === b.s); if (!s) return fail(404, 'not found');
     if (!s.sp || String(b.sp || '').trim().toUpperCase().replace(/\s+/g, ' ') !== s.sp) return fail(403, 'species');
     const wk = clsWeekOf(c, day), t = now(), ops = [];
+    const wcode = (c.wk && c.wk[wk] && c.wk[wk].code) || ''; if (b.here && wk && wcode && String(b.code || '').trim().toUpperCase().replace(/\s+/g, ' ') !== wcode) return fail(403, 'code');
     if (b.here && wk) ops.push(db.prepare('INSERT OR IGNORE INTO class_marks (isle, cls, sid, week, at) VALUES (?, ?, ?, ?, ?)').bind(isle, c.id, s.id, wk, t));
     const link = typeof b.link === 'string' ? b.link.trim() : null; if (link !== null) { const ok = /^(?:[A-HJ-NP-Z2-9]{3}|[A-HJ-NP-Z2-9]{6})$/i.test(link) || JOIN_ID.test(link) || link === '';
       if (!ok) return fail(400, 'link'); ops.push(link ? db.prepare('INSERT INTO class_links (isle, cls, sid, link, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(isle, cls, sid) DO UPDATE SET link = excluded.link, at = excluded.at').bind(isle, c.id, s.id, link.toUpperCase() === link || /^[a-z]/.test(link) ? link : link.toUpperCase(), t) : db.prepare('DELETE FROM class_links WHERE isle = ? AND cls = ? AND sid = ?').bind(isle, c.id, s.id)); }
@@ -1539,7 +1543,7 @@ async function classApi(req, env, url, db, ctx) {
     const { results: mk } = await db.prepare('SELECT cls, sid, week FROM class_marks WHERE isle = ?').bind(own).all(), { results: lk } = await db.prepare('SELECT cls, sid, link FROM class_links WHERE isle = ?').bind(own).all();
     return json({ own: true, isle: own, doc: d, cal: d.classes.map(c => ({ ...clsCal(c), now: clsWeekOf(c, day) })), marks: mk, links: lk }); }
   const isle = /^[a-z0-9-]{1,40}$/.test(url.searchParams.get('isle') || '') ? url.searchParams.get('isle') : 'novelglobal', d = await clsGet(db, isle);
-  return json(d && d.locked && d.classes.length ? { isle, ...clsPublic(d, day) } : { isle, locked: false });
+  return json(d && d.locked && d.classes.some(c => c.students.length) ? { isle, ...clsPublic(d, day) } : { isle, locked: false });
 }
 /* ───────── the book club (another island's card, /bookclub): a hundred titles a genre from Open Library, most printed first (it changes
    slowly, so each list is kept a month); a book's preview (its description and first line); a book a list names, looked up. Each answer

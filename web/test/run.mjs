@@ -1819,26 +1819,40 @@ if (run('paper')) try {
 // ───────── CLASS: a teacher's card. Played on a phone with no island: names in, species given, locked; a student opens their name
 // with their species and ticks this week; a week's words show, the hidden ones only while unlocked (ONLY=class) ─────────
 if (run('class')) try {
-  const ctx = await newCtx({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }); await wire(ctx, { nocode: true }); const page = await ctx.newPage(); watch(page, 'class');
+  const ctx = await newCtx({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }); await wire(ctx, { nocode: true }); const page = await ctx.newPage(); watch(page, 'class'); const sent = [];
   await ctx.addInitScript(() => { try { localStorage.removeItem('da.hm.key'); sessionStorage.removeItem('da.admin'); } catch (e) { /* none */ } });
+  await page.route(u => new URL(u).pathname === '/api/stories', r => { sent.push(JSON.parse(r.request().postData())); return r.fulfill({ json: { ok: true } }); });
   await page.goto('https://oan.test/class'); await page.waitForSelector('#pane'); await sleep(800);
   const s0 = await page.evaluate(() => ({ tabs: [...document.querySelectorAll('#tabs [data-t]')].map(b => b.textContent).join(), lock: document.getElementById('lk').getAttribute('aria-label'), w: document.querySelector('main').getBoundingClientRect().width }));
+  /* a second class, taken away, and back by UNDO */
+  await page.click('[data-cadd]'); await page.once('dialog', d => d.accept()); await page.click('[data-do="cdel"]'); await sleep(200); const gone = await page.evaluate(() => document.querySelectorAll('#cls [data-c]').length);
+  await page.click('#say [data-undo]'); await sleep(200); const back = await page.evaluate(() => document.querySelectorAll('#cls [data-c]').length);
+  await page.click('#cls [data-c="0"]');
   /* this week as the course's first, so a week is open whatever the day */
   await page.click('#tabs [data-t="dates"]'); const mon = await page.evaluate(() => { const t = new Date(new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Melbourne' }).format(new Date()) + 'T00:00:00Z'); return new Date(t - ((t.getUTCDay() + 6) % 7) * 864e5).toISOString().slice(0, 10); });
   await page.fill('[data-f="start"]', mon); await page.dispatchEvent('[data-f="start"]', 'change'); await page.fill('[data-f="breaks"]', ''); await page.dispatchEvent('[data-f="breaks"]', 'change'); await sleep(200);
-  await page.click('#tabs [data-t="students"]'); await page.fill('#names', 'Ada, WOMBAT\nBo\nCy'); await page.click('[data-do="names"]'); await page.click('[data-do="give"]'); await sleep(200);
+  await page.click('#tabs [data-t="students"]'); await page.fill('#names', 'Ada, wombat\nBo\nCy'); await page.click('[data-do="names"]'); await page.click('[data-do="give"]'); await sleep(200);
   const sp = await page.evaluate(() => [...document.querySelectorAll('[data-k="sp"]')].map(i => i.value));
-  await page.click('#tabs [data-t="content"]'); await page.click('[data-add="text"]'); await page.fill('[data-k="t"]', 'Bring a printer.'); await page.dispatchEvent('[data-k="t"]', 'change');
+  /* week 1: its name, its code, its reading; words shown and words hidden; a PDF on this phone, drawn as pages */
+  await page.click('#tabs [data-t="content"]'); await page.fill('[data-wf="n"]', 'Kelp'); await page.dispatchEvent('[data-wf="n"]', 'change'); await page.fill('[data-wf="code"]', 'tide'); await page.dispatchEvent('[data-wf="code"]', 'change');
+  await page.fill('[data-wf="read"]', 'Chapter one of the book.'); await page.dispatchEvent('[data-wf="read"]', 'change');
+  await page.click('[data-add="text"]'); await page.fill('[data-k="t"]', 'Bring a printer.'); await page.dispatchEvent('[data-k="t"]', 'change');
   await page.click('[data-add="text"]'); await page.locator('[data-k="t"]').nth(1).fill('Only for me.'); await page.dispatchEvent('[data-k="t"] >> nth=1', 'change'); await page.click('[data-hide="1"]'); await sleep(200);
+  await page.click('[data-add="file"]'); const pdf = Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF');
+  const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click('[data-up="2"]')]); await fc.setFiles({ name: 'week1.pdf', mimeType: 'application/pdf', buffer: pdf }); await page.waitForSelector('.pdfv canvas', { timeout: 15000 }).catch(() => {});
+  const pages = await page.evaluate(() => document.querySelectorAll('.pdfv canvas').length); const wrap = await page.evaluate(() => getComputedStyle(document.querySelector('.wk')).flexWrap);
   await shot(page, 'class-edit.png');
   await page.click('#lk'); await sleep(300); const content = await page.evaluate(() => document.getElementById('pane').textContent);
   await page.click('#tabs [data-t="students"]'); await page.click('[data-who]'); await page.fill('#sp', 'koala'); await page.click('[data-do="in"]'); await sleep(200); const no = await page.textContent('#say');
-  await page.fill('#sp', 'wombat'); await page.click('[data-do="in"]'); await sleep(200); await page.click('[data-do="here"]'); await sleep(200);
-  const s1 = await page.evaluate(() => ({ ok: (document.querySelector('.ok') || {}).textContent || '', sp: /WOMBAT/.test(document.getElementById('pane').textContent), tick: (document.querySelector('[data-who] i') || {}).textContent }));
+  await page.fill('#sp', 'Wombat'); await page.click('[data-do="in"]'); await sleep(200); await page.fill('#wc', 'nope'); await page.click('[data-do="here"]'); await sleep(200); const nocode = await page.textContent('#say');
+  await page.fill('#wc', 'Tide'); await page.click('[data-do="here"]'); await sleep(200);
+  const s1 = await page.evaluate(() => ({ weeks: [...document.querySelectorAll('.wl')].map(r => r.textContent).slice(0, 2), sp: /WOMBAT/.test(document.getElementById('pane').textContent), tick: (document.querySelector('[data-who] i') || {}).textContent, lock: document.getElementById('lk').hidden }));
+  await page.click('[data-do="slip"]'); await sleep(800); await page.fill('#ln', '888'); await page.click('[data-do="link"]'); await sleep(200); const linked = await page.textContent('#say');
   await shot(page, 'class-student.png');
-  check('CLASS (no island, on this phone): three tabs and a lock, 80 mm wide; names in with a species each; locked, a student opens their name with their species (the wrong one refused), ticks this week, and never sees a species; hidden content left out',
-    s0.tabs === 'STUDENTS,CONTENT,DATES' && s0.lock === 'UNLOCKED' && s0.w <= 420 && sp.length === 3 && sp[0] === 'WOMBAT' && sp.every(Boolean) && new Set(sp).size === 3 && /Bring a printer/.test(content) && !/Only for me/.test(content) && /NOT THAT SPECIES/.test(no) && /WEEK 1/.test(s1.ok) && !s1.sp && s1.tick === '✓',
-    JSON.stringify({ s0, sp, content: content.slice(0, 120), no, s1 }));
+  check('CLASS (no island, on this phone): three tabs and a lock, 80 mm wide; a class taken away comes back by UNDO; names in with a species each; the weeks wrap; a week named, coded, with its reading; a PDF drawn as pages; locked, a student opens their name with their species in any case (the wrong one refused), ticks this week only with its code, sees their weeks, prints this week\'s slip and links 888; never sees a species; hidden content left out',
+    s0.tabs === 'STUDENTS,CONTENT,DATES' && s0.lock === 'UNLOCKED' && s0.w <= 420 && gone === 1 && back === 2 && sp.length === 3 && sp[0] === 'WOMBAT' && sp.every(Boolean) && new Set(sp).size === 3 && wrap === 'wrap' && pages >= 1
+    && /Bring a printer/.test(content) && /Chapter one/.test(content) && /KELP|Kelp/.test(content) && !/Only for me/.test(content) && /NOT THAT SPECIES/.test(no) && /CODE/.test(nocode) && /WEEK 1 · Kelp✓/.test(s1.weeks[0]) && !s1.sp && s1.tick === '✓' && sent.length === 1 && /LINKED · 888/.test(linked),
+    JSON.stringify({ s0, gone, back, sp, wrap, pages, content: content.slice(0, 160), no, nocode, s1, sent: sent.length, linked }));
   await ctx.close();
 } catch (e) { results.push(`FAIL  section class: ${e.message.split('\n')[0]}`); }
 

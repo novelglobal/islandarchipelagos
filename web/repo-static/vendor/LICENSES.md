@@ -422,3 +422,7 @@ https://github.com/dimsemenov/PhotoSwipe — Copyright (c) 2014-2024 Dmytro Seme
 ## Embla Carousel 8.6.0 — `embla.js` (the UMD build, sets window.EmblaCarousel)
 
 https://github.com/davidjerleke/embla-carousel — Copyright (c) 2019 David Jerleke. MIT licence, as above.
+
+## PDF.js 4.10.38 — `pdfjs/pdf.min.js`, `pdfjs/pdf.worker.min.js` (ES modules) (the legacy build)
+
+https://github.com/mozilla/pdf.js — Copyright Mozilla Foundation. Apache License 2.0, in full in `pdfjs/LICENSE`.
