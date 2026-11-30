@@ -49,28 +49,30 @@
 
   /* ───────── the catalogue: a genre, a list, or what is selected ───────── */
   var cat = $('#cat');
-  function bookOf(a, g, n) { return { id: a[0] || '', t: a[1], a: a[2] || '', y: a[3] || '', e: a[4] || 0, ia: a[5] || '', g: g, n: n }; }
+  function bookOf(a, g, n) { return { id: a[0] || '', t: a[1], a: a[2] || '', y: a[3] || '', e: a[4] || 0, ia: a[5] || '', full: a[6] === 1 ? 1 : a[6] === 0 ? 0 : null, g: g, n: n }; }
   function genreName(g) { var x = GENRES.filter(function (q) { return q[0] === g; })[0]; return x ? w(x[1]) : ''; }
   function isPicked(b) { return S.picked.some(function (p) { return p.t === b.t && p.a === b.a; }); }
   function row(b, i) { var on = S.open === i;
-    return '<li class="' + (on ? 'on' : '') + '" data-i="' + i + '"><button class="it" type="button" aria-expanded="' + on + '"><span class="n">' + pad(b.n || i + 1) + '</span><span class="t">' + esc(b.t) + '</span><span class="y">' + esc(b.y || '') + '</span><span class="a">' + esc(b.a) + '</span>' + (isPicked(b) ? '<span class="sel">' + esc(w('SELECTED')) + '</span>' : '') + '</button>' + (on ? '<div class="pre" id="pre"></div>' : '') + '</li>'; }
+    return '<li class="' + (on ? 'on' : '') + '" data-i="' + i + '"><button class="it" type="button" aria-expanded="' + on + '"><span class="t">' + esc(b.t) + '</span><span class="y">' + esc(b.y || '') + '</span><span class="a">' + esc(b.a) + '</span>' + (isPicked(b) ? '<span class="sel">' + esc(w('SELECTED')) + '</span>' : '') + '</button>' + (on ? '<div class="pre" id="pre"></div>' : '') + '</li>'; }
   function listHTML(l) { var f = S.find.toLowerCase(), shown = l.map(function (b, i) { return [b, i]; }).filter(function (x) { return !f || (x[0].t + ' ' + x[0].a).toLowerCase().indexOf(f) >= 0; });
-    return shown.length ? '<ol class="list">' + shown.map(function (x) { return row(x[0], x[1]); }).join('') + '</ol>' : '<p class="none">' + esc(w('NOTHING HERE')) + '</p>'; }
-  function head(h, sub) { return '<h1>' + esc(h) + '</h1><p class="sub">' + esc(sub) + '</p>'; }
+    if (!shown.length) return '<p class="none">' + esc(w('NOTHING HERE')) + '</p>';
+    var parts = shown.some(function (x) { return x[0].full != null; }) ? [[w('FULL BOOKS'), 1], [w('SUMMARIES'), 0]] : [[null, null]];
+    return '<div class="list">' + parts.map(function (p) { var l = shown.filter(function (x) { return p[1] == null || x[0].full === p[1]; }); if (!l.length) return '';
+      return (p[0] ? '<h2 class="part">' + esc(p[0]) + '</h2>' : '') + '<ol>' + l.map(function (x) { return row(x[0], x[1]); }).join('') + '</ol>'; }).join('') + '</div>'; }
+  function head(h, sub) { return '<h1>' + esc(h) + '</h1>' + (sub ? '<p class="sub">' + esc(sub) + '</p>' : ''); }
   function show() { drawKeys();
     if (S.mode === 'genres') return showGenre();
     if (S.mode === 'lists') return showList();
     if (S.mode === 'publish') return showPublish();
-    S.books = S.picked.slice(); lcd(w('SELECTED'), S.books.length + ' · ' + w('READY TO PRINT')); cat.innerHTML = head(w('SELECTED'), S.books.length + ' ' + w('TITLES')) + listHTML(S.books); }
+    S.books = S.picked.slice(); lcd(w(NAME), w('SELECTED')); cat.innerHTML = head(w('SELECTED'), '') + listHTML(S.books); }
   function showGenre() { var g = S.g, r = ask('g=' + g), put = function (j) { if (S.mode !== 'genres' || S.g !== g) return;
       S.books = (j.books || []).map(function (a, i) { return bookOf(a, g, i + 1); });
-      lcd(genreName(g), S.books.length + ' ' + w('TITLES') + (j.fallback ? ' · ' + w('PUBLIC DOMAIN') : ''));
-      cat.innerHTML = head(genreName(g), S.books.length + ' ' + w('TITLES') + ' · ' + (j.fallback ? w('THE PUBLIC DOMAIN') : w('MOST PRINTED FIRST · OPEN LIBRARY'))) + listHTML(S.books); if (S.open != null) preview(); };
+      lcd(w(NAME), genreName(g)); cat.innerHTML = head(genreName(g), '') + listHTML(S.books); if (S.open != null) preview(); };
     if (r.now) put(r.now); else { lcd(genreName(g), '· · ·'); cat.innerHTML = head(genreName(g), '· · ·') + '<p class="wait">· · ·</p>'; }
     r.fresh.then(function (j) { if (!r.now || JSON.stringify(r.now.books) !== JSON.stringify(j.books)) put(j); }, function () { if (!r.now) { lcd(genreName(g), w('OFFLINE')); cat.innerHTML = head(genreName(g), w('OFFLINE')) + '<p class="none">' + esc(w('NOTHING KEPT YET')) + '</p>'; } }); }
   function showList() { var l = S.lists[S.li];
     if (!l) { lcd(w('LISTS'), '0'); cat.innerHTML = head(w('LISTS'), '') + '<p class="none">' + esc(w('NO LISTS YET')) + '</p>'; return; }
-    S.books = l.books; lcd(w('LISTS'), l.name); cat.innerHTML = head(l.name, l.books.length + ' ' + w('TITLES')) + listHTML(S.books); }
+    S.books = l.books; lcd(w('LISTS'), l.name); cat.innerHTML = head(l.name, '') + listHTML(S.books); }
 
   /* a book opened: its preview, its slip, and what can be done with it */
   cat.addEventListener('click', function (e) { var it = e.target.closest('.it'); if (it) { var i = +it.parentNode.dataset.i; S.open = S.open === i ? null : i; rerow(); if (S.open != null) preview(); return; }
@@ -81,11 +83,11 @@
     keep.set('da.club.picked', S.picked); drawKeys(); rerow(); }
   function preview() { var b = S.books[S.open], box = $('#pre'); if (!b || !box) return;
     var paint = function () { if (!$('#pre') || S.books[S.open] !== b) return;
-      var meta = [b.y, b.pp ? b.pp + ' ' + w('PAGES') : '', b.e ? b.e + ' ' + w('EDITIONS') : '', genreName(b.g)].filter(Boolean);
+      var meta = [b.pp ? b.pp + ' ' + w('PAGES') : '', b.e ? b.e + ' ' + w('EDITIONS') : ''].filter(Boolean);
       $('#pre').innerHTML = (b.note ? '<p class="note">' + esc(b.note) + '</p>' : '') + (b.f ? '<p class="first">' + esc(b.f) + '</p>' : '') + (b.d ? '<p class="desc">' + esc(b.d) + '</p>' : '') + '<div class="meta">' + meta.map(function (m) { return '<span>' + esc(m) + '</span>'; }).join('') + '</div>' +
         '<div class="slip"><canvas aria-label="' + esc(w('SAMPLE')) + '"></canvas></div>' +
         '<div class="acts"><button class="print" type="button" data-do="print">' + esc(w('PRINT')) + '</button><button type="button" data-do="pick">' + esc(isPicked(b) ? w('SELECTED') : w('SELECT')) + '</button>' +
-        (b.ia ? '<a href="https://archive.org/details/' + encodeURIComponent(b.ia) + '" target="_blank" rel="noopener">' + esc(w('READ')) + '</a>' : '') + (b.id ? '<a href="https://openlibrary.org/works/' + b.id + '" target="_blank" rel="noopener">' + esc(w('MORE')) + '</a>' : '') + '</div>';
+        (b.full === 1 ? '<a href="https://www.gutenberg.org/ebooks/search/?query=' + encodeURIComponent(b.t + ' ' + String(b.a).split(',')[0]) + '" target="_blank" rel="noopener">' + esc(w('FULL BOOK')) + '</a>' : b.ia ? '<a href="https://archive.org/details/' + encodeURIComponent(b.ia) + '" target="_blank" rel="noopener">' + esc(w('READ')) + '</a>' : '') + (b.id ? '<a href="https://openlibrary.org/works/' + b.id + '" target="_blank" rel="noopener">' + esc(w('MORE')) + '</a>' : '') + '</div>';
       fontsReady.then(function () { var c = $('#pre canvas'); if (!c) return; var s = slipOf(b, 512); c.width = s.width; c.height = s.height; c.getContext('2d').drawImage(s, 0, 0); }); };
     paint();
     /* what the list does not carry: the book itself (a list names a title and author; it is looked up), then its description and first line */
@@ -105,7 +107,7 @@
   function today() { var d = new Date(); return d.getDate() + ' ' + ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'][d.getMonth()] + ' ' + d.getFullYear(); }
   function slipOf(b, W) { var k = W / 512, M = Math.round(22 * k), s = slipBase(W, 2600), x = s.x, y = Math.round(10 * k), f = function (n) { return Math.round(n * k); };
     x.font = '600 ' + f(17) + 'px Plex'; x.fillText(w(NAME), M, y); var dt = today(); x.fillText(dt, W - M - x.measureText(dt).width, y); y += f(28); rule(x, y, W, M, f(3)); y += f(16);
-    x.font = '500 ' + f(17) + 'px Plex'; x.fillText([genreName(b.g), b.n ? pad(b.n) : ''].filter(Boolean).join(' · '), M, y); y += f(34);
+    x.font = '500 ' + f(17) + 'px Plex'; x.fillText(genreName(b.g) || '', M, y); y += f(34);
     x.font = 'italic 700 ' + f(40) + 'px Play'; y += wrap(x, b.t, M, y, W - 2 * M, f(46)) + f(8);
     x.font = '600 ' + f(19) + 'px Plex'; y += wrap(x, String(b.a || '').toUpperCase(), M, y, W - 2 * M, f(26));
     var meta = [b.y, b.pp ? b.pp + ' ' + w('PAGES') : ''].filter(Boolean).join(' · '); if (meta) { x.font = '500 ' + f(17) + 'px Plex'; x.fillText(meta, M, y + f(2)); y += f(28); }
@@ -116,8 +118,8 @@
     rule(x, y, W, M, f(1)); y += f(18);
     var url = b.id ? 'https://openlibrary.org/works/' + b.id : '', qh = 0;
     if (url && window.qrcode) { try { var q = window.qrcode(0, 'M'); q.addData(url); q.make(); var n = q.getModuleCount(), m = Math.max(2, Math.floor(f(132) / n)); for (var r = 0; r < n; r++) for (var cc = 0; cc < n; cc++) if (q.isDark(r, cc)) x.fillRect(M + cc * m, y + r * m, m, m); qh = n * m; } catch (e) { qh = 0; } }
-    x.font = '600 ' + f(17) + 'px Plex'; var sx = qh ? M + qh + f(18) : M, code = (b.g ? b.g.slice(0, 3).toUpperCase() : 'LST') + '-' + pad(b.n || 0);
-    x.fillText(code, sx, y + f(4)); x.font = '500 ' + f(15) + 'px Plex'; if (b.e) x.fillText(b.e + ' ' + w('EDITIONS'), sx, y + f(30));
+    x.font = '600 ' + f(17) + 'px Plex'; var sx = qh ? M + qh + f(18) : M, code = b.full === 1 ? w('FULL BOOK') : b.full === 0 ? w('SUMMARY') : '';
+    if (code) x.fillText(code, sx, y + f(4)); x.font = '500 ' + f(15) + 'px Plex'; if (b.e) x.fillText(b.e + ' ' + w('EDITIONS'), sx, y + (code ? f(30) : f(4)));
     y += Math.max(qh, f(56)) + f(18); return trim(s.c, y); }
   function pubSlipOf(p, W) { var k = W / 512, M = Math.round(22 * k), s = slipBase(W, 9000), x = s.x, y = Math.round(10 * k), f = function (n) { return Math.round(n * k); };
     x.font = '600 ' + f(17) + 'px Plex'; x.fillText(w(NAME), M, y); var kd = w(p.kind); x.fillText(kd, W - M - x.measureText(kd).width, y); y += f(28); rule(x, y, W, M, f(3)); y += f(26);

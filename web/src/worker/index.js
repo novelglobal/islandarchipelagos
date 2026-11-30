@@ -10,6 +10,7 @@
    job waits a day at most, and once printed only its status is kept, for a week. A preview build has its own database. */
 import { BUILD, PREVIEW, PARTNERS, PART_IDS, PART_KIND } from './stamp.js';
 import { FIRST_PLAY } from './first-play.js';
+import { CLUB_BOOKS, yearOf, fullOf } from './club-books.js';
 import { LABEL, WELCOME, NOTES, BASE_TEXTS } from './label.js';
 
 const JSON_H = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' };
@@ -1485,12 +1486,10 @@ const olGet = async u => { const r = await fetch(OL + u, { headers: UA, signal: 
 async function clubThrough(req, env, url, db, ctx) {
   const q = url.searchParams, out = o => new Response(JSON.stringify(o), { headers: { ...JSON_H, 'cache-control': 'public, max-age=3600' } });
   const asked = async () => !(await tooMany(db, env, req, 'club', 60, 10 * 60e3));
-  if (q.has('g')) { const g = CLUB.find(x => x[0] === q.get('g')); if (!g) return fail(400, 'g'); const key = 'bookclub/g-' + g[0] + '.json';
-    const d = await clubKept(env, ctx, key, 30 * DAY, async () => { if (!(await asked())) return null; const j = await olGet(`/subjects/${g[1]}.json?limit=100`);
-      const books = (j.works || []).map(w => [String(w.key || '').replace('/works/', ''), clubText(w.title, 160), (w.authors || []).map(a => a.name).slice(0, 2).join(', ').slice(0, 80), w.first_publish_year || null, w.edition_count || 0, w.public_scan && w.ia ? String(w.ia).slice(0, 80) : '']).filter(b => /^OL\d+W$/.test(b[0]) && b[1]);
-      return books.length ? { g: g[0], books } : null; });
-    /* never nothing: with no list kept and none to be had, the site's own public-domain shelf stands in */
-    return out(d || { g: g[0], books: BOOKS.map(b => ['', b[1], b[2], b[3], 0, '']), fallback: 1 }); }
+  /* a genre: its hand-kept shelf, full books (public domain) first, each part by its year. Nothing asked of anyone, so it opens at once, offline too */
+  if (q.has('g')) { const g = CLUB.find(x => x[0] === q.get('g')); if (!g || !CLUB_BOOKS[g[0]]) return fail(400, 'g');
+    const books = CLUB_BOOKS[g[0]].map(b => ['', b[0], b[1], b[2], 0, '', fullOf(b[2]) && b[3] !== 0 ? 1 : 0]).sort((a, b) => (b[6] - a[6]) || (yearOf(a[3]) - yearOf(b[3])));
+    return new Response(JSON.stringify({ g: g[0], books }), { headers: { ...JSON_H, 'cache-control': 'public, max-age=86400' } }); }
   if (q.has('w')) { const w = q.get('w'); if (!/^OL\d{1,10}W$/.test(w)) return fail(400, 'w');
     const d = await clubKept(env, ctx, 'bookclub/w-' + w + '.json', 90 * DAY, async () => { if (!(await asked())) return null;
       const [wk, s] = await Promise.all([olGet(`/works/${w}.json`), olGet(`/search.json?q=key:/works/${w}&fields=first_sentence,number_of_pages_median,ia,public_scan_b&limit=1`).catch(() => ({}))]); const d0 = (s.docs || [])[0] || {};
