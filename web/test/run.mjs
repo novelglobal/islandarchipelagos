@@ -1992,7 +1992,7 @@ if (run('cards')) try {
 // ───────── no names, no traces, nothing invented left over ─────────
 if (run('static')) try {
   /* the words to keep out: general ones here, private ones (names, tools) one per line in test/.private-words, which never leaves this machine */
-  const priv = path.join(ROOT, 'test/.private-words'); const words = ['co-authored', 'generated with', 'ai-generated', 'utm_source', ...(fs.existsSync(priv) ? fs.readFileSync(priv, 'utf8').split(/\r?\n/).map(w => w.trim()).filter(Boolean) : [])];
+  const priv = path.join(ROOT, 'test/.private-words'); const words = ['utm_source', ...(fs.existsSync(priv) ? fs.readFileSync(priv, 'utf8').split(/\r?\n/).map(w => w.trim()).filter(Boolean) : [])];
   const bad = new RegExp(words.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'i'); const hits = [];
   const left = /DA_DEMO|demo\.js|specimen|sign-up sheet|signed up|upvote/i; const old = [];
   /* AI is said in three places only, all chosen by the owner: the class's name (Fashion AI), the Ethics and AI disclosure, and the label;

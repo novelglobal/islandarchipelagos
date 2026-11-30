@@ -9,3 +9,4 @@ web/src/worker/stamp.js
 web/src/touch/*/build/
 kit/island-arm64
 /wrangler.jsonc
+web/test/.private-words
