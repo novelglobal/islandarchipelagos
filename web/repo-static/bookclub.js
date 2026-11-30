@@ -9,13 +9,18 @@
   var keep = { get: function (k, d) { try { var v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
     set: function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* full or private: as it was */ } } };
   var esc = function (t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  /* English only: a line from another edition, in another language, is left out (the site does the same) */
+  var EN_W = ' the and of a to in i was it he she that is my his her with for on had as at there one when we you not this from by were have an all they be but ';
+  var en = function (t) { var s = String(t || ''), w = s.toLowerCase().match(/[a-z\u00c0-\u024f']+/g) || [], odd = (s.match(/[\u0100-\u024f\u0370-\u1fff\u3000-\uffff]/g) || []).length;
+    return w.length > 0 && odd <= Math.max(1, s.length * 0.01) && (w.length < 4 || w.filter(function (x) { return EN_W.indexOf(' ' + x + ' ') >= 0; }).length / w.length >= 0.12); };
   var pad = function (n) { return ('00' + n).slice(-3); };
 
   /* every word as built, each changeable on the approval page (EVERY LINE · BOOK CLUB) */
   var SAY = {}, w = function (t) { return SAY[t] || t; };
-  var GENRES = [['fiction', 'FICTION'], ['crime', 'CRIME'], ['sf', 'SCIENCE FICTION'], ['fantasy', 'FANTASY'], ['romance', 'ROMANCE'], ['horror', 'HORROR'], ['historical', 'HISTORICAL'],
-    ['short', 'SHORT STORIES'], ['poetry', 'POETRY'], ['drama', 'PLAYS'], ['essays', 'ESSAYS'], ['biography', 'LIVES'], ['history', 'HISTORY'], ['philosophy', 'PHILOSOPHY'],
-    ['art', 'ART'], ['nature', 'NATURE'], ['food', 'FOOD'], ['travel', 'TRAVEL'], ['young', 'YOUNG ADULT'], ['children', 'CHILDREN'], ['graphic', 'GRAPHIC NOVELS']];
+  /* the genres in two groups: made-up worlds first, then the true (third field: 1 fiction, 0 non-fiction) */
+  var GENRES = [['fiction', 'FICTION', 1], ['crime', 'CRIME', 1], ['sf', 'SCIENCE FICTION', 1], ['fantasy', 'FANTASY', 1], ['romance', 'ROMANCE', 1], ['horror', 'HORROR', 1], ['historical', 'HISTORICAL', 1],
+    ['short', 'SHORT STORIES', 1], ['poetry', 'POETRY', 1], ['drama', 'PLAYS', 1], ['young', 'YOUNG ADULT', 1], ['children', 'CHILDREN', 1], ['graphic', 'GRAPHIC NOVELS', 1],
+    ['essays', 'ESSAYS', 0], ['biography', 'LIVES', 0], ['history', 'HISTORY', 0], ['philosophy', 'PHILOSOPHY', 0], ['art', 'ART', 0], ['nature', 'NATURE', 0], ['food', 'FOOD', 0], ['travel', 'TRAVEL', 0]];
   var MODES = [['genres', 'GENRES'], ['lists', 'LISTS'], ['publish', 'PUBLISH'], ['picked', 'SELECTED']];
   var KINDS = ['ESSAY', 'ZINE', 'SHORT STORY', 'POEM', 'REVIEW'];
   var NAME = 'EFTPOS BOOK CLUB';
@@ -34,7 +39,7 @@
   function key(n, label, on, data) { return '<button class="k" type="button" data-n="' + pad(n).slice(1) + '"' + (data || '') + ' aria-pressed="' + !!on + '">' + esc(label) + '</button>'; }
   function drawKeys() {
     $('#modes').innerHTML = MODES.map(function (m, i) { return key(i + 1, m[0] === 'picked' ? w(m[1]) + ' ' + S.picked.length : w(m[1]), S.mode === m[0], ' data-m="' + m[0] + '"'); }).join('');
-    var ks = S.mode === 'genres' ? GENRES.map(function (g, i) { return key(i + 1, w(g[1]), S.g === g[0], ' data-g="' + g[0] + '"'); })
+    var ks = S.mode === 'genres' ? GENRES.reduce(function (a, g, i) { if (!i || g[2] !== GENRES[i - 1][2]) a.push('<p class="kg">' + esc(w(g[2] ? 'FICTION' : 'NON-FICTION')) + '</p>'); a.push(key(i + 1, w(g[1]), S.g === g[0], ' data-g="' + g[0] + '"')); return a; }, [])
       : S.mode === 'lists' ? S.lists.map(function (l, i) { return key(i + 1, l.name, S.li === i, ' data-l="' + i + '"'); })
       : S.mode === 'publish' ? KINDS.map(function (k, i) { return key(i + 1, w(k), S.kind === k, ' data-kind="' + k + '"'); }) : [];
     $('#keys').innerHTML = ks.join(''); $('#keys').hidden = !ks.length;
@@ -91,8 +96,8 @@
       fontsReady.then(function () { var c = $('#pre canvas'); if (!c) return; var s = slipOf(b, 512); c.width = s.width; c.height = s.height; c.getContext('2d').drawImage(s, 0, 0); }); };
     paint();
     /* what the list does not carry: the book itself (a list names a title and author; it is looked up), then its description and first line */
-    var find = b.id || b.looked ? Promise.resolve() : (function () { var r = ask('q=' + encodeURIComponent(b.t + ' ' + b.a)); return (r.now ? Promise.resolve(r.now) : r.fresh).then(function (j) { b.looked = 1; if (j && j.book) { b.id = j.book[0]; b.y = b.y || j.book[3] || ''; b.e = j.book[4] || 0; if (j.f) b.f = j.f; } }, function () {}); })();
-    find.then(function () { if (!b.id || b.got) return paint(); var r = ask('w=' + b.id), put = function (j) { b.got = 1; b.d = j.d || ''; b.f = j.f || b.f || ''; b.pp = j.pp || ''; if (j.ia) b.ia = j.ia; paint(); };
+    var find = b.id || b.looked ? Promise.resolve() : (function () { var r = ask('q=' + encodeURIComponent(b.t + ' ' + b.a)); return (r.now ? Promise.resolve(r.now) : r.fresh).then(function (j) { b.looked = 1; if (j && j.book) { b.id = j.book[0]; b.y = b.y || j.book[3] || ''; b.e = j.book[4] || 0; if (en(j.f)) b.f = j.f; } }, function () {}); })();
+    find.then(function () { if (!b.id || b.got) return paint(); var r = ask('w=' + b.id), put = function (j) { b.got = 1; b.d = en(j.d) ? j.d : ''; b.f = en(j.f) ? j.f : en(b.f) ? b.f : ''; b.pp = j.pp || ''; if (j.ia) b.ia = j.ia; paint(); };
       if (r.now) put(r.now); paint(); r.fresh.then(put, function () {}); }); }
 
   /* ───────── the slip: the terminal's receipt, set like a page from a press ───────── */
@@ -105,7 +110,7 @@
   function rule(x, y, W, M, h) { x.fillRect(M, y, W - 2 * M, h); }
   function trim(c, h) { var o = D.createElement('canvas'); o.width = c.width; o.height = Math.ceil(h / 8) * 8; o.getContext('2d').drawImage(c, 0, 0); return o; }
   function today() { var d = new Date(); return d.getDate() + ' ' + ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'][d.getMonth()] + ' ' + d.getFullYear(); }
-  function slipOf(b, W) { var k = W / 512, M = Math.round(22 * k), s = slipBase(W, 2600), x = s.x, y = Math.round(10 * k), f = function (n) { return Math.round(n * k); };
+  function slipOf(b, W, whole) { var k = W / 512, M = Math.round(22 * k), s = slipBase(W, whole ? 20000 : 2600), x = s.x, y = Math.round(10 * k), f = function (n) { return Math.round(n * k); };
     x.font = '600 ' + f(17) + 'px Plex'; x.fillText(w(NAME), M, y); var dt = today(); x.fillText(dt, W - M - x.measureText(dt).width, y); y += f(28); rule(x, y, W, M, f(3)); y += f(16);
     x.font = '500 ' + f(17) + 'px Plex'; x.fillText(genreName(b.g) || '', M, y); y += f(34);
     x.font = 'italic 700 ' + f(40) + 'px Play'; y += wrap(x, b.t, M, y, W - 2 * M, f(46)) + f(8);
@@ -114,7 +119,7 @@
     if (b.note) { y += f(6); x.font = 'italic 700 ' + f(23) + 'px Play'; y += wrap(x, b.note, M, y, W - 2 * M, f(31)); }
     y += f(10); rule(x, y, W, M, f(1)); y += f(22);
     if (b.f) { x.font = 'italic 400 ' + f(25) + 'px Play'; y += wrap(x, '“' + b.f + '”', M, y, W - 2 * M, f(34)) + f(16); }
-    if (b.d) { var d = b.d.length > 620 ? b.d.slice(0, 620).replace(/\s+\S*$/, '') + ' …' : b.d; x.font = '400 ' + f(22) + 'px Play'; y += wrap(x, d.replace(/\s*\n+\s*/g, ' '), M, y, W - 2 * M, f(31)) + f(16); }
+    if (b.d) { var d = !whole && b.d.length > 620 ? b.d.slice(0, 620).replace(/\s+\S*$/, '') + ' …' : b.d; x.font = '400 ' + f(22) + 'px Play'; y += wrap(x, d.replace(/\s*\n+\s*/g, ' '), M, y, W - 2 * M, f(31)) + f(16); }
     rule(x, y, W, M, f(1)); y += f(18);
     var url = b.id ? 'https://openlibrary.org/works/' + b.id : '', qh = 0;
     if (url && window.qrcode) { try { var q = window.qrcode(0, 'M'); q.addData(url); q.make(); var n = q.getModuleCount(), m = Math.max(2, Math.floor(f(132) / n)); for (var r = 0; r < n; r++) for (var cc = 0; cc < n; cc++) if (q.isDark(r, cc)) x.fillRect(M + cc * m, y + r * m, m, m); qh = n * m; } catch (e) { qh = 0; } }
@@ -161,7 +166,7 @@
       return fetch('/api/stories', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(function (r) { if (!r.ok) throw new Error(r.status); sent += cs.length; say(w('PRINTING') + ' · ' + sent + ' / ' + slips.length); }); };
     return jobs.reduce(function (p, cs) { return p.then(function () { return one(cs); }); }, Promise.resolve()).then(function () { say(w('SENT') + ' · ' + slips.length); }, function () { say(sent ? w('SENT') + ' · ' + sent + ' / ' + slips.length : w('NOT SENT')); }); }
   function printBooks(list, btn) { if (btn) btn.disabled = true; say('· · ·');
-    return fontsReady.then(function () { return sendSlips(list.map(function (b) { return slipOf(b, dots()); }), 'bookclub'); }).then(function () { if (btn) btn.disabled = false; }); }
+    return fontsReady.then(function () { return sendSlips(list.map(function (b) { return slipOf(b, dots(), true); }), 'bookclub'); }).then(function () { if (btn) btn.disabled = false; }); }
   $('#all').addEventListener('click', function () { var b = $('#all');
     if (S.mode === 'publish') { var p = pubText(); if (!p.body) return; b.disabled = true; say('· · ·'); return fontsReady.then(function () { return sendSlips([pubSlipOf(p, dots())], 'publish'); }).then(function () { b.disabled = false; }); }
     if (S.picked.length) printBooks(S.picked, b).then(drawKeys); });

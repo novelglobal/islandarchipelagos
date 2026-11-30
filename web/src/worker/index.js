@@ -1482,6 +1482,11 @@ async function clubKept(env, ctx, key, age, make) {
   fresh.at = t; CLUBM.set(key, fresh); if (env.MEDIA) { const put = env.MEDIA.put(key, JSON.stringify(fresh), { httpMetadata: { contentType: 'application/json' } }).catch(() => {}); if (ctx && ctx.waitUntil) ctx.waitUntil(put); else await put; }
   return fresh;
 }
+/* English only: Open Library lists each edition's first line, in any language; the club takes the first that reads as English */
+const EN_W = new Set(['the', 'and', 'of', 'a', 'to', 'in', 'i', 'was', 'it', 'he', 'she', 'that', 'is', 'my', 'his', 'her', 'with', 'for', 'on', 'had', 'as', 'at', 'there', 'one', 'when', 'we', 'you', 'not', 'this', 'from', 'by', 'were', 'have', 'an', 'all', 'they', 'be', 'but']);
+const isEn = t => { const s = String(t || ''), w = s.toLowerCase().match(/[a-z\u00c0-\u024f']+/g) || [], odd = (s.match(/[\u0100-\u024f\u0370-\u1fff\u3000-\uffff]/g) || []).length;
+  return w.length > 0 && odd <= Math.max(1, s.length * 0.01) && (w.length < 4 || w.filter(x => EN_W.has(x)).length / w.length >= 0.12); };
+const enOf = a => (Array.isArray(a) ? a : [a]).map(x => clubText(x, 400)).find(x => x && isEn(x)) || '';
 const olGet = async u => { const r = await fetch(OL + u, { headers: UA, signal: AbortSignal.timeout(12000) }); if (!r.ok) throw new Error('ol ' + r.status); return r.json(); };
 async function clubThrough(req, env, url, db, ctx) {
   const q = url.searchParams, out = o => new Response(JSON.stringify(o), { headers: { ...JSON_H, 'cache-control': 'public, max-age=3600' } });
@@ -1491,14 +1496,14 @@ async function clubThrough(req, env, url, db, ctx) {
     const books = CLUB_BOOKS[g[0]].map(b => ['', b[0], b[1], b[2], 0, '', fullOf(b[2]) && b[3] !== 0 ? 1 : 0]).sort((a, b) => (b[6] - a[6]) || (yearOf(a[3]) - yearOf(b[3])));
     return new Response(JSON.stringify({ g: g[0], books }), { headers: { ...JSON_H, 'cache-control': 'public, max-age=86400' } }); }
   if (q.has('w')) { const w = q.get('w'); if (!/^OL\d{1,10}W$/.test(w)) return fail(400, 'w');
-    const d = await clubKept(env, ctx, 'bookclub/w-' + w + '.json', 90 * DAY, async () => { if (!(await asked())) return null;
+    const d = await clubKept(env, ctx, 'bookclub/w2-' + w + '.json', 90 * DAY, async () => { if (!(await asked())) return null;
       const [wk, s] = await Promise.all([olGet(`/works/${w}.json`), olGet(`/search.json?q=key:/works/${w}&fields=first_sentence,number_of_pages_median,ia,public_scan_b&limit=1`).catch(() => ({}))]); const d0 = (s.docs || [])[0] || {};
-      return { w, d: clubText(wk.description, 1400), f: clubText((d0.first_sentence || [])[0], 400), pp: d0.number_of_pages_median || null, ia: d0.public_scan_b && d0.ia ? String(d0.ia[0]).slice(0, 80) : '' }; });
+      const dd = clubText(wk.description, 8000); return { w, d: isEn(dd) ? dd : '', f: enOf(d0.first_sentence || []), pp: d0.number_of_pages_median || null, ia: d0.public_scan_b && d0.ia ? String(d0.ia[0]).slice(0, 80) : '' }; });
     return d ? out(d) : fail(502, 'preview'); }
   if (q.has('q')) { const t = String(q.get('q')).replace(/\s+/g, ' ').trim().slice(0, 160); if (t.length < 2) return fail(400, 'q');
-    const d = await clubKept(env, ctx, 'bookclub/q-' + encodeURIComponent(t.toLowerCase()).slice(0, 400) + '.json', 90 * DAY, async () => { if (!(await asked())) return null;
+    const d = await clubKept(env, ctx, 'bookclub/q2-' + encodeURIComponent(t.toLowerCase()).slice(0, 400) + '.json', 90 * DAY, async () => { if (!(await asked())) return null;
       const j = await olGet(`/search.json?q=${encodeURIComponent(t)}&fields=key,title,author_name,first_publish_year,edition_count,first_sentence&limit=1`), b = (j.docs || [])[0];
-      return b ? { book: [String(b.key || '').replace('/works/', ''), clubText(b.title, 160), (b.author_name || []).slice(0, 2).join(', ').slice(0, 80), b.first_publish_year || null, b.edition_count || 0, ''], f: clubText((b.first_sentence || [])[0], 400) } : { book: null }; });
+      return b ? { book: [String(b.key || '').replace('/works/', ''), clubText(b.title, 160), (b.author_name || []).slice(0, 2).join(', ').slice(0, 80), b.first_publish_year || null, b.edition_count || 0, ''], f: enOf(b.first_sentence || []) } : { book: null }; });
     return d ? out(d) : fail(502, 'look'); }
   return out({ genres: CLUB.map(g => g[0]) });
 }
