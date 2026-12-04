@@ -667,9 +667,9 @@ async function seenBy(db, url) { if (await madeOn(db)) return { all: true };
 /* styles: the artists' mod packs added on the approval page (JSON: { packs: [{ name, by, styles: [...], off: [style ids not shown] }] };
    every style is checked again on each phone by thermal.js before it is used) */
 /* groups: the portfolio's groups a piece can be filed under on the approval page, one to a line (kept here; not on the site yet) */
-const TEXTS = { builds: 4000, template: 6000, words: 4000, cities: 40000, gates: 300, fx: 20, curations: 6000, start: 600, notice: 1500, country: 600, groups: 600, printq: 800, sources: 8000, epoch: 40, styles: 100000, cards: 8000, opener: 3000, bizcard: 2000, species: 2000, showcase: 600, photos: 3000, events: 3000, popKey: 40, pops: 600000, note: 80000, noteKey: 40, noteSlip: 700, notePub: 2, label: 8000, welcome: 3000, notes: 12000, isles: 400000, codeNotes: 3000, say: 32000, bookclub: 12000 };
+const TEXTS = { builds: 4000, template: 6000, words: 4000, cities: 40000, gates: 300, fx: 20, curations: 6000, start: 600, notice: 1500, country: 600, groups: 600, printq: 800, sources: 8000, epoch: 40, styles: 100000, cards: 8000, opener: 3000, bizcard: 2000, species: 2000, showcase: 600, photos: 3000, events: 3000, popKey: 40, pops: 600000, note: 80000, noteKey: 40, noteSlip: 700, notePub: 2, label: 8000, welcome: 3000, notes: 12000, isles: 400000, codeNotes: 3000, say: 32000, bookclub: 12000, courses: 120000 };
 /* texts the public settings never show: the pop-up's private link */
-const HIDDEN_TEXTS = ['builds', 'popKey', 'pops', 'note', 'noteKey', 'noteSlip', 'notePub', 'isles'];
+const HIDDEN_TEXTS = ['builds', 'popKey', 'pops', 'note', 'noteKey', 'noteSlip', 'notePub', 'isles', 'courses'];
 /* what the full-size photographs take in R2: full holds each one's size (1, for those kept before sizes were, counts as the largest) */
 async function r2Bytes(db) { const r = await db.prepare(`SELECT coalesce(sum(CASE WHEN full = 1 THEN ${LIMIT.full} ELSE coalesce(full, 0) END), 0) + coalesce(sum(art), 0) + coalesce(sum(pic), 0) AS b FROM stories WHERE full IS NOT NULL OR art IS NOT NULL OR pic IS NOT NULL`).first(); const c = await db.prepare('SELECT coalesce(sum(cov), 0) AS b FROM posts').first().catch(() => null); const tp = await db.prepare('SELECT coalesce(sum(bytes), 0) AS b FROM tapes').first().catch(() => null); const cp = await db.prepare('SELECT coalesce(sum(bytes), 0) AS b FROM cardpics').first().catch(() => null); return ((r && r.b) || 0) + ((c && c.b) || 0) + ((tp && tp.b) || 0) + ((cp && cp.b) || 0); }
 /* the wall of posters: every poster shown on the site, as designed, the starred first; each with how much its talk has said */
@@ -1511,6 +1511,13 @@ const clsGet = async (db, isle) => { const r = await db.prepare('SELECT doc FROM
 const clsPublic = (d, day) => ({ locked: true, classes: d.classes.filter(c => c.students.length).map(c => ({ id: c.id, name: c.name, start: c.start, weeks: c.weeks, breaks: c.breaks, ...clsCal(c), now: clsWeekOf(c, day),
   wk: Object.fromEntries(Object.entries(c.wk || {}).map(([w, x]) => { const { code, ...o } = x; return [w, { ...o, ...(code ? { lock: true } : {}) }]; })),
   students: c.students.map(s => ({ id: s.id, name: s.name })), content: Object.fromEntries(Object.entries(c.content).map(([w, l]) => [w, l.filter(i => !i.hide)]).filter(([, l]) => l.length)), dates: c.dates })) });
+/* a course card: a name, and twelve weeks, each a name, a question, four lines, a slip and its slides */
+const crsTxt = (v, n) => typeof v === 'string' ? v.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, '').trim().slice(0, n) : '';
+function coursesOf(j) { const l = Array.isArray(j) ? j : j && typeof j === 'object' ? Object.values(j) : [];
+  return l.slice(0, 6).map(c => { if (!c || typeof c !== 'object' || !/^[a-z0-9-]{1,20}$/.test(c.id || '')) return null;
+    const weeks = (Array.isArray(c.weeks) ? c.weeks : []).slice(0, 16).map(w => w && typeof w === 'object' ? { n: crsTxt(w.n, 40), q: crsTxt(w.q, 200), d: crsTxt(w.d, 400), p: crsTxt(w.p, 400), l: crsTxt(w.l, 400), k: crsTxt(w.k, 400),
+      s: (Array.isArray(w.s) ? w.s : []).slice(0, 40).map(x => crsTxt(x, 120)), deck: /^[\w-]{10,80}$/.test(w.deck || '') ? w.deck : '' } : null).filter(Boolean);
+    return weeks.length ? { id: c.id, name: crsTxt(c.name, 80), look: c.look === 'fai' ? 'fai' : 'sis', weeks } : null; }).filter(Boolean); }
 async function classApi(req, env, url, db, ctx) {
   const p = url.pathname.split('/').filter(Boolean).slice(2), m = req.method, day = melDay();
   /* a file kept for a class: a PDF its owner put up */
@@ -2155,6 +2162,9 @@ async function api(req, env, url, ctx) {
   const db = dbOf(env); if (!db) return fail(503, 'no database');
   if (url.pathname === '/api/bookclub' && req.method === 'GET') return clubThrough(req, env, url, db, ctx);
   if (url.pathname === '/api/class' || url.pathname.startsWith('/api/class/')) return classApi(req, env, url, db, ctx);
+  /* the course cards (/courses): their weeks, kept in admin (WORDS > COURSES), never in the code */
+  if (url.pathname === '/api/courses' && req.method === 'GET') { await ready(db); const r = await db.prepare("SELECT v FROM settings WHERE k = 'courses'").first();
+    return json({ courses: coursesOf(r ? jsonOf(r.v) : null) }); }
   await ready(db); if (Math.random() < 0.05) await tidy(db, env);
   const p = url.pathname.replace(/^\/api\//, '').split('/').filter(Boolean).map(decodeURIComponent); const m = req.method;
   if (p[0] === 'stories' && !p[1] && m === 'GET') return listStories(db, url);

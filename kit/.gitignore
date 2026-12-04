@@ -1,5 +1,5 @@
 /island-arm64
-/island.exe
+*.exe
 *.img
 *.img.xz
 /os-list.json

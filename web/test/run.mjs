@@ -200,7 +200,8 @@ if (run('ways')) try {
 
 // ───────── smoke: the bare radar, then the four destinations ─────────
 if (run('smoke')) try {
-  const ctx = await newCtx(); await wire(ctx); const page = await ctx.newPage(); watch(page, 'smoke');
+  /* the outlook's months are fixed data: the radio is seen on a fixed day before its extreme months, so it reads the same on any date */
+  const ctx = await newCtx(); await wire(ctx); const page = await ctx.newPage(); await page.clock.install({ time: new Date('2026-11-20T10:00:00+11:00') }); watch(page, 'smoke');
   await page.goto('https://oan.test/studio#stories'); await ready(page, '', true); await settle(page);
   const land = await page.evaluate(() => { const da = window.__da; const c = da.map.project([da.S.scan.lng, da.S.scan.lat]); const panel = document.querySelector('#panel').getBoundingClientRect(); return { open: da.S.open, view: da.S.view, five: document.querySelectorAll('#sec-five .hero-row').length, radarLeftOfPage: c.x < panel.left, hash: location.hash }; });
   check('the site lands on RADIO, the radar beside it, even from a link to another page', land.open && land.view === 0 && land.radarLeftOfPage && land.hash === '#radio', JSON.stringify(land));
