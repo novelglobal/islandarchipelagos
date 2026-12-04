@@ -12,6 +12,7 @@ import { BUILD, PREVIEW, PARTNERS, PART_IDS, PART_KIND } from './stamp.js';
 import { FIRST_PLAY } from './first-play.js';
 import { CLUB_BOOKS, yearOf, fullOf } from './club-books.js';
 import { LABEL, WELCOME, NOTES, BASE_TEXTS } from './label.js';
+import { plate } from './course-plate.js';
 
 const JSON_H = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' };
 const TEXT_H = { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' };
@@ -1518,6 +1519,24 @@ function coursesOf(j) { const l = Array.isArray(j) ? j : j && typeof j === 'obje
     const weeks = (Array.isArray(c.weeks) ? c.weeks : []).slice(0, 16).map(w => w && typeof w === 'object' ? { n: crsTxt(w.n, 40), q: crsTxt(w.q, 200), d: crsTxt(w.d, 400), p: crsTxt(w.p, 400), l: crsTxt(w.l, 400), k: crsTxt(w.k, 400),
       s: (Array.isArray(w.s) ? w.s : []).slice(0, 40).map(x => crsTxt(x, 120)), deck: /^[\w-]{10,80}$/.test(w.deck || '') ? w.deck : '' } : null).filter(Boolean);
     return weeks.length ? { id: c.id, name: crsTxt(c.name, 80), look: c.look === 'fai' ? 'fai' : 'sis', weeks } : null; }).filter(Boolean); }
+/* the face: paper and ink as the course cards' own page draws them, Poppins carried inside (an image loads no fonts of its own) */
+const FACE_NAME = { sis: 'Sustainable Innovation Strategies', fai: 'Fashion AI' };
+const FACE_INK = { '--s1': '#2F8F8A', '--s2': '#5E9A4C', '--s3': '#D9A43A', '--f1': '#C35A6E', '--f2': '#D48A3A', '--f3': '#1D3F8F', '--ink': '#1A1E24' };
+const svgEsc = t => String(t || '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+const wrapAt = (t, n, most) => { const out = []; let line = ''; for (const w of String(t || '').split(/\s+/).filter(Boolean)) { if ((line + ' ' + w).trim().length > n && line) { out.push(line); line = w; } else line = (line + ' ' + w).trim(); } if (line) out.push(line);
+  if (out.length > most) { out.length = most; out[most - 1] = out[most - 1].replace(/\s*\S*$/, '') + '…'; } return out; };
+async function faceFont(env, url, f) { try { const r = await env.ASSETS.fetch(new Request(new URL('/vendor/fonts/' + f, url.origin))); if (!r.ok) return ''; const b = new Uint8Array(await r.arrayBuffer()); let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(s); } catch { return ''; } }
+async function courseFace(env, url, c) {
+  const look = c.look === 'fai' ? ['--f1', '--f2', '--f3'] : ['--s1', '--s2', '--s3'], w1 = c.weeks[0] || {}, [b4, b6] = await Promise.all(['poppins-latin-400-normal.woff2', 'poppins-latin-600-normal.woff2'].map(f => faceFont(env, url, f)));
+  const art = plate({ id: c.id, look: c.look, c: look }, 1).replace(/var\((--[\w-]+)\)/g, (m, v) => FACE_INK[v] || '#1A1E24').replace(/ class="wc"/g, ' style="mix-blend-mode:multiply"')
+    .replace('<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">', '<svg x="0" y="150" width="600" height="400" viewBox="20 0 360 240" preserveAspectRatio="xMidYMid slice">');
+  const name = wrapAt(c.name, 22, 2).map((l, i) => `<text x="40" y="${78 + i * 46}" font-family="P" font-weight="600" font-size="38" fill="#1A1E24">${svgEsc(l)}</text>`).join('');
+  const q = wrapAt(w1.q, 30, 2).map((l, i) => `<text x="40" y="${648 + i * 36}" font-family="P" font-size="28" fill="#4A5361">${svgEsc(l)}</text>`).join('');
+  let tabs = '', x = 40, n = 0; const unit = (520 - 3 * 12 - 11 * 5) / 12; [3, 3, 4, 2].forEach((len, si) => { if (si) x += 12; for (let i = 0; i < len; i++) { tabs += `<rect x="${x.toFixed(1)}" y="744" width="${unit.toFixed(1)}" height="${n === 0 ? 4 : 3}" fill="${n === 0 ? '#1A1E24' : '#D3D9DB'}"/>`; x += unit + 5; n++; } });
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" width="600" height="800"><defs><style>${b4 ? `@font-face{font-family:P;src:url(data:font/woff2;base64,${b4});font-weight:400}` : ''}${b6 ? `@font-face{font-family:P;src:url(data:font/woff2;base64,${b6});font-weight:600}` : ''}</style>`
+    + '<filter id="wc" x="-30%" y="-30%" width="160%" height="160%"><feTurbulence type="fractalNoise" baseFrequency=".018" numOctaves="3" seed="4"/><feDisplacementMap in="SourceGraphic" scale="26"/><feGaussianBlur stdDeviation="2.4"/></filter></defs>'
+    + `<rect width="600" height="800" rx="6" fill="#F8F9F7"/>${name}${art}${w1.n ? `<text x="40" y="606" font-family="P" font-weight="600" font-size="34" fill="#1A1E24">${svgEsc(w1.n)}</text>` : ''}${q}${tabs}</svg>`;
+}
 async function classApi(req, env, url, db, ctx) {
   const p = url.pathname.split('/').filter(Boolean).slice(2), m = req.method, day = melDay();
   /* a file kept for a class: a PDF its owner put up */
@@ -2165,6 +2184,10 @@ async function api(req, env, url, ctx) {
   /* the course cards (/courses): their weeks, kept in admin (WORDS > COURSES), never in the code */
   if (url.pathname === '/api/courses' && req.method === 'GET') { await ready(db); const r = await db.prepare("SELECT v FROM settings WHERE k = 'courses'").first();
     return json({ courses: coursesOf(r ? jsonOf(r.v) : null) }); }
+  /* a course card's face for the home: its name, its plate, week one's name and question, the twelve weeks as tabs */
+  if (url.pathname.startsWith('/api/courses/card/') && req.method === 'GET') { const id = url.pathname.slice(18); if (!/^[a-z0-9-]{1,20}$/.test(id)) return fail(404, 'not found'); await ready(db);
+    const r = await db.prepare("SELECT v FROM settings WHERE k = 'courses'").first(), c = coursesOf(r ? jsonOf(r.v) : null).find(x => x.id === id);
+    return new Response(await courseFace(env, url, c || { id, name: FACE_NAME[id] || '', look: id === 'fai' ? 'fai' : 'sis', weeks: [] }), { headers: { 'content-type': 'image/svg+xml; charset=utf-8', 'cache-control': 'public, max-age=300', 'x-content-type-options': 'nosniff' } }); }
   await ready(db); if (Math.random() < 0.05) await tidy(db, env);
   const p = url.pathname.replace(/^\/api\//, '').split('/').filter(Boolean).map(decodeURIComponent); const m = req.method;
   if (p[0] === 'stories' && !p[1] && m === 'GET') return listStories(db, url);
