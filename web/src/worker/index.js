@@ -1531,11 +1531,11 @@ async function courseFace(env, url, c) {
   const art = plate({ id: c.id, look: c.look, c: look }, 1).replace(/var\((--[\w-]+)\)/g, (m, v) => FACE_INK[v] || '#1A1E24').replace(/ class="wc"/g, ' style="mix-blend-mode:multiply"')
     .replace('<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">', '<svg x="0" y="150" width="600" height="400" viewBox="20 0 360 240" preserveAspectRatio="xMidYMid slice">');
   const name = wrapAt(c.name, 22, 2).map((l, i) => `<text x="40" y="${78 + i * 46}" font-family="P" font-weight="600" font-size="38" fill="#1A1E24">${svgEsc(l)}</text>`).join('');
-  const q = wrapAt(w1.q, 30, 2).map((l, i) => `<text x="40" y="${648 + i * 36}" font-family="P" font-size="28" fill="#4A5361">${svgEsc(l)}</text>`).join('');
+  const q = wrapAt(w1.q, 28, 2).map((l, i) => `<text x="40" y="${620 + i * 40}" font-family="P" font-size="31" fill="#1A1E24">${svgEsc(l)}</text>`).join('');
   let tabs = '', x = 40, n = 0; const unit = (520 - 3 * 12 - 11 * 5) / 12; [3, 3, 4, 2].forEach((len, si) => { if (si) x += 12; for (let i = 0; i < len; i++) { tabs += `<rect x="${x.toFixed(1)}" y="744" width="${unit.toFixed(1)}" height="${n === 0 ? 4 : 3}" fill="${n === 0 ? '#1A1E24' : '#D3D9DB'}"/>`; x += unit + 5; n++; } });
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" width="600" height="800"><defs><style>${b4 ? `@font-face{font-family:P;src:url(data:font/woff2;base64,${b4});font-weight:400}` : ''}${b6 ? `@font-face{font-family:P;src:url(data:font/woff2;base64,${b6});font-weight:600}` : ''}</style>`
     + '<filter id="wc" x="-30%" y="-30%" width="160%" height="160%"><feTurbulence type="fractalNoise" baseFrequency=".018" numOctaves="3" seed="4"/><feDisplacementMap in="SourceGraphic" scale="26"/><feGaussianBlur stdDeviation="2.4"/></filter></defs>'
-    + `<rect width="600" height="800" rx="6" fill="#F8F9F7"/>${name}${art}${w1.n ? `<text x="40" y="606" font-family="P" font-weight="600" font-size="34" fill="#1A1E24">${svgEsc(w1.n)}</text>` : ''}${q}${tabs}</svg>`;
+    + `<rect width="600" height="800" rx="6" fill="#F8F9F7"/>${name}${art}${q}${tabs}</svg>`;
 }
 async function classApi(req, env, url, db, ctx) {
   const p = url.pathname.split('/').filter(Boolean).slice(2), m = req.method, day = melDay();

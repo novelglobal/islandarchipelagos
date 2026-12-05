@@ -38,9 +38,9 @@ const $ = id => document.getElementById(id);
 const grid = $("grid"), board = $("board"), home = $("home");
 const state = { c: null, w: 1, step: -1 };
 /* the twelve weeks as thin bars, four stages told apart by spacing alone */
-const bars = (c, wk, live) => { let o = "", n = 0; STAGES.forEach(([, len]) => { o += '<span class="stg">'; for (let i = 0; i < len && n < c.weeks.length; i++) { n++; o += live ? '<button class="bar" data-w="' + n + '" aria-label="' + n + ' ' + esc(c.weeks[n - 1].n) + '" aria-current="' + (n === wk) + '"><i></i></button>' : '<i class="bar' + (n === wk ? ' on' : '') + '"></i>'; } o += "</span>"; }); return o; };
+const bars = (c, wk, live) => { let o = "", n = 0; STAGES.forEach(([, len]) => { o += '<span class="stg">'; for (let i = 0; i < len && n < c.weeks.length; i++) { n++; o += live ? '<button class="bar" data-w="' + n + '" aria-label="' + n + ' ' + esc(c.weeks[n - 1].n) + '" aria-current="' + (n === wk) + '"><i></i></button>' : '<i' + (n === wk ? ' class="on"' : '') + '></i>'; } o += "</span>"; }); return o; };
 const logo = () => { const src = keep.get("rmit-logo", ""); return /^data:image\//.test(src || "") ? '<img class="logo" src="' + esc(src) + '" alt="RMIT">' : ""; };
-const card = c => { const w = c.weeks[0]; return '<button class="course" data-open="' + c.id + '" style="--c3:var(' + c.c[2] + ')"><span class="name">' + esc(c.name) + "</span>" + logo() + '<span class="plate">' + plate(c, 1) + '</span><span class="wk"><b>' + esc(w.n) + "</b><span>" + esc(w.q) + '</span></span><span class="bars" aria-hidden="true">' + bars(c, 1) + "</span></button>"; };
+const card = c => { const w = c.weeks[0]; return '<button class="course" data-open="' + c.id + '" style="--c3:var(' + c.c[2] + ')"><span class="name">' + esc(c.name) + "</span>" + logo() + '<span class="plate">' + plate(c, 1) + '</span><span class="wk"><span>' + esc(w.q) + '</span></span><span class="bars" aria-hidden="true">' + bars(c, 1) + "</span></button>"; };
 const drawGrid = () => { grid.innerHTML = Object.values(COURSES).map(card).join(""); };
 /* one thing a week: its question. Asked again (a tap on it, or TOUR), what is behind it comes a line at a time: what to do, what prints
    (and the slip with it), what holds it, what it leaves you. No headings; the order is the meaning */
@@ -48,11 +48,9 @@ const ROWS = ["d", "p", "l", "k"];
 function renderWeek() {
   const c = COURSES[state.c], w = c.weeks[state.w - 1];
   board.style.setProperty("--c3", "var(" + c.c[2] + ")");
-  $("bname").textContent = c.name; $("blogo").innerHTML = logo();
-  $("deck").hidden = !w.deck; if (w.deck) $("deck").href = DECK(w.deck); $("deck").textContent = say("Slides");
-  $("print").textContent = say("Print"); $("say").textContent = "";
+  $("blogo").innerHTML = logo(); $("say").textContent = ""; const a = $("art"); if (w.deck) a.href = DECK(w.deck); else a.removeAttribute("href");
   $("art").innerHTML = plate(c, state.w);
-  $("wn").textContent = w.n; $("q").textContent = w.q;
+  $("q").textContent = w.q;
   const s = $("slip"); s.className = "slip"; s.hidden = true; s.innerHTML = w.s.map(l => "<div>" + (esc(l) || "&nbsp;") + "</div>").join("");
   $("tabs").innerHTML = bars(c, state.w, true);
   game(c, state.w); setStep(-1);
@@ -64,7 +62,7 @@ function printSlip() { const s = $("slip"), lines = [...s.children]; clearInterv
 function setStep(n) {
   const c = COURSES[state.c], w = c.weeks[state.w - 1]; state.step = n;
   $("open").innerHTML = ROWS.slice(0, Math.max(0, n + 1)).map(k => w[k] ? "<p>" + esc(w[k]) + "</p>" : "").join("");
-  $("tour").textContent = say(n < 0 ? "Tour" : n >= 3 ? "Done" : "Next"); if (n === 1) printSlip(); if (n < 0) { $("slip").hidden = true; clearInterval(printTimer); }
+  if (n === 1) printSlip(); if (n < 0) { $("slip").hidden = true; clearInterval(printTimer); }
 }
 const hashTo = () => { const h = "#" + state.c + "-" + state.w; if (location.hash !== h) history.replaceState(null, "", h); };
 function open(cid, wk) {
@@ -78,8 +76,13 @@ grid.addEventListener("click", e => { const t = e.target.closest("[data-open]");
 $("back").addEventListener("click", close);
 $("tabs").addEventListener("click", e => { const b = e.target.closest("[data-w]"); if (b) go(+b.dataset.w); });
 const step = () => setStep(state.step >= 3 ? -1 : state.step + 1);
-$("tour").addEventListener("click", step); $("q").addEventListener("click", step);
-$("print").addEventListener("click", () => { printSlip(); send(); });
+/* the question: a tap goes deeper a line; held, the week's slip prints */
+let held = null, long = false; const q = $("q");
+q.addEventListener("pointerdown", () => { long = false; clearTimeout(held); held = setTimeout(() => { long = true; printSlip(); send(); if (navigator.vibrate) navigator.vibrate(12); }, 600); });
+["pointerup", "pointerleave", "pointercancel"].forEach(e => q.addEventListener(e, () => clearTimeout(held)));
+q.addEventListener("click", () => { if (long) { long = false; return; } step(); });
+q.addEventListener("contextmenu", e => e.preventDefault());
+q.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); step(); } else if (e.key === "p") { printSlip(); send(); } });
 document.addEventListener("keydown", e => { if (board.hidden) return; if (e.key === "Escape") close(); else if (e.key === "ArrowRight") go(state.w + 1); else if (e.key === "ArrowLeft") go(state.w - 1); });
 addEventListener("hashchange", route);
 load();
