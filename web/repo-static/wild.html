@@ -15,7 +15,7 @@
 /* the Wild Axis on a reading panel: old instruments engraved, then forced through an e-paper screen's dots. Black and paper only,
    no tint. A turn or a new card refreshes the panel the way e-paper does: a flash of black, then the page. The old type stays crisp
    over the dots; the panel's own words are in its mono */
-:root{--dev:#0A0A0A;--ep:#E9E9E4;--ink:#0B0B0B;--ink2:#4A4A47;--W:min(84vw,calc(78svh * 7 / 12),400px)}
+:root{--dev:#0A0A0A;--ep:#E9E9E4;--ink:#0B0B0B;--ink2:#4A4A47;--W:min(92vw,calc(86svh * 7 / 12),520px)}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%;background:var(--dev);overflow:hidden;overscroll-behavior:none}
 body{font:400 15px/1.6 Pop,system-ui,sans-serif;color:var(--ink);-webkit-text-size-adjust:100%}
@@ -29,6 +29,9 @@ button{font:inherit;color:inherit}
 .face::before,.back::before{content:"";position:absolute;z-index:1;inset:10px;border:2px solid var(--ink);pointer-events:none}
 .face::after,.back::after{content:"";position:absolute;z-index:1;inset:15px;border:.5px solid var(--ink);pointer-events:none}
 .back{transform:rotateY(180deg)}
+/* the side turned away shows nothing at all, even where a browser lets a layer through it: hidden at the half-turn */
+.face>*,.back>*{transition:visibility 0s .28s}
+.card.turned .face>*,.card:not(.turned) .back>*{visibility:hidden}
 .back .plate{z-index:0}
 .px{pointer-events:none;-webkit-user-drag:none;position:absolute;left:0;top:0;width:100%;height:100%}
 /* a painting on the face: it fills the card, the frames and the words in paper over it, a little dark at head and foot to hold them */
@@ -47,7 +50,7 @@ button{font:inherit;color:inherit}
 .ttl{position:absolute;left:12%;right:12%;bottom:9.5%;text-align:center;font:500 clamp(10px,2.9vw,12px)/1.4 Plex,ui-monospace,monospace;letter-spacing:.26em;text-transform:uppercase}
 .flash{animation:ref var(--fd,.2s) steps(1) both}
 @keyframes ref{0%{filter:invert(.12) contrast(1.15)}45%{filter:brightness(.9)}100%{filter:none}}
-.read{position:absolute;inset:8% 10% 22%;overflow:auto;scrollbar-width:none;-webkit-mask:linear-gradient(transparent,#000 12px,#000 calc(100% - 20px),transparent)}
+.read{position:absolute;inset:7% 8% 17%;overflow:auto;scrollbar-width:none;-webkit-mask:linear-gradient(transparent,#000 12px,#000 calc(100% - 20px),transparent)}
 .read::-webkit-scrollbar{display:none}
 .read .n{font:500 11px/1 Plex,ui-monospace,monospace;letter-spacing:.3em;text-align:center;margin:10px 0 0}
 .read h2{margin:14px 0 18px;font:italic 400 clamp(19px,5.2vw,23px)/1.22 Pf,Georgia,serif;text-wrap:balance}
@@ -58,14 +61,15 @@ button{font:inherit;color:inherit}
 .web::before{content:"";position:absolute;left:3px;top:10px;bottom:10px;border-left:1px solid var(--ink)}
 .web li{position:relative;margin:0 0 2px}
 .web li::before{content:"";position:absolute;left:-18px;top:11px;width:7px;height:7px;background:var(--ep);border:1.5px solid var(--ink)}
-.web a{display:block;padding:5px 0;font:400 14.5px/1.35 Pop,system-ui,sans-serif;color:var(--ink);text-decoration:none}
+.web a{display:block;padding:6px 0;font:400 14.5px/1.35 Pop,system-ui,sans-serif;color:var(--ink);text-decoration:none}
 .web a:active,.web a:hover{text-decoration:underline;text-underline-offset:3px}
 .web li:has(a:hover)::before{background:var(--ink)}
+.web a small{display:block;font:500 10.5px/1.4 Plex,ui-monospace,monospace;letter-spacing:.04em;color:var(--ink2);margin-top:1px}
 /* the W.I.S.H.: over the connections, the panel's black, the words its paper */
-.wish{position:absolute;inset:8% 8% 22%;padding:18px 16px;background:var(--ink);color:var(--ep);display:grid;grid-template-columns:auto 1fr;gap:12px 12px;align-content:start;overflow:auto}
+.wish{position:absolute;inset:6% 6% 16%;padding:18px 16px;background:var(--ink);color:var(--ep);display:grid;grid-template-columns:auto 1fr;gap:12px 12px;align-content:start;overflow:auto}
 .wish[hidden]{display:none}
 .wish b{font:500 13px/1.55 Plex,ui-monospace,monospace}
-.wish p{margin:0;font-size:13.5px;line-height:1.45}
+.wish p{margin:0;font-size:clamp(13.5px,3.9vw,16px);line-height:1.45}
 .iruk{position:absolute;left:50%;bottom:5.5%;width:44px;height:64px;margin-left:-22px;padding:0;border:0;background:none;color:var(--ink);cursor:pointer}
 .iruk svg{width:100%;height:100%;overflow:visible}
 .iruk .bell{transform-origin:20px 6px}

@@ -1524,7 +1524,7 @@ function wildOf(j) { const o = j && typeof j === 'object' ? j : {}, l = Array.is
   const cards = l.slice(0, 40).map(c => { if (!c || typeof c !== 'object' || !/^[IVXLC0]{1,7}$/.test(c.n || '')) return null; const w0 = c.w && typeof c.w === 'object' ? c.w : {}, w = {};
     ['W', 'I', 'S', 'H'].forEach(k => { const t = crsTxt(w0[k], 3000); if (t) w[k] = t; });
     const v = (Array.isArray(c.v) ? c.v : [c.s].concat(Array.isArray(c.r) ? c.r : [])).slice(0, 8).map(x => crsTxt(x, 5000)).filter(Boolean);
-    const l = (Array.isArray(c.l) ? c.l : []).slice(0, 12).map(x => x && typeof x === 'object' && /^https:\/\/[^\s"<>]{4,300}$/.test(x.u || '') && crsTxt(x.t, 90) ? { t: crsTxt(x.t, 90), u: x.u } : null).filter(Boolean);
+    const l = (Array.isArray(c.l) ? c.l : []).slice(0, 12).map(x => x && typeof x === 'object' && /^https:\/\/[^\s"<>]{4,300}$/.test(x.u || '') && crsTxt(x.t, 90) ? { t: crsTxt(x.t, 90), d: crsTxt(x.d, 80), u: x.u } : null).filter(Boolean);
     return { n: c.n, t: crsTxt(c.t, 80), h: crsTxt(c.h, 400), f: crsTxt(c.f, 90), i: crsTxt(c.i, 2000), v, w, l }; }).filter(c => c && c.t);
   const q = (o.cover && Array.isArray(o.cover.q) ? o.cover.q : []).slice(0, 8).map(x => crsTxt(x, 200)).filter(Boolean);
   return { cover: { q }, cards }; }

@@ -76,7 +76,7 @@ const IRUK = '<svg viewBox="0 0 40 64" aria-hidden="true"><g fill="none" stroke=
   [14, 18, 22, 26].map((x, k) => '<path class="t t' + k + '" d="M' + x + ' 24C' + (x - 2) + ' 36 ' + (x + 2) + ' 44 ' + (x - 1) + ' 60" stroke-width=".8"/>').join("") + "</g></svg>";
 function backOf(c) { if (c && c.bare) return '<img class="px plate" alt="" draggable="false">'; if (!c) return '<div class="read"><p class="n">&nbsp;</p>' + DECK.cover.q.map((q, i) => i ? '<p class="q">' + esc(q) + "</p>" : "<p>" + esc(q) + "</p>").join("") + "</div>";
   const w = c.w || {}, has = ["W", "I", "S", "H"].some(k => w[k]);
-  return '<div class="read"><p class="n">' + esc(c.n) + "</p><h2>" + esc(c.h) + '</h2><ol class="web">' + (c.l || []).map(x => '<li><a href="' + esc(x.u) + '" target="_blank" rel="noopener">' + esc(x.t) + "</a></li>").join("") + "</ol></div>" +
+  return '<div class="read"><p class="n">' + esc(c.n) + "</p><h2>" + esc(c.h) + '</h2><ol class="web">' + (c.l || []).map(x => '<li><a href="' + esc(x.u) + '" target="_blank" rel="noopener">' + esc(x.t) + (x.d ? "<small>" + esc(x.d) + "</small>" : "") + "</a></li>").join("") + "</ol></div>" +
     (has ? '<div class="wish" hidden>' + ["W", "I", "S", "H"].filter(k => w[k]).map(k => "<b>" + k + "</b><p>" + esc(w[k]) + "</p>").join("") + '<div class="acts"><button data-a="mine">' + esc(say("MAKE YOURS")) + '</button><button class="solid" data-a="print">' + esc(say("PRINT")) + '</button></div></div><button class="iruk" aria-label="W.I.S.H." aria-expanded="false">' + IRUK + "</button>" : ""); }
 /* no deck saved yet (admin, WORDS > WILD AXIS): the twelve paintings still stand as cards, numbered only, their backs the engraved plate */
 const BARE = ROMAN.slice(1, 13).map(n => ({ n, t: "", bare: 1 }));
@@ -171,11 +171,12 @@ async function slip(i, Q) {
     x.fillStyle = dark ? "#fff" : "#000"; x.font = "400 23px Pop"; x.textBaseline = "top"; if (!dark) { x.fillStyle = "#fff"; lines.forEach((l, m) => x.fillRect(M - 6, y + 28 + m * 33 - 3, x.measureText(l).width + 12, 31)); x.fillStyle = "#000"; }
     lines.forEach((l, m) => x.fillText(l, M, y + 28 + m * 33)); x.fillStyle = "#000"; nodes.push([14, y + bh / 2]); y += bh + 18; });
   /* the connections, as codes, strung in order */
-  const L = (c.l || []).slice(0, 9), qs = 148, gap = (W - 3 * qs) / 4, cells = L.map((_, m) => [gap + (m % 3) * (qs + gap), y + 20 + Math.floor(m / 3) * (qs + 34)]);
+  const L = (c.l || []).slice(0, 9), qs = 148, gap = (W - 3 * qs) / 4, cells = L.map((_, m) => [gap + (m % 3) * (qs + gap), y + 20 + Math.floor(m / 3) * (qs + 78)]);
   if (L.length) { x.save(); x.lineWidth = 3; x.lineJoin = "round"; x.beginPath(); cells.forEach(([cx, cy], m) => { const px = cx + qs / 2, py = cy + qs / 2; if (m) x.lineTo(px, py); else x.moveTo(px, py); }); x.stroke(); x.restore();
-    L.forEach((ln0, m) => { const [cx, cy] = cells[m], q = window.qrcode && window.qrcode(0, "M"); x.fillStyle = "#fff"; x.fillRect(cx - 8, cy - 8, qs + 16, qs + 16); x.fillStyle = "#000"; x.fillRect(cx - 8, cy - 8, 10, 10);
+    L.forEach((ln0, m) => { const [cx, cy] = cells[m], q = window.qrcode && window.qrcode(0, "M"); x.fillStyle = "#fff"; x.fillRect(cx - 8, cy - 8, qs + 16, qs + 16 + 62); x.fillStyle = "#000"; x.fillRect(cx - 8, cy - 8, 10, 10);
+      x.fillStyle = "#000"; x.textBaseline = "top"; x.textAlign = "center"; [[ln0.t, "600 13px Plex"], [ln0.d, "500 12px Plex"]].reduce((yy, [tx, f]) => { if (!tx) return yy; x.font = f; wrap(x, tx, qs + 14).slice(0, 2).forEach(l => { x.fillText(l, cx + qs / 2, yy); yy += 15; }); return yy + 2; }, cy + qs + 12); x.textAlign = "left";
       if (q) { try { q.addData(ln0.u); q.make(); const nn = q.getModuleCount(), u = Math.floor(qs / nn), o = (qs - u * nn) / 2; for (let a = 0; a < nn; a++) for (let b = 0; b < nn; b++) if (q.isDark(a, b)) x.fillRect(cx + o + b * u, cy + o + a * u, u, u); } catch (e) { /* a link too long for a code */ } } });
-    nodes.push([14, y + 20]); y = cells[cells.length - 1][1] + qs + 40; }
+    nodes.push([14, y + 20]); y = cells[cells.length - 1][1] + qs + 84; }
   /* bars: the card's own, as a receipt's */
   let bx = 0; while (bx < W) { const bw = 1 + Math.floor(r() * 6); if (r() > .42) x.fillRect(bx, y, bw, 56); bx += bw + 1 + Math.floor(r() * 3); } y += 74;
   /* the bell, white on a black square, its threads falling off the end of the paper */
