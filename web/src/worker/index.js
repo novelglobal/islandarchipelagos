@@ -45,6 +45,8 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS jobs (id TEXT PRIMARY KEY, printer TEXT NOT NULL, story TEXT, code TEXT, escpos TEXT, mesh TEXT, status TEXT NOT NULL,
      lease INTEGER, tries INTEGER DEFAULT 0, error TEXT, created INTEGER NOT NULL, done INTEGER)`,
   `CREATE INDEX IF NOT EXISTS jobs_queue ON jobs(printer, status, created)`,
+  /* a piece's print, found by the piece: the approval page's lists ask it of every piece */
+  `CREATE INDEX IF NOT EXISTS jobs_story ON jobs(story, created)`,
   `CREATE TABLE IF NOT EXISTS hits (k TEXT NOT NULL, t INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT)`,
   `CREATE TABLE IF NOT EXISTS posts (id TEXT PRIMARY KEY, slug TEXT UNIQUE, title TEXT NOT NULL, summary TEXT, body TEXT, cat TEXT, links TEXT, day TEXT, status TEXT NOT NULL DEFAULT 'draft', cover BLOB, created INTEGER, updated INTEGER)`,
@@ -72,7 +74,7 @@ const SCHEMA = [
 ];
 /* SCHEMA_V: the database's version. Raise it by one whenever a table or a column is added below: each database (the live one and the
    preview's) then makes the changes once and keeps the number, and every start after is one read */
-const SCHEMA_V = 25;
+const SCHEMA_V = 26;
 const readied = new WeakMap();
 function ready(db) {
   if (!readied.has(db)) readied.set(db, (async () => {
@@ -349,6 +351,8 @@ async function human(env, req, tok) {
 /* where a story's full photograph is kept in R2; a preview build keeps its own apart */
 const mediaKey = id => `${PREVIEW ? 'preview/' : ''}full/${id}.jpg`;
 const photoKey = id => `${PREVIEW ? 'preview/' : ''}photo/${id}.jpg`, coverKey = id => `${PREVIEW ? 'preview/' : ''}cover/${id}.jpg`;
+/* a piece's small picture for the approval page's tiles, made there once from its photograph or poster */
+const smallKey = id => `${PREVIEW ? 'preview/' : ''}small/${id}.jpg`;
 /* a photograph into R2 while there is room under the 8 GB kept for it: true once it is there */
 async function toR2(db, env, key, bytes) { if (!env.MEDIA || !bytes || (await r2Bytes(db)) + bytes.length >= CAP.r2 * 0.8) return false; try { await env.MEDIA.put(key, bytes, { httpMetadata: { contentType: 'image/jpeg' } }); return true; } catch (e) { return false; } }
 /* the photographs still inside the database moved to R2, a few at a time (the approval page's overview asks for it as it refreshes) */
@@ -1312,10 +1316,17 @@ async function admin(db, env, req, parts) {
     /* deleted is archived: off the site and out of every queue, still here on the approval page, and brought back as waiting */
     if (b.action === 'delete') { await db.batch([db.prepare("DELETE FROM jobs WHERE story = ? AND status IN ('held', 'queued')").bind(id), db.prepare("UPDATE stories SET status = 'deleted', decided = ? WHERE id = ?").bind(t, id)]); return json({ ok: true }); }
     if (b.action === 'restore') { await db.prepare("UPDATE stories SET status = 'waiting', decided = NULL WHERE id = ?").bind(id).run(); return json({ ok: true }); }
-    if (b.action === 'purge') { if (env.MEDIA) { await env.MEDIA.delete(mediaKey(id)).catch(() => {}); await env.MEDIA.delete(`art/${id}`).catch(() => {}); await env.MEDIA.delete(photoKey(id)).catch(() => {}); } await db.batch([db.prepare('DELETE FROM jobs WHERE story = ?').bind(id), db.prepare("DELETE FROM stories WHERE id = ? AND status = 'deleted'").bind(id)]); return json({ ok: true }); }
+    if (b.action === 'purge') { if (env.MEDIA) { await env.MEDIA.delete(mediaKey(id)).catch(() => {}); await env.MEDIA.delete(`art/${id}`).catch(() => {}); await env.MEDIA.delete(photoKey(id)).catch(() => {}); await env.MEDIA.delete(smallKey(id)).catch(() => {}); } await db.batch([db.prepare('DELETE FROM jobs WHERE story = ?').bind(id), db.prepare("DELETE FROM stories WHERE id = ? AND status = 'deleted'").bind(id)]); return json({ ok: true }); }
     return fail(400, 'action');
   }
   if (what === 'photos' && id) return photo(db, env, id, true);
+  /* a piece's small picture: kept for a week in the approval page's browser (it never changes); none yet is an empty answer, and the
+     page makes it and sends it once, a small JPEG */
+  if (what === 'small' && id && /^[a-z0-9]{8,40}$/.test(id) && (req.method === 'GET' || req.method === 'PUT')) {
+    if (req.method === 'GET') { const o = env.MEDIA ? await env.MEDIA.get(smallKey(id)) : null; if (!o) return new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } }); return new Response(o.body, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'private, max-age=604800, immutable', 'x-content-type-options': 'nosniff' } }); }
+    const b = new Uint8Array(await req.arrayBuffer()); if (!b.length || b.length > 160e3 || b[0] !== 0xFF || b[1] !== 0xD8) return fail(400, 'small');
+    if (!(await db.prepare('SELECT 1 AS k FROM stories WHERE id = ?').bind(id).first())) return fail(404, 'not found');
+    return (await toR2(db, env, smallKey(id), b)) ? json({ ok: true }) : fail(507, 'full'); }
   if (what === 'full' && id) { const o = env.MEDIA ? await env.MEDIA.get(mediaKey(id)) : null; if (!o) return fail(404, 'not found'); return new Response(o.body, { headers: { 'content-type': (o.httpMetadata && o.httpMetadata.contentType) || 'image/jpeg', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } }); }
   if (what === 'art' && id && req.method === 'GET') return posterArt(db, env, id, true);
   if (what === 'species' && !id && req.method === 'GET') { const { results } = await db.prepare('SELECT * FROM species ORDER BY first DESC LIMIT 5000').all(); return json({ species: results }); }
@@ -1853,9 +1864,9 @@ async function resetSite(db, env, req) {
   if (b.fresh) { const done = { files: 0 };
     if (env.MEDIA) { const keys = [], pre = PREVIEW ? 'preview/' : '';
       /* each print's files by its own name (art/ is shared with the preview, so never swept by prefix); then whatever is left under this
-         site's own full/, photo/ and tape/, so nothing orphaned stays. Deleted a thousand at a time: one request each, well inside the limit */
-      const { results } = await db.prepare("SELECT id FROM stories WHERE kind != 'example'").all(); for (const r of results) keys.push(mediaKey(r.id), photoKey(r.id), `art/${r.id}`);
-      for (const p of ['full/', 'photo/', 'tape/']) { let cur; do { const l = await env.MEDIA.list({ prefix: pre + p, cursor: cur, limit: 1000 }); for (const o of l.objects) keys.push(o.key); cur = l.truncated ? l.cursor : null; } while (cur && keys.length < 200000); }
+         site's own full/, photo/, tape/ and small/, so nothing orphaned stays. Deleted a thousand at a time: one request each, well inside the limit */
+      const { results } = await db.prepare("SELECT id FROM stories WHERE kind != 'example'").all(); for (const r of results) keys.push(mediaKey(r.id), photoKey(r.id), `art/${r.id}`, smallKey(r.id));
+      for (const p of ['full/', 'photo/', 'tape/', 'small/']) { let cur; do { const l = await env.MEDIA.list({ prefix: pre + p, cursor: cur, limit: 1000 }); for (const o of l.objects) keys.push(o.key); cur = l.truncated ? l.cursor : null; } while (cur && keys.length < 200000); }
       const all = [...new Set(keys)]; for (let i = 0; i < all.length; i += 1000) { try { await env.MEDIA.delete(all.slice(i, i + 1000)); } catch (e) { /* gone already */ } } done.files = all.length; }
     await Promise.all([stampTable(db), giftTable(db), linkTable(db), playTable(db), islePlayTable(db), passTable(db), passNTable(db), askTable(db)]);
     ops.push(db.prepare('DELETE FROM jobs'), db.prepare("DELETE FROM stories WHERE kind != 'example'"), db.prepare('DELETE FROM makers'), db.prepare('DELETE FROM talk'), db.prepare('DELETE FROM tapes'), db.prepare('DELETE FROM hits'),
@@ -2204,7 +2215,7 @@ async function deskSet(db, env, req) { if (await tooMany(db, env, req, 'desk', 1
   if (Array.isArray(v.animals)) { const A = POP_AN.filter(a => v.animals.includes(a)); p.animals = A.length ? A : POP_AN.slice(); }
   /* WIPE: every print it kept, and each one's picture, gone for good */
   let wiped = 0; if (b.wipe === true) { const { results } = await db.prepare("SELECT id FROM stories WHERE origin LIKE ?").bind('{"pop":"' + String(p.id).replace(/[%_"\\]/g, '') + '"%').all();
-    for (const r of results) { if (env.MEDIA) { try { await env.MEDIA.delete([`art/${r.id}`, photoKey(r.id), mediaKey(r.id)]); } catch (e) { /* none kept */ } } await db.batch([db.prepare('DELETE FROM jobs WHERE story = ?').bind(r.id), db.prepare('DELETE FROM stories WHERE id = ?').bind(r.id)]); wiped++; } }
+    for (const r of results) { if (env.MEDIA) { try { await env.MEDIA.delete([`art/${r.id}`, photoKey(r.id), mediaKey(r.id), smallKey(r.id)]); } catch (e) { /* none kept */ } } await db.batch([db.prepare('DELETE FROM jobs WHERE story = ?').bind(r.id), db.prepare('DELETE FROM stories WHERE id = ?').bind(r.id)]); wiped++; } }
   const out = JSON.stringify(f.doc); if (out.length > TEXTS.pops) return fail(413, 'too large');
   await db.prepare("INSERT INTO settings (k, v) VALUES ('pops', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(out).run();
   return json({ ok: true, wiped }); }

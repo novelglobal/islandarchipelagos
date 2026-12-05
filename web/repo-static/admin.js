@@ -11,8 +11,11 @@
   new MutationObserver(() => { for (const t of main.querySelectorAll('table.makers:not([data-h])')) { t.dataset.h = '1'; const hs = [...t.querySelectorAll('thead th')].map(th => th.textContent); if (hs.length) for (const tr of t.querySelectorAll('tbody tr')) [...tr.children].forEach((td, i) => { if (hs[i]) td.dataset.h = hs[i]; }); } }).observe(main, { childList: true, subtree: true });
   const el = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (k === 'text') e.textContent = v; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (v != null && v !== false) e.setAttribute(k, v === true ? '' : v); } for (const c of kids.flat()) if (c != null) e.append(c); return e; };
   async function api(path, opt = {}) {
-    const r = await fetch('/api/admin/' + path, { ...opt, cache: 'no-store', headers: { authorization: `Bearer ${KEY}`, 'content-type': 'application/json' } });
-    if (r.status === 401 || r.status === 429 || r.status === 503) { const j = await r.json().catch(() => ({})); lock(r.status === 401 ? 'WRONG PASSWORD' : r.status === 429 ? 'TOO MANY TRIES · WAIT TEN MINUTES' : String(j.error || 'NOT SET UP').toUpperCase()); throw new Error('locked'); }
+    const r = await fetch('/api/admin/' + path, { cache: 'no-store', ...opt, headers: { authorization: `Bearer ${KEY}`, 'content-type': 'application/json', ...(opt.headers || {}) } });
+    /* locked only by the password itself: a busy moment (a 503 or 429 from Cloudflare) is an error to try again, never a lock */
+    if (r.status === 401 || r.status === 429 || r.status === 503) { const j = await r.clone().json().catch(() => ({}));
+      const why = r.status === 401 ? 'WRONG PASSWORD' : r.status === 429 && j.error === 'too many' ? 'TOO MANY TRIES · WAIT TEN MINUTES' : r.status === 503 && /ADMIN_KEY/.test(j.error || '') ? String(j.error).toUpperCase() : '';
+      if (why) { lock(why); throw new Error('locked'); } }
     if (!r.ok) throw new Error(String(r.status)); return r;
   }
   const when = t => (t ? new Date(t).toLocaleString('en-AU', { dateStyle: 'medium', timeStyle: 'short' }) : '');
@@ -166,9 +169,30 @@
   }
 
   /* ───────── stories: what each one says, its photograph, where it was sent ───────── */
-  /* a poster's art, where a piece has no photograph and no picture of its print */
-  const artOf = x => { if (!x.art) return null; const a = el('img', { alt: '', loading: 'lazy' }); api('art/' + x.id).then(r => r.blob()).then(b => { a.src = URL.createObjectURL(b); }).catch(() => a.remove()); return a; };
-  async function photoOf(id, img) { try { const r = await api('photos/' + id); img.src = URL.createObjectURL(await r.blob()); } catch (e) { img.remove(); } }
+  /* ───────── pictures: asked only as a piece nears the screen, three at a time; a tile shows a small one, kept for the visit. The
+     small one is made here once from the photograph or poster and kept on novel.global beside it, so the next look is quick.
+     The one piece open gets its large picture, no larger than a screen needs; the last few are kept ───────── */
+  const PIC = { small: new Map(), done: new Map(), big: [], busy: 0, q: [] }, SMALL = 420, BIG = 1800;
+  const picNext = () => { while (PIC.busy < 3 && PIC.q.length) { const [fn, ok] = PIC.q.shift(); PIC.busy++; fn().then(ok, () => ok('')).finally(() => { PIC.busy--; picNext(); }); } };
+  const picQ = (fn, first) => new Promise(ok => { PIC.q[first ? 'unshift' : 'push']([fn, ok]); picNext(); });
+  const blobOf = async (path, again) => { try { return await (await api(path)).blob(); } catch (e) { if (again || e.message === 'locked' || e.message === '404') throw e; await new Promise(t => setTimeout(t, 1500)); return blobOf(path, 1); } };
+  async function picShrink(b, w) { try { const bm = await createImageBitmap(b), k = Math.min(1, w / Math.max(bm.width, bm.height)); if (k === 1 && b.size < w * w / 3) { if (bm.close) bm.close(); return b; }
+    const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(bm.width * k)); c.height = Math.max(1, Math.round(bm.height * k)); c.getContext('2d').drawImage(bm, 0, 0, c.width, c.height); if (bm.close) bm.close();
+    return (await new Promise(res => c.toBlob(res, 'image/jpeg', 0.82))) || b; } catch (e) { return b; } }
+  /* which picture stands for a piece: its photograph, else the picture of its print (drawn here, nothing asked), else its poster */
+  const hasThumb = x => /^\d+,\d+,./.test(x.thumb || '');
+  const picPath = x => x.photo ? 'photos/' + x.id : !hasThumb(x) && x.art ? 'art/' + x.id : '';
+  function smallOf(x) { const path = picPath(x); if (!path) return Promise.resolve(''); if (PIC.small.has(x.id)) return PIC.small.get(x.id);
+    const p = picQ(async () => { try { const r = await api('small/' + x.id, { cache: 'default' }); if (r.status === 200) return URL.createObjectURL(await r.blob()); } catch (e) { if (e.message === 'locked') throw e; }
+      const s = await picShrink(await blobOf(path), SMALL); api('small/' + x.id, { method: 'PUT', body: s, headers: { 'content-type': 'image/jpeg' } }).catch(() => {}); return URL.createObjectURL(s); });
+    PIC.small.set(x.id, p); p.then(u => { if (u) PIC.done.set(x.id, u); else PIC.small.delete(x.id); }); return p; }
+  function bigOf(path, first) { const hit = PIC.big.find(b => b.path === path); if (hit) return hit.p;
+    const p = picQ(async () => URL.createObjectURL(await picShrink(await blobOf(path), BIG)), first); PIC.big.push({ path, p }); p.then(u => { if (!u) PIC.big = PIC.big.filter(b => b.p !== p); });
+    while (PIC.big.length > 8) PIC.big.shift().p.then(u => { if (u) URL.revokeObjectURL(u); }); return p; }
+  /* a tile's picture: put in at once if already here, else asked as the tile nears the screen; until then its words or print stand */
+  const near = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => { if (!e.isIntersecting) return; near.unobserve(e.target); const f = e.target._pic; e.target._pic = null; if (f) f(); }), { rootMargin: '600px 0px' }) : null;
+  function picInto(host, x) { if (!picPath(x)) return host; const put = u => { if (u) host.replaceChildren(el('img', { alt: '', src: u })); };
+    if (PIC.done.has(x.id)) put(PIC.done.get(x.id)); else { const go = () => smallOf(x).then(put); if (near) { host._pic = go; near.observe(host); } else go(); } return host; }
   async function act(id, action, card) {
     if (action === 'purge' && !confirm('Delete this for good? It cannot be brought back.')) return;
     await api('stories/' + id, { method: 'POST', body: JSON.stringify({ action }) });
@@ -234,7 +258,7 @@
       x.art ? el('button', { type: 'button', text: 'POSTER ↓', onclick: async () => { const r = await api('art/' + x.id); const a = el('a', { href: URL.createObjectURL(await r.blob()), download: `novel-global-${x.code}-poster.jpg` }); document.body.append(a); a.click(); a.remove(); } }) : null,
       x.status === 'shown' && x.code ? el('button', { type: 'button', class: x.quiet ? 'on' : '', text: x.quiet ? 'TALK CLOSED' : 'CLOSE ITS TALK', onclick: async () => { await api('stories/' + x.id, { method: 'POST', body: JSON.stringify({ action: x.quiet ? 'unquiet' : 'quiet' }) }); show(tab); } }) : null,
       x.full ? el('button', { type: 'button', text: 'ORIGINAL ↓', onclick: async () => { const r = await api('full/' + x.id); const bl = await r.blob(); const a = el('a', { href: URL.createObjectURL(bl), download: `novel-global-${x.code}-original.${extOf(bl.type)}` }); document.body.append(a); a.click(); a.remove(); } }) : null);
-    const img = x.photo ? el('img', { alt: '' }) : null; if (img) photoOf(x.id, img); const tc = thumbCanvas(x.thumb);
+    const tc = x.photo ? null : thumbCanvas(x.thumb);
     const [title, full, ...rest] = body; if (full) full.className = 'meta full';
     const brief = el('div', { class: 'meta', text: [x.code, x.kind.toUpperCase(), when(x.created), x.who ? 'BY ' + x.who : '', x.gone ? 'TAKEN DOWN' : '', x.quiet ? 'TALK CLOSED' : ''].filter(Boolean).join(' · ') });
     /* its mesh line and where it came from, each on a line of its own */
@@ -242,26 +266,35 @@
     const more = el('div', { class: 'more' }, o.mesh ? el('p', { class: 'mesh', text: 'MESH · ' + o.mesh }) : null, x.jobat ? el('p', { class: 'note', text: 'PRINTER · ' + String(x.jobat).toUpperCase() }) : null);
     /* MORE: the pictures large, every detail, the files and the rest of the keys */
     const big = el('div', { class: 'big' }), drop = el('details', { class: 'drop' }, el('summary', { text: 'MORE' }), big, full || null, ...rest, more, el('div', { class: 'acts' }, ...keys.filter(Boolean)));
-    drop.ontoggle = () => { if (!drop.open || big.childElementCount) return; if (img && img.src) big.append(el('img', { alt: '', src: img.src })); const t2 = thumbCanvas(x.thumb); if (t2) big.append(t2); };
-    const pic = el('button', { type: 'button', class: 'pics', 'aria-label': 'More', onclick: () => { drop.open = !drop.open; } }, img || tc || artOf(x) || el('div', { class: 'nopic' }));
+    drop.ontoggle = () => { if (!drop.open || big.childElementCount) return; for (const p of [x.photo && 'photos/' + x.id, x.art && 'art/' + x.id].filter(Boolean)) { const im = el('img', { alt: '' }); big.append(im); bigOf(p, true).then(u => { if (u) im.src = u; else im.remove(); }); }
+      const t2 = thumbCanvas(x.thumb); if (t2) big.append(t2); };
+    const pic = el('button', { type: 'button', class: 'pics', 'aria-label': 'More', onclick: () => { drop.open = !drop.open; } }, tc || el('div', { class: 'nopic' })); if (!tc) picInto(pic, x);
     card.append(pic, el('div', { class: 'body' }, title, brief, acts, drop));
     return card;
   }
   /* ───────── the gallery: a tile for each piece, and a piece opened on its own to answer it ───────── */
   const wordsOf = x => { if (x.kind === 'story' || x.kind === 'message') { const j = unpack(x.body) || {}; return typeof j.s === 'string' ? j.s : ((j.p || [])[3] || ''); } try { const j = JSON.parse(x.body) || {}; return j.text || (j.tx && j.tx.cn) || j.title || ''; } catch (e) { return ''; } };
   function galTile(x, onOpen) {
-    const img = x.photo ? el('img', { alt: '', loading: 'lazy' }) : null; if (img) photoOf(x.id, img);
-    return el('button', { type: 'button', class: 'tile s-' + x.status, onclick: onOpen }, el('span', { class: 'tp' }, img || thumbCanvas(x.thumb) || artOf(x) || el('i', { class: 'nopic', text: (wordsOf(x) || x.kind).slice(0, 60) })),
+    const tc = x.photo ? null : thumbCanvas(x.thumb), tp = el('span', { class: 'tp' }, tc || el('i', { class: 'nopic', text: (wordsOf(x) || x.kind).slice(0, 60) })); if (!tc) picInto(tp, x);
+    return el('button', { type: 'button', class: 'tile s-' + x.status, onclick: onOpen }, tp,
       el('span', { class: 'tm' }, el('b', { text: x.code || '—' }), el('small', { text: [x.kind.toUpperCase(), when(x.created)].join(' · ') })), x.grp ? el('em', { class: 'tg', text: x.grp.toUpperCase() }) : null);
   }
+  /* a piece answered while pieces were open: the page under them is drawn again, once, when they close */
+  let galMoved = false;
   function galOpen(list, i, st, groups) {
-    const old = $('#gal'); if (old) old.remove(); const x = list[i]; if (!x) return;
-    const go = d => { const n = i + d; if (n >= 0 && n < list.length) galOpen(list, n, st, groups); else shut(); };
-    const done = (text, gone) => { badges(); say.textContent = text; say.className = 'said on'; if (gone) { list.splice(i, 1); setTimeout(() => { if (list[i]) galOpen(list, i, st, groups); else { shut(); show(st); } }, 650); } };
+    /* the one before let go of its keys first, so a key answers only the piece on the screen */
+    const old = $('#gal'); if (old) { if (old._off) old._off(); old.remove(); } const x = list[i]; if (!x) return;
+    let left = false;   // answered and on its way out: no second answer, no step, until the next one is open
+    const go = d => { if (left) return; const n = i + d; if (n >= 0 && n < list.length) galOpen(list, n, st, groups); else shut(); };
+    const done = (text, gone) => { badges(); say.textContent = text; say.className = 'said on'; if (gone) { left = true; galMoved = true; list.splice(i, 1); setTimeout(() => { if (!box.isConnected) return; if (list[i]) galOpen(list, i, st, groups); else shut(); }, 650); } };
     const post = async (b) => { await api('stories/' + x.id, { method: 'POST', body: JSON.stringify(b) }); };
-    const shut = () => { box.remove(); document.removeEventListener('keydown', keys); if (!list.length) show(st); };
-    const pic = el('div', { class: 'gp' }); if (x.photo) { const im = el('img', { alt: '' }); photoOf(x.id, im); pic.append(im); } else { const tc = thumbCanvas(x.thumb); if (tc) pic.append(tc); else pic.append(el('p', { class: 'gw', text: wordsOf(x) || x.kind.toUpperCase() })); }
-    if (x.art) { const a = el('img', { alt: '', class: 'art' }); api('art/' + x.id).then(r => r.blob()).then(b => { a.src = URL.createObjectURL(b); pic.append(a); }).catch(() => {}); }
+    const shut = () => { box._off(); box.remove(); if (galMoved) { galMoved = false; show(st); } };
+    /* its picture: the small one at once, the large one over it when it comes; the next piece's asked for meanwhile */
+    const pic = el('div', { class: 'gp' });
+    const put = (path, cls, small) => { const im = el('img', cls ? { alt: '', class: cls } : { alt: '' }); if (small) im.src = small; pic.append(im); bigOf(path, true).then(u => { if (u) im.src = u; else if (!small) im.remove(); }); };
+    if (x.photo) put('photos/' + x.id, '', PIC.done.get(x.id)); else { const tc = thumbCanvas(x.thumb); pic.append(tc || el('p', { class: 'gw', text: wordsOf(x) || x.kind.toUpperCase() })); }
+    if (x.art) put('art/' + x.id, 'art', picPath(x) === 'art/' + x.id ? PIC.done.get(x.id) : '');
+    { const n = list[i + 1]; if (n) setTimeout(() => { if (n.photo) bigOf('photos/' + n.id); if (n.art) bigOf('art/' + n.id); }, 300); }
     const say = el('span', { class: 'said' }), words = el('p', { class: 'gw', text: wordsOf(x) });
     let o = {}; try { o = JSON.parse(x.origin || '{}'); } catch (e) { o = {}; }
     const meta = el('p', { class: 'note', text: [x.code, x.kind.toUpperCase(), when(x.created), x.who ? 'BY ' + x.who : '', x.dest ? 'TO ' + x.dest.toUpperCase() : 'NO PRINTER', o.city || o.country ? [o.city, o.country].filter(Boolean).join(', ').toUpperCase() : '', x.jobat ? 'PRINT ' + String(x.jobat).toUpperCase() : ''].filter(Boolean).join(' · ') });
@@ -277,13 +310,14 @@
       st !== 'deleted' ? ['archive', 'ARCHIVE', 'X', async () => { await post({ action: 'delete' }); done('IN THE ARCHIVE', true); }] : null,
       st !== 'refused' && st !== 'deleted' ? ['decline', 'DECLINE', 'D', async () => { await post({ action: 'refuse' }); done('DECLINED', true); }] : null,
     ].filter(Boolean);
-    const acts = el('div', { class: 'ga' }, ...A.map(([k, t, key, fn]) => el('button', { type: 'button', class: 'g-' + k, title: key, onclick: fn }, el('b', { text: t }), el('kbd', { text: key }))));
+    const run = fn => { if (left) return; Promise.resolve().then(fn).catch(() => { say.textContent = 'NOT SAVED · AGAIN'; say.className = 'said on'; }); };
+    const acts = el('div', { class: 'ga' }, ...A.map(([k, t, key, fn]) => el('button', { type: 'button', class: 'g-' + k, title: key, onclick: () => run(fn) }, el('b', { text: t }), el('kbd', { text: key }))));
     /* filed under a portfolio group: kept here only, until the portfolio shows its groups */
     const gs = el('select', { 'aria-label': 'Group' }, el('option', { value: '', text: 'NO GROUP' }), ...groups.map(g => el('option', { value: g, text: g.toUpperCase() })), el('option', { value: '+', text: '+ A NEW GROUP' }));
     gs.value = x.grp && groups.includes(x.grp) ? x.grp : ''; if (x.grp && !groups.includes(x.grp)) { gs.insertBefore(el('option', { value: x.grp, text: x.grp.toUpperCase() }), gs.lastChild); gs.value = x.grp; }
     gs.onchange = async () => { let g = gs.value; if (g === '+') { g = (prompt('THE NEW GROUP\'S NAME') || '').trim().slice(0, 40); if (!g) { gs.value = x.grp || ''; return; } groups.push(g); await api('settings', { method: 'POST', body: JSON.stringify({ groups: groups.join('\n') }) }); gs.insertBefore(el('option', { value: g, text: g.toUpperCase() }), gs.lastChild); gs.value = g; }
       await post({ action: 'group', grp: g }); x.grp = g || null; done(g ? 'IN ' + g.toUpperCase() : 'IN NO GROUP', false); };
-    const keys = e => { if (e.target === ta) { if (e.key === 'Escape') { ta.hidden = send.hidden = true; } return; } if (e.key === 'Escape') shut(); else if (e.key === 'ArrowRight') go(1); else if (e.key === 'ArrowLeft') go(-1); else { const a = A.find(r => r[2] === e.key.toUpperCase()); if (a) { e.preventDefault(); a[3](); } } };
+    const keys = e => { if (e.target === ta) { if (e.key === 'Escape') { ta.hidden = send.hidden = true; } return; } if (e.key === 'Escape') shut(); else if (e.key === 'ArrowRight') go(1); else if (e.key === 'ArrowLeft') go(-1); else if (!e.ctrlKey && !e.metaKey && !e.altKey) { const a = A.find(r => r[2] === e.key.toUpperCase()); if (a) { e.preventDefault(); run(a[3]); } } };
     document.addEventListener('keydown', keys);
     const box = el('div', { id: 'gal', role: 'dialog', 'aria-label': 'A piece' },
       el('div', { class: 'gtop' }, el('button', { type: 'button', class: 'gx', 'aria-label': 'Close', text: '×', onclick: shut }), el('span', { class: 'note', text: (i + 1) + ' / ' + list.length }), say,
@@ -292,6 +326,7 @@
         el('div', { class: 'acts' }, x.full ? el('button', { type: 'button', text: 'ORIGINAL ↓', onclick: async () => { const r = await api('full/' + x.id); const bl = await r.blob(); const a = el('a', { href: URL.createObjectURL(bl), download: `novel-global-${x.code}-original.${extOf(bl.type)}` }); document.body.append(a); a.click(); a.remove(); } }) : null,
           x.status === 'shown' && x.code ? el('button', { type: 'button', text: `ITS TALK (${x.said || 0})`, onclick: () => { shut(); talkSec = 'p.' + x.code; show('talk'); } }) : null))));
     /* a swipe on a phone: left for the next, right for the one before */
+    box._off = () => document.removeEventListener('keydown', keys);
     let sx = null; box.addEventListener('touchstart', e => { sx = e.touches[0].clientX; }, { passive: true }); box.addEventListener('touchend', e => { if (sx == null) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 70 && !e.target.closest('textarea, select')) go(dx < 0 ? 1 : -1); });
     document.body.append(box);
   }
@@ -315,13 +350,8 @@
     const box = el('div', { class: 'list' }), count = el('span', { class: 'cnt' }), bulk = el('button', { type: 'button', class: 'no' });
     const hay = x => [x.code, x.kind, x.who, x.dest, x.body, x.origin, x.jobat].join(' ').toLowerCase();
     let shown = list;
-    let draw = () => { const w = q.value.trim().toLowerCase(); shown = list.filter(x => !w || hay(x).includes(w)).slice();
-      const by = { new: (p, n) => n.created - p.created, old: (p, n) => p.created - n.created, kind: (p, n) => String(p.kind).localeCompare(n.kind) || n.created - p.created, who: (p, n) => String(p.who || '~').localeCompare(n.who || '~') || n.created - p.created, pic: (p, n) => (!!(n.photo || n.thumb) - !!(p.photo || p.thumb)) || n.created - p.created }[so.value]; shown.sort(by);
-      count.textContent = shown.length + ' OF ' + list.length; bulk.textContent = st === 'deleted' ? 'DELETE THESE ' + shown.length + ' FOR GOOD' : 'TAKE THESE ' + shown.length + ' OFF NOVEL.GLOBAL'; bulk.hidden = !shown.length || !w;
-      box.replaceChildren(...(shown.length ? shown.map(storyCard) : [el('p', { class: 'empty', text: st === 'waiting' ? 'NOTHING WAITING' : 'NONE' })])); };
     bulk.onclick = async () => { const n = shown.length, act2 = st === 'deleted' ? 'purge' : 'delete'; if (!confirm((act2 === 'purge' ? 'Delete for good ' : 'Archive ') + n + ' shown by this search?')) return; bulk.disabled = true;
       for (const x of shown) await api('stories/' + x.id, { method: 'POST', body: JSON.stringify({ action: act2 }) }).catch(() => {}); bulk.disabled = false; show(st); badges(); };
-    q.oninput = draw; so.onchange = draw;
     /* the gallery (as built): every piece a tile, its picture large; touched, it opens on its own with the five ways to answer it.
        LIST is the long view, as before */
     let groups = []; try { groups = String((await (await api('settings')).json()).groups || '').split('\n').map(s => s.trim()).filter(Boolean); } catch (e) { groups = []; }
@@ -329,10 +359,13 @@
     const asGal = () => (localStorage.getItem('da.admin.view') || 'gallery') === 'gallery';
     const vw = el('button', { type: 'button', class: 'on' }); const setVw = () => { vw.textContent = asGal() ? 'GALLERY · LIST' : 'LIST · GALLERY'; box.classList.toggle('gal', asGal()); };
     vw.onclick = () => { localStorage.setItem('da.admin.view', asGal() ? 'list' : 'gallery'); setVw(); draw(); };
-    const draw0 = draw; const byG = x => !gf.value || (gf.value === '-' ? !x.grp : x.grp === gf.value);
-    draw = () => { draw0(); shown = shown.filter(byG); if (!asGal()) { if (gf.value) box.replaceChildren(...(shown.length ? shown.map(storyCard) : [el('p', { class: 'empty', text: 'NONE' })])); return; }
-      box.replaceChildren(...(shown.length ? shown.map((x, i) => galTile(x, () => galOpen(shown, i, st, groups))) : [el('p', { class: 'empty', text: st === 'waiting' ? 'NOTHING WAITING' : 'NONE' })])); };
-    gf.onchange = draw; setVw(); draw();
+    const byG = x => !gf.value || (gf.value === '-' ? !x.grp : x.grp === gf.value);
+    /* one drawing a change: found by the search and the group, in the order chosen, then the gallery's tiles or the list's cards (never both) */
+    const draw = () => { const w = q.value.trim().toLowerCase(); shown = list.filter(x => (!w || hay(x).includes(w)) && byG(x));
+      const by = { new: (p, n) => n.created - p.created, old: (p, n) => p.created - n.created, kind: (p, n) => String(p.kind).localeCompare(n.kind) || n.created - p.created, who: (p, n) => String(p.who || '~').localeCompare(n.who || '~') || n.created - p.created, pic: (p, n) => (!!(n.photo || n.thumb) - !!(p.photo || p.thumb)) || n.created - p.created }[so.value]; shown.sort(by);
+      count.textContent = shown.length + ' OF ' + list.length; bulk.textContent = st === 'deleted' ? 'DELETE THESE ' + shown.length + ' FOR GOOD' : 'TAKE THESE ' + shown.length + ' OFF NOVEL.GLOBAL'; bulk.hidden = !shown.length || !w;
+      const all = shown; box.replaceChildren(...(all.length ? (asGal() ? all.map((x, i) => galTile(x, () => galOpen(all, i, st, groups))) : all.map(storyCard)) : [el('p', { class: 'empty', text: st === 'waiting' ? 'NOTHING WAITING' : 'NONE' })])); };
+    q.oninput = draw; so.onchange = draw; gf.onchange = draw; setVw(); draw();
     main.replaceChildren(...head(T[0]), ...clear, el('div', { class: 'tools' }, q, so, gf, vw, count, bulk), box, ...extra);
   }
 

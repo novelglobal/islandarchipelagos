@@ -360,6 +360,14 @@ try {
   await call(`/api/admin/stories/${ar.json.id}`, { method: 'POST', key: KEY, body: { action: 'delete' } }); const arD = await call('/api/admin/stories?status=deleted', { key: KEY });
   await call(`/api/admin/stories/${ar.json.id}`, { method: 'POST', key: KEY, body: { action: 'restore' } }); const arW = await call('/api/admin/stories?status=waiting', { key: KEY });
   check('a story archived stays on the approval page and comes back to waiting', arD.json.stories.some(x => x.id === ar.json.id) && arW.json.stories.some(x => x.id === ar.json.id), JSON.stringify([arD.json.stories.length, arW.json.stories.length, arP.status]));
+  /* a piece's small picture for the approval page's tiles: none at first, sent once (a JPEG, with the key), given back, gone with the piece */
+  { const sm = await call('/api/stories', { method: 'POST', body: story('DA-SMA2'), ip: '10.7.7.8' }), id = sm.json.id, U = `/api/admin/small/${id}`;
+    const s0 = await call(U, { key: KEY }), sNo = await call(U, { method: 'PUT', raw: JPEG_B, ip: '10.6.6.8' }), sBad = await call(U, { method: 'PUT', key: KEY, raw: Buffer.from('not a picture') }), sOk = await call(U, { method: 'PUT', key: KEY, raw: JPEG_B });
+    const s1 = await call(U, { key: KEY }), sNone = await call('/api/admin/small/nosuchpiece22', { method: 'PUT', key: KEY, raw: JPEG_B });
+    await call(`/api/admin/stories/${id}`, { method: 'POST', key: KEY, body: { action: 'delete' } }); await call(`/api/admin/stories/${id}`, { method: 'POST', key: KEY, body: { action: 'purge' } }); const s2 = await call(U, { key: KEY });
+    check('a piece\'s small picture: none at first, only a JPEG with the key, given back to keep a week, never for a piece not there, gone when the piece is deleted for good',
+      s0.status === 204 && sNo.status === 401 && sBad.status === 400 && sOk.status === 200 && s1.status === 200 && s1.type === 'image/jpeg' && !!s1.bin && s1.bin.equals(JPEG_B) && sNone.status === 404 && s2.status === 204,
+      JSON.stringify([s0.status, sNo.status, sBad.status, sOk.status, s1.status, s1.type, sNone.status, s2.status])); }
   await call('/api/beat?k=open-aura'); await call('/api/beat?k=begin'); await call('/api/beat?k=nonsense'); await new Promise(r => setTimeout(r, 400));
   const ov = await call('/api/admin/overview', { key: KEY }), tr = await call('/api/admin/traffic', { key: KEY }), ovNo = await call('/api/admin/overview', { ip: '10.6.6.6' });
   check('the overview counts what waits and what happened (things, never people), and only with the password', ov.status === 200 && ov.json.stories.waiting >= 1 && Array.isArray(ov.json.printers) && tr.json.traffic.some(r => r.k === 'open-aura') && !tr.json.traffic.some(r => r.k === 'nonsense') && ovNo.status === 401, JSON.stringify({ today: ov.json.today, n: tr.json.traffic.length }));

@@ -309,6 +309,8 @@
   body.bk-drag #book iframe { pointer-events: none; } body.bk-drag { user-select: none; cursor: col-resize; }
   body.booking .shell { margin-right: var(--bw, clamp(360px, 42vw, 820px)); }
   body.booking header { z-index: 27; }
+  /* a piece opened while the manual is open: beside it, above the bar, never under the manual */
+  body.booking #gal { z-index: 28; right: var(--bw, clamp(360px, 42vw, 820px)); }
   body.booking #pend { left: calc((100vw - var(--bw, clamp(360px, 42vw, 820px))) / 2); }
   body.has-book h2[data-book]::after, body.has-book h3[data-book]::after { cursor: pointer; opacity: .75; text-decoration: underline dotted; text-underline-offset: 3px; }
   #found button { position: relative; } #found .sec { position: absolute; right: 10px; top: 8px; font: 500 10px var(--mono); font-style: normal; color: var(--navy); opacity: .6; padding: 2px 4px; border-radius: 4px; }
@@ -318,6 +320,7 @@
     #bookk { margin-left: 4px; padding: 6px 9px; } #bookk span { display: none; }
     #book { top: 0; width: 100% !important; z-index: 40; border-left: 0; padding-top: env(safe-area-inset-top); background: var(--navy2); }
     body.booking .shell { margin-right: 0; } body.booking #pend { left: 50%; } .bk-grip { display: none; }
+    body.booking #gal { right: 0; z-index: 41; }
     .bk-top { padding: 6px 8px; } .bk-top .bk-admin { display: inline-block; }
   }
   @media (prefers-reduced-motion: reduce) { .dirty .acts button.on, .found { animation: none; } }
