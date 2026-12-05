@@ -551,9 +551,32 @@ async function learnKinds(db, env, req) {
    is the only thing that opens the devices, either way */
 /* allOpen: everything open to everyone: nothing waits on a code having been printed (with FREE PRINTING on, as built, no pass is asked for
    either). It opens, it never proves: a code is printed, and present, only by a print or a pass at an island (Proof of Presence) */
-const SETTINGS = { allOpen: true, openJoin: true, lifeLock: true, exampleEdit: false, phreak: false, lowRes: false, madeShow: false, exampleShow: true, moonShow: true, sendLive: false, buoyScrap: true, blogShow: false, smallTalk: false, smallFind: false, oneIsland: true, jellyStamp: false, sandbox: true, cartridges: false, popOn: false, passOn: true, freePrint: true, touchOn: false, ghostOn: true, meshOn: false };
+/* every setting, once: [kind, default (on/off) | choices (the first is as built) | most characters, hidden from visitors].
+   Grouped by the approval page that sets it. SETTINGS, CHOICES, TEXTS and HIDDEN_TEXTS below are read from it */
+const ON = 'on', ONE = 'one', TEXT = 'text', HIDE = 1;
+const SET = {
+  /* ACCESS → SHOWING */ madeShow: [ON, false], sendLive: [ON, false], sandbox: [ON, true], exampleShow: [ON, true], exampleEdit: [ON, false],
+  /* ACCESS → OPENING */ allOpen: [ON, true], freePrint: [ON, true], passOn: [ON, true], codeLen: [ONE, [3, 6]], ghostPrint: [ONE, ['approve', 'straight', 'off']],
+    openJoin: [ON, true], ghostOn: [ON, true], meshOn: [ON, false], access: [ONE, ['open', 'pop']], codeNotes: [TEXT, 3000],
+  /* ISLANDS */ builds: [TEXT, 4000, HIDE], touchOn: [ON, false], touchPass: [ONE, ['', 'show', 'type']], welcome: [TEXT, 3000],
+    popOn: [ON, false], popKey: [TEXT, 40, HIDE], pops: [TEXT, 600000, HIDE], isles: [TEXT, 400000, HIDE],
+  /* PRINT */ printq: [TEXT, 800], styles: [TEXT, 100000], printGap: [ONE, [0, 30, 60, 120, 300, 600]],
+  /* SITE → HOME */ opener: [TEXT, 3000], bizcard: [TEXT, 2000], species: [TEXT, 2000], showcase: [TEXT, 600], cards: [TEXT, 8000],
+    cartridges: [ON, false], oneIsland: [ON, true], smallTalk: [ON, false], smallFind: [ON, false], jellyStamp: [ON, false],
+  /* SITE → FIRST VISIT */ label: [TEXT, 8000], notes: [TEXT, 12000], note: [TEXT, 80000, HIDE], noteKey: [TEXT, 40, HIDE], noteSlip: [TEXT, 700, HIDE], notePub: [TEXT, 2, HIDE],
+    start: [TEXT, 600], notice: [TEXT, 1500], country: [TEXT, 600],
+  /* SITE → WORDS, BOARDS */ say: [TEXT, 32000], words: [TEXT, 4000], template: [TEXT, 6000],
+  /* SITE → MAP */ lifeLock: [ON, true], moonShow: [ON, true], buoyScrap: [ON, true], cities: [TEXT, 40000],
+  /* SITE → PICTURES */ photos: [TEXT, 3000], lowRes: [ON, false],
+  /* SITE → DEVICES */ gates: [TEXT, 300], fx: [TEXT, 20], phreak: [ON, false],
+  /* SITE → BLOG */ blogShow: [ON, false], curations: [TEXT, 6000], sources: [TEXT, 8000], groups: [TEXT, 600, HIDE],
+  /* PROJECTS */ courses: [TEXT, 120000, HIDE], coursesOpen: [TEXT, 2], wild: [TEXT, 160000, HIDE], bookclub: [TEXT, 12000], events: [TEXT, 3000],
+  /* KEEP (set by a reset) */ epoch: [TEXT, 40],
+};
+const setOf = kind => Object.entries(SET).filter(([, x]) => x[0] === kind);
+const SETTINGS = Object.fromEntries(setOf(ON).map(([k, x]) => [k, x[1]]));
 /* choices, one of a few: how long a new code is (3 or 6), and what an island's touch screen does with passes (nothing, shows one, takes one typed) */
-const CHOICES = { access: ['open', 'pop'], codeLen: [3, 6], touchPass: ['', 'show', 'type'], printGap: [0, 30, 60, 120, 300, 600], ghostPrint: ['approve', 'straight', 'off'] };
+const CHOICES = Object.fromEntries(setOf(ONE).map(([k, x]) => [k, x[1]]));
 /* what an island may set for itself: its cards (a pack), how its passes are given, the gap between one person's prints, and who helps run it */
 const PACKS = { full: null, builder: ['intro', 'wish', 'research', 'zine', 'kit', 'space', 'slot-3'], utilities: ['intro', 'weather', 'news', 'events', 'fiction', 'nonfiction', 'survival', 'cards', 'tarot'] };
 const WAYS = ['touch', 'print', 'intro', 'random'];
@@ -668,9 +691,9 @@ async function seenBy(db, url) { if (await madeOn(db)) return { all: true };
 /* styles: the artists' mod packs added on the approval page (JSON: { packs: [{ name, by, styles: [...], off: [style ids not shown] }] };
    every style is checked again on each phone by thermal.js before it is used) */
 /* groups: the portfolio's groups a piece can be filed under on the approval page, one to a line (kept here; not on the site yet) */
-const TEXTS = { builds: 4000, template: 6000, words: 4000, cities: 40000, gates: 300, fx: 20, curations: 6000, start: 600, notice: 1500, country: 600, groups: 600, printq: 800, sources: 8000, epoch: 40, styles: 100000, cards: 8000, opener: 3000, bizcard: 2000, species: 2000, showcase: 600, photos: 3000, events: 3000, popKey: 40, pops: 600000, note: 80000, noteKey: 40, noteSlip: 700, notePub: 2, label: 8000, welcome: 3000, notes: 12000, isles: 400000, codeNotes: 3000, say: 32000, bookclub: 12000, courses: 120000, wild: 160000, coursesOpen: 2 };
+const TEXTS = Object.fromEntries(setOf(TEXT).map(([k, x]) => [k, x[1]]));
 /* texts the public settings never show: the pop-up's private link, and the approval page's own groups */
-const HIDDEN_TEXTS = ['groups', 'builds', 'popKey', 'pops', 'note', 'noteKey', 'noteSlip', 'notePub', 'isles', 'courses', 'wild'];
+const HIDDEN_TEXTS = setOf(TEXT).filter(([, x]) => x[2] === HIDE).map(([k]) => k);
 /* what the full-size photographs take in R2: full holds each one's size (1, for those kept before sizes were, counts as the largest) */
 async function r2Bytes(db) { const r = await db.prepare(`SELECT coalesce(sum(CASE WHEN full = 1 THEN ${LIMIT.full} ELSE coalesce(full, 0) END), 0) + coalesce(sum(art), 0) + coalesce(sum(pic), 0) AS b FROM stories WHERE full IS NOT NULL OR art IS NOT NULL OR pic IS NOT NULL`).first(); const c = await db.prepare('SELECT coalesce(sum(cov), 0) AS b FROM posts').first().catch(() => null); const tp = await db.prepare('SELECT coalesce(sum(bytes), 0) AS b FROM tapes').first().catch(() => null); const cp = await db.prepare('SELECT coalesce(sum(bytes), 0) AS b FROM cardpics').first().catch(() => null); return ((r && r.b) || 0) + ((c && c.b) || 0) + ((tp && tp.b) || 0) + ((cp && cp.b) || 0); }
 /* the wall of posters: every poster shown on the site, as designed, the starred first; each with how much its talk has said */
