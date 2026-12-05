@@ -32,7 +32,7 @@
 
 ## Pages
 
-`/` home · `/twin` twin (Chrome: USB, serial, Bluetooth) (`?isle=test` a real island's TEST) · `/twin#bench` its bench · `/admin` approval page · `/islands` · `/island` · `/archipelagos` · `/bench` · `/kit` · `/desk` · `/art` · `/play` · `/play-box` · `/research` · `/note` · `/c` · `/cart` · `/t` · `/x` · `/popup`
+`/` home · `/twin` twin (Chrome: USB, serial, Bluetooth) (`?isle=test` a real island's TEST) · `/twin#bench` its bench · `/admin` approval page (pages: `NAV` in `admin.js`, sections by heading) · `/islands` · `/island` · `/archipelagos` · `/bench` · `/kit` · `/desk` · `/art` · `/play` · `/play-box` · `/research` · `/note` · `/c` · `/cart` · `/t` · `/x` · `/popup`
 
 ## Routes (`/api/…`)
 

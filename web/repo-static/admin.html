@@ -269,8 +269,8 @@
     nav#subs::-webkit-scrollbar { display: none; }
     nav#subs button { flex: none; border-radius: 999px; padding: 8px 13px; border-color: var(--line); color: var(--navy); background: #fff; display: inline-flex; gap: 6px; align-items: center; }
     nav#subs button.on { background: var(--navy); border-color: var(--navy); color: #fff; }
-    body.in nav#bar { display: grid; grid-template-columns: repeat(6, 1fr); position: fixed; z-index: 20; left: 0; right: 0; bottom: 0; padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); background: var(--navy); box-shadow: 0 -1px 0 rgba(0,0,0,.2); }
-    nav#bar button { position: relative; display: grid; justify-items: center; gap: 3px; border: 0; background: none; color: rgba(255,255,255,.62); padding: 6px 0 4px; border-radius: 8px; font: 600 9px var(--mono); letter-spacing: .1em; }
+    body.in nav#bar { display: grid; grid-template-columns: repeat(8, 1fr); position: fixed; z-index: 20; left: 0; right: 0; bottom: 0; padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); background: var(--navy); box-shadow: 0 -1px 0 rgba(0,0,0,.2); }
+    nav#bar button { position: relative; display: grid; justify-items: center; gap: 3px; min-width: 0; border: 0; background: none; color: rgba(255,255,255,.62); padding: 6px 0 4px; border-radius: 8px; font: 600 8px var(--mono); letter-spacing: .02em; }
     nav#bar button svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
     nav#bar button.on { color: #fff; background: rgba(255,255,255,.1); }
     nav#bar .n { position: absolute; top: 2px; left: calc(50% + 6px); font: 600 9px var(--mono); min-width: 16px; padding: 1px 4px; border-radius: 8px; background: var(--coral); color: #fff; }
