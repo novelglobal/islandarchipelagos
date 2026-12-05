@@ -37,7 +37,7 @@ function markOf(wk) { const k = state.c + wk; if (markImg.has(k)) return markImg
 const SIZES = [17, 21, 26], WISH = { W: "What we know", I: "It would be great if", S: "So let's create", H: "Here's how it works" };
 const kindOf = tk => { const t = tk.toLowerCase();
   if (/^qr\b/.test(t)) return { k: "qr" };
-  if (/photo|shot|screenshot|frame|barcode|^week \d|^today/.test(t)) return { k: "img" };
+  if (/^(photos?\b|screenshot|shots? \d|six shots|two photos|the one frame|frame\b|barcode|week \d|today)/.test(t)) return { k: "img" };
   if (/blank|by hand|drawn|handwriting/.test(t)) { const m = /(\d+) cm/.exec(t); return { k: "blank", h: m ? Math.min(4800, +m[1] * 80) : 200 }; }
   return { k: "txt", up: /upside down/.test(t), inv: /white on black/.test(t), big: /largest/.test(t), small: /smallest/.test(t), side: /sideways/.test(t), cross: /crossed out/.test(t), multi: /smallest|sideways|rest of|everything/.test(t) }; };
 /* a field's name as the student sees it: the owner's words, without the notes for the printer (greys, type, turned) */
@@ -87,9 +87,13 @@ function compose(print) {
   const px = ph.getContext("2d"), ix = ink.getContext("2d"); px.fillStyle = "#fff"; px.fillRect(0, 0, Wd, H); ix.textBaseline = "top"; ix.fillStyle = "#000";
   const fs = SIZES[MK.size], lh = Math.round(fs * 1.45), font = w => w + " " + fs + "px Plex, monospace"; ix.font = font(500); const cw = ix.measureText("M").width, cols = Math.floor((Wd - 2 * M) / cw);
   let y = 14, grey = false;
-  const text = (s, wt, cl) => { cl = cl || cols; ix.font = font(wt || 500); s = fitLine(s, cl); const out = []; let cur = "";
-    s.split(/(?<= )/).forEach(wd => { while (wd.length > cl) { if (cur) { out.push(cur); cur = ""; } out.push(wd.slice(0, cl)); wd = wd.slice(cl); } if ((cur + wd).trimEnd().length > cl) { out.push(cur); cur = wd; } else cur += wd; }); out.push(cur);
-    out.forEach(l => { ix.fillText(l.trimEnd(), M, y); y += lh; }); };
+  const wrap = (s, cl) => { const out = []; let cur = "";
+    s.split(/(?<= )/).forEach(wd => { while (wd.length > cl) { if (cur) { out.push(cur); cur = ""; } out.push(wd.slice(0, cl)); wd = wd.slice(cl); } if ((cur + wd).trimEnd().length > cl) { out.push(cur); cur = wd; } else cur += wd; }); out.push(cur); return out; };
+  const text = (s, wt, cl) => { cl = cl || cols; ix.font = font(wt || 500); s = fitLine(s, cl); wrap(s, cl).forEach(l => { ix.fillText(l.trimEnd(), M, y); y += lh; }); };
+  /* words held in a band or a size: the largest size at which every word fits the width, wrapped within it */
+  const fitWords = (v, k0, k1, wd, face, most) => { let k = k0, ls; for (;;) { ix.font = face(k); const ws = v.trim().split(/\s+/), out = []; let cur = "";
+      ws.forEach(w => { const t = cur ? cur + " " + w : w; if (cur && ix.measureText(t).width > wd) { out.push(cur); cur = w; } else cur = t; }); out.push(cur); ls = out;
+      if (k <= k1 || (ws.every(w => ix.measureText(w).width <= wd) && out.length <= most)) break; k -= 2; } return { k, ls }; };
   const photo = (im, x0, gw) => { const p = pic(im, gw, Qt, print); px.drawImage(p, x0, y); if (p.grey) grey = true; return p.height; };
   if (on.words) { ix.font = "600 " + fs + "px Plex, monospace"; text(String(c.name), 600); y += 4; ix.fillRect(M, y, Wd - 2 * M, 3); y += 20; }
   MK.rows.forEach(row => {
@@ -103,8 +107,8 @@ function compose(print) {
     if (fds.length && fds.every(f => f.k === "blank")) { const h = fds[0].h; if (/█/.test(deco)) { ix.fillRect(M, y, Wd - 2 * M, 10); y += 10; } ix.fillRect(M, y, 2, h); ix.fillRect(Wd - M - 2, y, 2, h); y += h; if (/█/.test(deco)) { ix.fillRect(M, y, Wd - 2 * M, 10); y += 10; } y += 12; return; }
     if (only && only.k === "txt" && (only.inv || only.big || only.small || only.side || only.up)) { const v = val(only) || only.tk;
       if (only.side) { (val(only) || "").split(/[\s,]+/).filter(Boolean).forEach(wd => { ix.save(); const k = 200; ix.font = "600 " + k + "px Pop, sans-serif"; const tw = ix.measureText(wd).width; ix.translate(M + (Wd - 2 * M + k * .8) / 2, y); ix.rotate(Math.PI / 2); ix.fillText(wd, 0, 0); ix.restore(); y += tw + 30; }); if (!val(only)) text("_".repeat(12)); return; }
-      if (only.inv) { const k = Math.round(fs * 1.6); ix.font = "600 " + k + "px Plex, monospace"; ix.fillRect(M, y, Wd - 2 * M, k + 28); ix.fillStyle = "#fff"; ix.fillText(v.slice(0, Math.floor((Wd - 2 * M - 24) / (k * .6))), M + 12, y + 14); ix.fillStyle = "#000"; y += k + 40; return; }
-      if (only.big) { let k = 90; ix.font = "600 " + k + "px Pop, sans-serif"; while (k > 24 && ix.measureText(v).width > Wd - 2 * M) { k -= 2; ix.font = "600 " + k + "px Pop, sans-serif"; } ix.fillText(v, M, y); y += k * 1.2; return; }
+      if (only.inv) { const { k, ls } = fitWords(v, Math.round(fs * 1.6), 14, Wd - 2 * M - 24, n => "600 " + n + "px Plex, monospace", 3), g = Math.round(k * 1.2); ix.fillRect(M, y, Wd - 2 * M, ls.length * g + 28 - (g - k)); ix.fillStyle = "#fff"; ls.forEach((l, i) => ix.fillText(l, M + 12, y + 14 + i * g)); ix.fillStyle = "#000"; y += ls.length * g + 40 - (g - k); return; }
+      if (only.big) { const { k, ls } = fitWords(v, 90, 24, Wd - 2 * M, n => "600 " + n + "px Pop, sans-serif", 3); ls.forEach(l => { ix.fillText(l, M, y); y += k * 1.2; }); return; }
       if (only.small) { const k = 13; ix.font = "500 " + k + "px Plex, monospace"; const cc = Math.floor((Wd - 2 * M) / (k * .6)); (val(only) || "_".repeat(only.len)).split("\n").forEach(l => { for (let i = 0; i < l.length || i === 0; i += cc) { ix.fillText(l.slice(i, i + cc), M, y); y += 18; } }); y += 6; return; }
       if (only.up) { ix.save(); ix.font = font(500); const s = fitLine(row.parts.map(p => p.s != null ? p.s : (val(p.f) || "_".repeat(p.f.len))).join(""), cols); ix.translate(Wd - M, y + lh); ix.rotate(Math.PI); ix.fillText(s.trimStart().slice(0, cols), 0, 0); ix.restore(); y += lh; return; }
     }
@@ -118,6 +122,10 @@ function compose(print) {
     if (!on.meta) s = s.replace(TIME, "").replace(/\s+$/, "");
     if (/▓/.test(s) && !fds.length) { const n = (s.match(/▓+/) || [""])[0].length; px.fillStyle = "#888"; px.fillRect(M, y + 2, n * cw, lh - 4); px.fillStyle = "#fff"; grey = true; ix.font = font(500); ix.fillText(fitLine(s.replace(/▓+/, m => " ".repeat(m.length)), cols), M, y); y += lh; return; }
     const tm = on.meta && /^(.*\S)\s+(\d\d:\d\d)$/.exec(s); if (tm) { ix.font = font(500); ix.fillText(tm[2], Wd - M - tm[2].length * cw, y); text(tm[1], 500, cols - 6); return; }
+    /* columns (│): each keeps to its own share of the width and wraps there; headers line up with the rows under them */
+    const segs = s.split("│"); if (segs.length > 1 && segs.filter(x => x.trim()).length > 1) { const n = segs.length, gc = 3, cc = Math.floor((cols - gc * (n - 1)) / n), wt = /^[A-Z ?│]+$/.test(deco) ? 600 : 500; ix.font = font(wt);
+      const cl = segs.map(x => wrap(x.trim().replace(/ {2,}/g, " "), cc)), hgt = Math.max(...cl.map(x => x.length));
+      cl.forEach((ls, i) => { const x0 = M + i * (cc + gc) * cw; ls.forEach((l, j) => ix.fillText(l.trimEnd(), x0, y + j * lh)); if (i) ix.fillRect(x0 - gc * cw / 2 - 1, y, 2, hgt * lh - 4); }); y += hgt * lh; return; }
     const crossed = fds.find(f => f.k === "txt" && f.cross), y0 = y; text(s, /^[A-Z ?]+$/.test(deco) ? 600 : 500);
     if (crossed && val(crossed)) { const i = s.indexOf(val(crossed)); if (i >= 0) ix.fillRect(M + i * cw, y0 + lh / 2 - 2, val(crossed).length * cw, 3); }
   });
