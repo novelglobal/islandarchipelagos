@@ -51,7 +51,9 @@
   var today = function () { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Melbourne' }).format(new Date()); };
   function cal(c) { if (!c.start || isNaN(dayT(c.start))) return { weeks: [], end: 0 }; var br = (c.breaks || []).filter(Boolean).map(function (b) { return monday(dayT(b)); }), out = [], m = monday(dayT(c.start));
     while (out.length < c.weeks && out.length < 40) { if (br.indexOf(m) < 0) out.push(m); m += 7 * DAY; } return { weeks: out, end: out.length ? out[out.length - 1] + 4 * DAY : 0 }; }
-  function nowWeek(c) { var k = cal(c), t = dayT(today()); for (var i = 0; i < k.weeks.length; i++) if (t >= k.weeks[i] && t < k.weeks[i] + 7 * DAY) return i + 1; return 0; }
+  /* its owner goes through every week before it comes: the week they are looking at stands as this week (ticks stay on their phone) */
+  function nowWeek(c) { if (owner() && S.wk) return S.wk; return dateWeek(c); }
+  function dateWeek(c) { var k = cal(c), t = dayT(today()); for (var i = 0; i < k.weeks.length; i++) if (t >= k.weeks[i] && t < k.weeks[i] + 7 * DAY) return i + 1; return 0; }
   var fmt = function (t, y) { var d = new Date(t); return d.getUTCDate() + ' ' + MON[d.getUTCMonth()] + (y ? ' ' + d.getUTCFullYear() : ''); };
   function span(c) { var k = cal(c); return k.weeks.length ? fmt(k.weeks[0]) + ' – ' + fmt(k.end, true) : ''; }
   var wkOf = function (c, n) { return (c.wk && c.wk[n]) || {}; };
