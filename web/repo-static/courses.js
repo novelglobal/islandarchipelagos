@@ -219,7 +219,7 @@ function renderWeek() {
   board.style.setProperty("--c3", "var(" + c.c[2] + ")");
   $("blogo").innerHTML = logo(); const a = $("art"); if (w.deck) a.href = DECK(w.deck); else a.removeAttribute("href");
   a.innerHTML = plate(c, state.w) + (w.deck ? '<span class="to" aria-hidden="true">&#8599;</span>' : "");
-  $("q").textContent = w.q; $("print").textContent = say("MAKE YOUR SLIP"); $("print").hidden = !(w.s && w.s.length);
+  $("q").textContent = w.q; $("print").textContent = say("START YOUR PRINT"); $("print").hidden = !(w.s && w.s.length);
   $("tabs").innerHTML = bars(c, state.w, true);
   game(c, state.w); setStep(0);
 }
