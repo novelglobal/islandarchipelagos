@@ -94,7 +94,7 @@ const RING = (() => { const P = [], R = 42, d = Math.PI / 180, lobe = (cy, from,
 const EIGHT = '<svg class="eight" viewBox="0 0 100 171.4" preserveAspectRatio="none" aria-hidden="true"><defs><filter id="e-soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.1"/></filter>' +
   '<radialGradient id="e-pt"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>' +
   '<g class="o" fill="none" stroke="#fff" stroke-width=".7" filter="url(#e-soft)"><path d="' + RING + '"/></g>' +
-  [0, .5, 1, 1.5].map((b, k) => '<circle class="pt" r="' + [8, 6, 4.5, 3][k] + '" fill="url(#e-pt)" opacity="' + [.34, .18, .1, .05][k] + '"><animateMotion dur="28s" repeatCount="indefinite" calcMode="paced" begin="-' + (1.5 - b) + 's" path="' + RING + '"/></circle>').join("") + '</svg>';
+  [0, .5, 1, 1.5].map((b, k) => '<circle class="pt" r="' + [8, 6, 4.5, 3][k] + '" fill="url(#e-pt)" opacity="' + [.34, .18, .1, .05][k] + '"><animateMotion dur="31.3s" repeatCount="indefinite" calcMode="paced" begin="-' + (1.5 - b) + 's" path="' + RING + '"/></circle>').join("") + '</svg>';
 let liveT = 0;
 function live() { clearTimeout(liveT); table.querySelectorAll(".card.live").forEach(c => { c.classList.remove("live"); const e = c.querySelector(".eight"); if (e && e.pauseAnimations) e.pauseAnimations(); });
   liveT = setTimeout(() => { const c = table.querySelector('.card[data-i="' + at + '"]'); if (!c || c.classList.contains("turned") || !c.querySelector(".face.art")) return; c.classList.add("live"); const e = c.querySelector(".eight"); if (e && e.unpauseAnimations) e.unpauseAnimations(); }, 1600); }
@@ -108,7 +108,8 @@ function paint(card) { if (card.dataset.p) return; card.dataset.p = 1; const i =
     const g = cv.getContext("2d"), s = Math.max(w / im.width, h / im.height); g.imageSmoothingQuality = "high"; g.drawImage(im, (w - im.width * s) / 2, (h - im.height * s) / 2, im.width * s, im.height * s);
     if (!cv.style.imageRendering) [[0, .26, 0], [.62, 1, 1]].forEach(([a, b, dn]) => { const gr = g.createLinearGradient(0, h * a, 0, h * b); gr.addColorStop(dn ? 0 : 1, "rgba(0,0,0,0)"); gr.addColorStop(dn ? 1 : 0, "rgba(0,0,0,.5)"); g.fillStyle = gr; g.fillRect(0, h * a, w, h * (b - a)); }); };
   loadImg(ART(c)).then(im => { if (im) { put(im); card.querySelector(".face").classList.add("art"); if (+card.dataset.i === at) live(); } else pixels(c ? ROMAN.indexOf(c.n) || i : 0, i + 11, !c, u => loadImg(u).then(p => { if (p) { cv.style.imageRendering = "pixelated"; put(p); } })); }); }
-const flash = el => { el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash"); };
+/* the panel's refresh: brief, faint, and never quite the same twice (a real screen does not repaint on a beat); now and then it does not show at all */
+const flash = (el, sure) => { if (!el || (!sure && Math.random() < .35)) return; el.style.setProperty("--fd", (120 + Math.random() * 140 | 0) + "ms"); el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash"); };
 function fill(card) { const b = card.querySelector(".back"); if (!b.dataset.f) { const i = +card.dataset.i, c = list()[i]; b.innerHTML = backOf(c); b.dataset.f = 1; const pl = b.querySelector(".plate"); if (pl) pixels(figOf(c, i), seedOf(i), false, u => { pl.src = u; }); } }
 /* where each card lies: the one in the light, its neighbours set back a little to each side, the rest gone */
 function place() {

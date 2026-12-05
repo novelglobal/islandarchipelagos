@@ -22,7 +22,7 @@ body{font:400 15px/1.6 Pop,system-ui,sans-serif;color:var(--ink);-webkit-text-si
 button{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--ep);outline-offset:6px}
 .table{position:fixed;inset:0;display:grid;place-items:center;perspective:1600px;touch-action:pan-y}
-.card{position:absolute;width:var(--W);aspect-ratio:7/12;transform-style:preserve-3d;transition:transform .55s cubic-bezier(.2,.75,.2,1),opacity .4s steps(3),filter .4s steps(3);cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.card{position:absolute;width:var(--W);aspect-ratio:7/12;transform-style:preserve-3d;transition:transform .55s cubic-bezier(.2,.75,.2,1),opacity .5s cubic-bezier(.2,.75,.2,1),filter .5s cubic-bezier(.2,.75,.2,1);cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 .card .in{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .6s cubic-bezier(.4,.1,.2,1)}
 .card.turned .in{transform:rotateY(180deg)}
 .face,.back{position:absolute;inset:0;background:var(--ep);overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:3px;box-shadow:0 0 0 1px #000,0 24px 50px -18px #000}
@@ -38,15 +38,15 @@ button{font:inherit;color:inherit}
 /* the eight: light over the painting, soft-light, so it only lifts what is already there; never more than a breath */
 .eight{position:absolute;z-index:1;inset:0;width:100%;height:100%;pointer-events:none;mix-blend-mode:soft-light;opacity:0;transition:opacity .35s ease}
 .card.live .eight{opacity:.85;transition:opacity 3s ease}
-.eight .o{opacity:.08;animation:breathe 12s ease-in-out infinite;animation-play-state:paused}
+.eight .o{opacity:.08;animation:breathe 13.7s ease-in-out infinite;animation-play-state:paused}
 .card.live .eight .o{animation-play-state:running}
 @keyframes breathe{0%,100%{opacity:.06}50%{opacity:.26}}
 .card,.sheet{-webkit-touch-callout:none}
 .sheet canvas{pointer-events:none}
 .num{position:absolute;left:0;right:0;top:7.5%;text-align:center;font:400 clamp(20px,6vw,25px)/1 Pf,Georgia,serif;letter-spacing:.24em;padding-left:.24em}
 .ttl{position:absolute;left:12%;right:12%;bottom:9.5%;text-align:center;font:500 clamp(10px,2.9vw,12px)/1.4 Plex,ui-monospace,monospace;letter-spacing:.26em;text-transform:uppercase}
-.flash{animation:ref .42s steps(1) both}
-@keyframes ref{0%{filter:invert(1)}30%{filter:brightness(0)}60%{filter:invert(1) contrast(3)}100%{filter:none}}
+.flash{animation:ref var(--fd,.2s) steps(1) both}
+@keyframes ref{0%{filter:invert(.12) contrast(1.15)}45%{filter:brightness(.9)}100%{filter:none}}
 .read{position:absolute;inset:8% 10% 22%;overflow:auto;scrollbar-width:none;-webkit-mask:linear-gradient(transparent,#000 12px,#000 calc(100% - 20px),transparent)}
 .read::-webkit-scrollbar{display:none}
 .read .n{font:500 11px/1 Plex,ui-monospace,monospace;letter-spacing:.3em;text-align:center;margin:10px 0 0}
@@ -71,9 +71,9 @@ button{font:inherit;color:inherit}
 .iruk .bell{transform-origin:20px 6px}
 .iruk .t{transform-origin:center 24px;transform-box:fill-box}
 /* awake: the bell draws in and lets go, slowly, the threads trailing a little behind it; never fast, never a bounce */
-.iruk.woke .bell{animation:pulse 2.8s ease-in-out infinite}
-.iruk.woke .t{animation:drift 2.8s ease-in-out infinite}
-.iruk.woke .t1{animation-delay:.2s}.iruk.woke .t2{animation-delay:.35s}.iruk.woke .t3{animation-delay:.5s}
+.iruk.woke .bell{animation:pulse 4.3s ease-in-out infinite}
+.iruk.woke .t{animation:drift 4.3s ease-in-out infinite}
+.iruk.woke .t1{animation-delay:.31s}.iruk.woke .t2{animation-delay:.57s}.iruk.woke .t3{animation-delay:.89s}
 @keyframes pulse{0%,100%{transform:scale(1,1)}40%{transform:scale(.9,.94)}}
 @keyframes drift{0%,100%{transform:rotate(0)}45%{transform:rotate(2.2deg)}75%{transform:rotate(-1.4deg)}}
 .top{position:fixed;left:0;top:0;padding:max(14px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-left));z-index:3}
