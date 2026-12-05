@@ -51,7 +51,7 @@ body:has(.board:not([hidden])) [data-home-back]{display:none !important}
 .top .t{flex:1;font-size:14px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .art{position:relative;display:block;margin:0 0 0 max(20px,4vw)}
 .art:not([href]){pointer-events:none}
-.week{overflow:auto;justify-content:center;padding:clamp(8px,3vw,40px) max(20px,4vw) 24px clamp(20px,5vw,72px);display:flex;flex-direction:column;gap:22px}
+.week{overflow:auto;justify-content:safe center;padding:clamp(8px,3vw,40px) max(20px,4vw) 24px clamp(20px,5vw,72px);display:flex;flex-direction:column;gap:22px}
 .wn{margin:0;font-size:14px;color:var(--ink2)}
 .q{margin:0;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;font-weight:600;font-size:clamp(30px,4.6vw,54px);line-height:1.08;letter-spacing:-.02em;text-wrap:balance}
 .ask{display:flex;flex-wrap:wrap;gap:4px 22px;margin:0;padding:0;list-style:none}
@@ -74,13 +74,17 @@ body:has(.board:not([hidden])) [data-home-back]{display:none !important}
 .bar[aria-current=true] i{background:var(--ink);height:3px}
 .bar:hover i{background:var(--ink2)}
 /* what opens: small marks under the question, one a line, filled as they open; the slides: a small arrow at the plate's corner */
-.more{display:flex;gap:6px;padding:6px 0;margin:-8px 0 0;border:0;background:none;align-self:flex-start}
+.more{display:none;gap:6px;padding:6px 0;margin:-8px 0 0;border:0;background:none;align-self:flex-start}
 .more:empty{display:none}
 .more i{width:6px;height:6px;border-radius:50%;border:1.5px solid var(--ink2)}
 .more i.on{background:var(--ink);border-color:var(--ink)}
 .to{position:absolute;right:10px;top:8px;font-size:14px;line-height:1;color:var(--ink2)}
-.print{align-self:flex-start;margin-top:auto;padding:10px 18px;border:1.5px solid var(--ink);border-radius:2px;background:none;font:500 12px/1 Plex,ui-monospace,monospace;letter-spacing:.14em}
+.print{position:sticky;bottom:0;align-self:flex-start;margin-top:auto;padding:12px 20px;border:1.5px solid var(--ink);border-radius:2px;background:var(--ink);color:var(--bg);font:500 12px/1 Plex,ui-monospace,monospace;letter-spacing:.14em;box-shadow:0 14px 0 var(--bg),0 -14px 18px var(--bg)}
 .print[hidden]{display:none}
+/* the slip's adjustments: one quiet line, open only when asked */
+.adj{align-self:flex-start;justify-self:start;padding:6px 0;border:0;border-bottom:1px solid var(--rule);background:none;font:500 11px/1 Plex,ui-monospace,monospace;letter-spacing:.18em;color:var(--ink2);cursor:pointer}
+.adj[aria-expanded=true]{color:var(--ink);border-color:var(--ink)}
+.adjs{display:grid;gap:14px}.adjs[hidden]{display:none}
 /* the maker: the paper as it will print, beside it one thing to fill at a time */
 .mk{position:fixed;inset:0;z-index:8;background:var(--bg);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);animation:in .35s ease}
 .mk[hidden]{display:none}

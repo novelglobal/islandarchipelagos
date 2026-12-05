@@ -169,7 +169,10 @@ function mkStep() {
     const seg = (k, opts, cur) => '<div class="seg" data-k="' + k + '">' + opts.map((o, j) => '<button data-v="' + j + '" aria-pressed="' + (j === cur) + '">' + esc(say(o)) + "</button>").join("") + "</div>";
     const tog = k => '<button data-t="' + k + '" aria-pressed="' + !!MK.on[k] + '">' + esc(say({ words: "WORDS", qr: "QR", meta: "TIME & PLACE" }[k])) + "</button>";
     const devs = got(), mk1 = n => '<button data-d="' + n + '" aria-pressed="' + (MK.dev === n) + '" aria-label="' + n + '">' + mark(COURSES[state.c], n).replace(/stroke="#000"/g, 'stroke="currentColor"').replace(/fill="#000"/g, 'fill="currentColor"') + '</button>';
-    box.innerHTML = '<div class="devs">' + devs.map(mk1).join("") + '</div><div class="togs">' + tog("words") + (MK.f.some(f => f.k === "qr") ? tog("qr") : "") + tog("meta") + "</div>" + seg("tone", ["LIGHT", "NORMAL", "DARK"], ["light", "normal", "dark"].indexOf(MK.tone)) + seg("size", ["S", "M", "L"], MK.size) + '<div class="go"><button class="ghost" id="mksave">' + esc(say("SAVE")) + '</button><button class="ghost" id="mkb2">' + esc(say("BOARD")) + '</button><button class="solid" id="mkp">' + esc(say("PRINT")) + "</button></div>";
+    /* the paper is ready: PRINT first; keeping it or pinning it beside; everything that tunes it folded under ADJUST until asked for */
+    box.innerHTML = '<div class="go"><button class="solid" id="mkp">' + esc(say("PRINT")) + '</button><button class="ghost" id="mksave">' + esc(say("SAVE")) + '</button><button class="ghost" id="mkb2">' + esc(say("BOARD")) + '</button></div>' +
+      '<button class="adj" id="mkadj" aria-expanded="' + !!MK.adj + '">' + esc(say("ADJUST")) + '</button><div class="adjs"' + (MK.adj ? "" : " hidden") + '><div class="togs">' + tog("words") + (MK.f.some(f => f.k === "qr") ? tog("qr") : "") + tog("meta") + "</div>" + seg("tone", ["LIGHT", "NORMAL", "DARK"], ["light", "normal", "dark"].indexOf(MK.tone)) + seg("size", ["S", "M", "L"], MK.size) + (devs.length > 1 ? '<div class="devs">' + devs.map(mk1).join("") + "</div>" : "") + "</div>";
+    $("mkadj").addEventListener("click", () => { MK.adj = !MK.adj; mkStep(); });
     box.querySelectorAll("[data-d]").forEach(b => b.addEventListener("click", () => { keepUndo(); const n = +b.dataset.d; MK.dev = MK.dev === n ? 0 : n; redraw(); mkStep(); }));
     box.querySelectorAll("[data-t]").forEach(b => b.addEventListener("click", () => { keepUndo(); const k = b.dataset.t; MK.on[k] = !MK.on[k];
       if (k === "meta" && MK.on.meta && !MK.where && navigator.geolocation) navigator.geolocation.getCurrentPosition(p => { MK.where = p.coords.latitude.toFixed(3) + ", " + p.coords.longitude.toFixed(3); redraw(); }, () => {}, { timeout: 8000, maximumAge: 600000 });
@@ -189,7 +192,7 @@ function mkStep() {
 function mkGo(d) { if (MK.ask) { MK.ask = false; mkStep(); return; } MK.step = Math.max(0, Math.min(steps().length, MK.step + d)); mkStep(); }
 function make() {
   const c = COURSES[state.c], w = c && c.weeks[state.w - 1]; if (!w || !T) return; const p = parse(w.s || [], c, state.w);
-  Object.assign(MK, { f: p.f, rows: p.rows, v: {}, img: {}, pics: [], on: { words: true, qr: true, meta: false }, step: 0, ask: false, hist: [], asPrint: false, dev: state.w }); markOf(state.w);
+  Object.assign(MK, { f: p.f, rows: p.rows, v: {}, img: {}, pics: [], on: { words: true, qr: true, meta: false }, step: 0, ask: false, adj: false, hist: [], asPrint: false, dev: state.w }); markOf(state.w);
   $("mk").hidden = false; board.inert = true; mkStep();
   (document.fonts && document.fonts.load ? Promise.all(["500 19px Plex", "600 19px Plex", "600 40px Pop"].map(f => document.fonts.load(f).catch(() => {}))) : Promise.resolve()).then(redraw);
 }
@@ -216,14 +219,14 @@ function renderWeek() {
   board.style.setProperty("--c3", "var(" + c.c[2] + ")");
   $("blogo").innerHTML = logo(); const a = $("art"); if (w.deck) a.href = DECK(w.deck); else a.removeAttribute("href");
   a.innerHTML = plate(c, state.w) + (w.deck ? '<span class="to" aria-hidden="true">&#8599;</span>' : "");
-  $("q").textContent = w.q; $("print").textContent = say("PRINT"); $("print").hidden = !(w.s && w.s.length);
+  $("q").textContent = w.q; $("print").textContent = say("MAKE YOUR SLIP"); $("print").hidden = !(w.s && w.s.length);
   $("tabs").innerHTML = bars(c, state.w, true);
   game(c, state.w); setStep(0);
 }
+/* the week's lines, all of them at once: what to do, what holds it, what it leaves */
 function setStep(n) {
-  const c = COURSES[state.c], w = c.weeks[state.w - 1], have = ROWS.filter(k => w[k]); state.step = n;
-  $("open").innerHTML = have.slice(0, Math.max(0, n + 1)).map(k => "<p>" + esc(w[k]) + "</p>").join("");
-  $("more").innerHTML = have.map((_, i) => "<i" + (i <= n ? ' class="on"' : "") + "></i>").join("");
+  const c = COURSES[state.c], w = c.weeks[state.w - 1], have = ROWS.filter(k => w[k]); state.step = 0;
+  $("open").innerHTML = have.map(k => "<p>" + esc(w[k]) + "</p>").join(""); $("more").innerHTML = "";
 }
 const hashTo = () => { const h = "#" + state.c + "-" + state.w; if (location.hash !== h) history.replaceState(null, "", h); };
 function open(cid, wk) {
@@ -242,9 +245,9 @@ const step = () => { const n = ROWS.filter(k => COURSES[state.c].weeks[state.w -
 let held = null, long = false; const q = $("q");
 q.addEventListener("pointerdown", () => { long = false; clearTimeout(held); held = setTimeout(() => { long = true; make(); if (navigator.vibrate) navigator.vibrate(12); }, 600); });
 ["pointerup", "pointerleave", "pointercancel"].forEach(e => q.addEventListener(e, () => clearTimeout(held)));
-q.addEventListener("click", () => { if (long) { long = false; return; } step(); });
+q.addEventListener("click", () => { long = false; });
 q.addEventListener("contextmenu", e => e.preventDefault());
-q.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); step(); } else if (e.key === "p") { e.preventDefault(); make(); } });
+q.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " " || e.key === "p") { e.preventDefault(); make(); } });
 let sx = null, sy = 0; const wkEl = document.querySelector(".week");
 wkEl.addEventListener("touchstart", e => { const t = e.touches[0]; sx = t.clientX; sy = t.clientY; }, { passive: true });
 wkEl.addEventListener("touchend", e => { if (sx == null) return; const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy; sx = null; if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) go(state.w + (dx < 0 ? 1 : -1)); }, { passive: true });
