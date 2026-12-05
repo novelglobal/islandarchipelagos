@@ -1330,7 +1330,7 @@
       P('opening', 'OPENING', [[site, ['WHO CAN PRINT']], [printers, ['OPEN JOINING', 'CODES']]], null, 'all open free printing pass codes length ghosts joining mesh access wipe code words presence')]],
     ['islands', 'ISLANDS', 'Printers, pop-ups and the finder', [P('printers', 'PRINTERS', [[printers, ['PAIR AN ISLAND']]], null, 'pair an island slip token test print photo test passes turn off keeper gang', 1),
       P('builds', 'BUILDS', [[printers, ['BUILDS']]], null, 'build full simple custom keeper'), P('touch', 'TOUCH', [[site, ['TOUCH SCREENS']]], null, 'touch screen pass shows takes'),
-      P('slip', 'JOINED SLIP', [[printers, ['THE JOINED SLIP']]], null, 'joined slip wi-fi heading link'), P('popups', 'POP-UPS', popups, null, 'new pop-up qr desk link logo templates'),
+      P('slip', 'JOIN PRINT', [[printers, ['THE JOINED SLIP']]], null, 'joined print slip wi-fi heading link'), P('popups', 'POP-UPS', popups, null, 'new pop-up qr desk link logo templates'),
       P('finder', 'FINDER', [[label, ['THE ISLANDS']]], null, 'islands place map link how to find it')]],
     ['print', 'PRINT', 'How prints look and when they go out', [P('quality', 'QUALITY', [[site, ['PRINT QUALITY']]], null, 'set dots grey photographs mid-tones contrast sharpen stretch words lines bolden speed darkness curve calibration strip text test photo test', 1),
       P('tune', 'TONE', [[site, ['TONE']]], null, 'tone light normal dark tone test photo test own photo text test darkness test log'), P('styles', 'STYLES', [[site, ['STYLES · MOD PACKS']]], null, 'mod packs house press quiet loud'),
