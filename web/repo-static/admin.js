@@ -483,7 +483,7 @@
   }
   function cardsCard(st) {
     const ta = el('textarea', { class: 'body', maxlength: 8000, spellcheck: 'false', 'aria-label': 'The cards on the home', placeholder: CARD_EG }); ta.value = st.cards || '';
-    const sec = el('section', { class: 'printer ed' }); sec.append(el('h3', { text: 'CARDS' }),
+    const sec = el('section', { class: 'printer ed' }); sec.append(el('h3', { text: 'CARDS · AS TEXT' }),
       el('div', { class: 'note', text: 'THE CARDS ON NOVEL.GLOBAL, IN THEIR ORDER. # AND A CARD\'S NAME (wish, radio, zine, kit, space, or a new one), THEN ITS LINES: title, line, after, tag, key, island, opens (aura, radio, kit, panel or stack:NAME), where (lat, lng: its radar\'s beacon), motion (shadow or speed), art (rings, radar, strip, kit, isles), skin (wish, radio, zine, kit, space: its look), size (full or half), sea (off: no sea banner over it), hide. A CARD NOT WRITTEN HERE STAYS AS IT IS, AFTER THESE.' }), ta,
       el('div', { class: 'acts' }, el('button', { type: 'button', class: 'on', text: 'SAVE', onclick: async () => { await api('settings', { method: 'POST', body: JSON.stringify({ cards: ta.value.trim() }) }); show('stations'); } }),
         el('button', { type: 'button', text: 'AS THEY STARTED', onclick: async () => { if (!confirm('Put every card back as it started?')) return; await api('settings', { method: 'POST', body: JSON.stringify({ cards: '' }) }); show('stations'); } })));
@@ -655,8 +655,8 @@
     main.replaceChildren(...head('Pop-ups'), make, ...doc.pops.map(card), tcards);
   }
 
-  /* ───────── the home: which cards stand on novel.global, in what order, big or small. It writes the same cards text the SITE → CARDS
-     page shows (a "# id" block for each card, with size and hide lines), so anything typed there is kept ───────── */
+  /* ───────── the home: which cards stand on novel.global, in what order, big or small. It writes the same cards text CARDS · AS TEXT
+     shows, under it on the same page (a "# id" block for each card, with size and hide lines), so anything typed there is kept ───────── */
   const HOME_CARDS = [['intro', 'OPENER', 'small'], ['radio', 'DIRECT ACTION RADIO', 'small'], ['wish', 'BLUEPAPER', 'small'], ['research', 'RESEARCH BOARD', 'small'], ['zine', 'DESIGN PRINT', 'small'], ['kit', 'ISLAND', 'small'], ['space', 'ISLAND ARCHIPELAGOS', 'small'],
     ['weather', 'WEATHER', 'nine'], ['news', 'NEWS', 'nine'], ['events', 'LAN PARTIES', 'nine'], ['fiction', 'FICTION', 'nine'], ['nonfiction', 'NON-FICTION', 'nine'], ['survival', 'SURVIVAL', 'nine'],
     ['cards', 'PLAYING', 'nine'], ['tarot', 'TAROT', 'nine'], ['pl-pl-2uqn', 'SESAME', 'nine'], ['portfolio', 'PORTFOLIO', 'small', 1], ['slot-2', 'OPEN ISLAND', 'nine', 1], ['slot-3', 'MAKE', 'nine', 1]];
@@ -1234,13 +1234,8 @@
     const wdFile = el('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: async () => { const f = wdFile.files[0]; if (!f) return; try { wdx.value = JSON.stringify(JSON.parse(await f.text()), null, 1); wdSay.textContent = 'READ · SAVE TO KEEP'; } catch (e) { wdSay.textContent = 'NOT READ'; } wdFile.value = ''; } });
     const wildSec = el('section', { class: 'ed' }, el('h3', { text: 'WILD AXIS' }), hint('The Wild Axis cards (/wild). FILE reads a .json.'), wdx, wdFile,
       el('div', { class: 'acts' }, el('button', { type: 'button', text: 'FILE', onclick: () => wdFile.click() }), el('button', { type: 'button', class: 'on', text: 'SAVE', onclick: async () => { let v = wdx.value.trim(); try { if (v) v = JSON.stringify(JSON.parse(v)); } catch (e) { wdSay.textContent = 'NOT JSON'; return; } await api('settings', { method: 'POST', body: JSON.stringify({ wild: v }) }); wdSay.textContent = 'SAVED'; } }), el('a', { href: '/wild', target: '_blank', rel: 'noopener', class: 'btn', text: 'OPEN', style: 'display:inline-block;padding:8px 14px;border:1px solid currentColor;text-decoration:none;color:inherit' })), wdSay);
-    /* grouped by what they change, each group under its own word; the keys at the top jump to a group */
-    const grp = (id, t, why) => el('h3', { id: 'set-' + id, class: 'set-g', title: why, text: t });
-    const G = [['print', 'PRINTING', 'How prints look and when they go out', [printq, tuneSec, sends, gates]], ['words', 'WORDS', 'What the site says first, and where it is', [start, notice, country, events, lines, bclub, crsSec, wildSec]],
-      ['look', 'LOOK', 'How the site moves and its style packs', [motion, styles]], ['making', 'MAKING', 'What people may put up, and how prints go out', [printing, making]], ['folio', 'PORTFOLIO', 'The blog, its curations and its sources', [blog, cur, sources]], ['reset', 'RESET', 'Back to the start, and what this browser keeps', [reset]]];
-    const jump = el('div', { class: 'acts', style: 'margin:0 0 14px' }, ...G.map(g => el('button', { type: 'button', text: g[1], title: g[2], onclick: () => { const h = document.getElementById('set-' + g[0]); if (h) h.scrollIntoView({ behavior: 'smooth', block: 'start' }); } })),
-      el('button', { type: 'button', text: 'HOME →', title: 'The cards on the home: order, size and look', onclick: () => show('home') }), el('button', { type: 'button', text: 'POP-UPS →', title: 'Pop-up cards, their links and QR codes', onclick: () => show('popups') }));
-    main.replaceChildren(...head('Settings'), jump, ...G.flatMap(g => [grp(g[0], g[1], g[2]), ...[].concat(...g[3].map(x => Array.isArray(x) ? x : [x]))]));
+    /* every section once; the pages (NAV) choose which they show, by heading */
+    main.replaceChildren(...head('Settings'), ...[printq, tuneSec, sends, gates, start, notice, country, events, lines, bclub, crsSec, wildSec, motion, styles, printing, making, blog, cur, sources, reset].flat());
   }
 
   /* ───────── data: everything as one file, the places and stories as sheets, places brought in by the hundred ───────── */
@@ -1334,11 +1329,11 @@
     ['print', 'PRINT', 'How prints look, tested on paper', [P('quality', 'QUALITY', [[site, ['PRINT QUALITY']]], null, 'set dots grey photographs mid-tones contrast sharpen stretch words lines bolden speed darkness curve calibration strip text test photo test'),
       P('tune', 'TONE', [[site, ['TONE']]], null, 'tone light normal dark tone test photo test own photo text test darkness test log'), P('styles', 'STYLES', [[site, ['STYLES · MOD PACKS']]], null, 'mod packs house press quiet loud'),
       P('rules', 'RULES', [[site, ['PRINTING', 'SENT WITHOUT A PRINT', 'MAKING']]], null, 'codes gap touch maker free print approval')]],
-    ['site', 'SITE', 'What the site shows and says', [P('home', 'HOME', home, null, 'opener business card species list showcase cards order size look'), P('label', 'LABEL', [[label, ['THE LABEL', 'THE FILM', 'ETHICS AND AI DISCLOSURE', 'CARD NOTES']]], null, 'label film ethics ai disclosure private page card notes'),
+    ['site', 'SITE', 'What the site shows and says', [P('home', 'HOME', [home, [stations, ['CARDS · AS TEXT']]], null, 'opener business card species list showcase cards order size look text'), P('label', 'LABEL', [[label, ['THE LABEL', 'THE FILM', 'ETHICS AND AI DISCLOSURE', 'CARD NOTES']]], null, 'label film ethics ai disclosure private page card notes'),
       P('words', 'WORDS', [[site, ['START AND BOOTH', 'NOTICE', 'COUNTRY', 'LAN PARTIES', 'EVERY LINE', 'BOOK CLUB LISTS', 'COURSES', 'WILD AXIS']], [stations, ['INTENTION AND W.I.S.H. · THE WORDS']]], null, 'start booth notice country lan parties intention wish'),
       P('boards', 'BOARDS', [[stations, ['THE EXAMPLE · ITS POSTER AND BOARD 00', 'BOARD 01 · THE TEMPLATE']]], null, 'example board 00 board 01 template'),
       P('map', 'MAP', [[stations, ['LIVING', 'THE MOON', 'THE BUOY', 'CITIES AND DATA PACKS']]], null, 'living moon buoy cities data packs'),
-      P('cards', 'CARDS', [[stations, ['CARDS', 'PHOTOS', 'CARD PICTURES']]], null, 'card words photos card pictures bluepaper direct action radio'),
+      P('cards', 'CARDS', [[stations, ['PHOTOS', 'CARD PICTURES']]], null, 'card words photos card pictures bluepaper direct action radio'),
       P('look', 'LOOK', [[site, ['DEVICES', 'MOTION AND PHREAK']]], null, 'devices earned open closed motion calm chaos phreak'), P('species', 'SPECIES', species, null, 'species kinds field list mark only'),
       P('posts', 'BLOG', [posts, [site, ['BLOG', 'BLOG · THE TWELVE CURATIONS', 'PORTFOLIO · SOURCES']]], null, 'blog portfolio new post curations sources')]],
     ['keep', 'KEEP', 'Backups, resets and the guide', [P('data', 'DATA', [data, [stations, ['PHOTOGRAPHS']]], null, 'backup rebuild download zip bring in places low res photographs'), P('reset', 'RESET', [[site, ['BACK TO THE BASE VERSION']]], null, 'reset fresh start base version clear drafts this browser'), P('guide', 'GUIDE', guide)]]
