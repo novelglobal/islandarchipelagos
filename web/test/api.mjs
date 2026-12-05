@@ -839,6 +839,36 @@ try {
   { const cc = await call('/api/c?for=weather'), rc = cc.json && cc.json.code ? await call('/api/c/' + cc.json.code.toLowerCase()) : {}, no = await call('/api/c/DA-ZZZZ'), dg = await call('/api/c/123'), junk = await call('/api/c/hello');
     check('one reader: a cart\'s three letters open it; an unknown code and a keypad code typed here say so', /^[A-HJKMNP-TV-Z]{3}$/.test(cc.json.code) && rc.status === 200 && rc.json.kind === 'cart' && rc.json.go === '/x#weather' && no.status === 404 && dg.status === 404 && /island/.test(dg.json.error) && junk.status === 404,
       JSON.stringify([cc.json, rc.json, no.status, dg.json, junk.status])); }
+  /* the manual: the owner's book, in R2 and read only by a browser signed in to the approval page (a cookie for /admin/manual, never the key in an address).
+     Sent file by file into a version of its own, made the one read when all is there; each file read as its kind, never a step outside it */
+  { const F = (p, o = {}) => server.fetch(new URL(p, O), { redirect: 'manual', ...o, headers: { origin: O, ...(o.headers || {}) } }), K = { authorization: `Bearer ${KEY}` };
+    const none = await F('/admin/manual/'), noKey = await F('/api/admin/manual'), m0 = await F('/api/admin/manual', { headers: K }), c0 = m0.headers.get('set-cookie') || '', j0 = await m0.json(), C = { cookie: c0.split(';')[0] };
+    const nothing = await F('/admin/manual/', { headers: C });
+    const start = async () => (await (await F('/api/admin/manual', { method: 'POST', headers: { ...K, 'content-type': 'application/json' }, body: JSON.stringify({ action: 'start' }) })).json()).v;
+    const put = (v, p, b, h = K) => F(`/api/admin/manual/${v}/${p}`, { method: 'PUT', headers: h, body: b });
+    const done = async v => (await F('/api/admin/manual', { method: 'POST', headers: { ...K, 'content-type': 'application/json' }, body: JSON.stringify({ action: 'done', v }) }));
+    const v1 = await start(), html = '<!doctype html><title>The book</title><link href="https://fonts.googleapis.com/css2?family=Poppins" rel="stylesheet"><h1>One</h1>';
+    const p1 = await put(v1, 'index.html', html), p2 = await put(v1, 'img/old.svg', '<svg xmlns="http://www.w3.org/2000/svg"/>'), pUp = await put(v1, '..%2Fx.html', 'x'), pDot = await put(v1, '.env', 'x'), pExe = await put(v1, 'a.exe', 'x'), pNo = await put(v1, 'b.html', 'x', {});
+    const noIndex = await done(await start()); const vA = await start(); await put(vA, 'index.html', html); await put(vA, 'img/old.svg', '<svg xmlns="http://www.w3.org/2000/svg"/>'); const d1 = await (await done(vA)).json();
+    const live = await put(vA, 'img/new.svg', '<svg/>'), idx = await F('/admin/manual/', { headers: C }), idxT = await idx.text(), svg = await F('/admin/manual/img/old.svg', { headers: C }), et = idx.headers.get('etag');
+    const again = await F('/admin/manual/index.html', { headers: { ...C, 'if-none-match': et } }), up = await F('/admin/manual/%2e%2e/admin.html', { headers: C }), up2 = await F('/admin/manual/img/..%2F..%2Fadmin.html', { headers: C });
+    const forged = await F('/admin/manual/', { headers: { cookie: 'ng_man=9999999999.AAAA' } }), bare = await F('/admin/manual', { headers: C });
+    check('the manual: nothing read without signing in; the approval page is given a cookie only for /admin/manual; no manual until one is sent',
+      none.status === 401 && (noKey.status === 401 || noKey.status === 429) && m0.status === 200 && j0.on === false && /^ng_man=\d{10}\.[\w-]+; Path=\/admin\/manual; Max-Age=\d+; HttpOnly; SameSite=Strict/.test(c0) && !c0.includes(KEY) && nothing.status === 404,
+      JSON.stringify([none.status, noKey.status, m0.status, j0, c0, nothing.status]));
+    check('the manual is sent file by file: a step up, a hidden file, an unknown kind or no key refused; made the one read only with an index.html; the one read never written over',
+      p1.status === 200 && p2.status === 200 && pUp.status === 400 && pDot.status === 400 && pExe.status === 415 && (pNo.status === 401 || pNo.status === 429) && noIndex.status === 400 && d1.on === true && d1.n === 2 && d1.title === 'The book' && live.status === 409,
+      JSON.stringify([p1.status, p2.status, pUp.status, pDot.status, pExe.status, pNo.status, noIndex.status, d1, live.status]));
+    check('the manual read: each file as its kind, framed only by the approval page, its font service swapped for the site\'s own fonts, asked again cheaply; never a file outside it, never with a made-up cookie',
+      idx.status === 200 && /^text\/html/.test(idx.headers.get('content-type')) && /frame-ancestors 'self'/.test(idx.headers.get('content-security-policy') || '') && idx.headers.get('x-frame-options') === 'SAMEORIGIN' && /private/.test(idx.headers.get('cache-control') || '') &&
+      !/fonts\.googleapis/.test(idxT) && /\/vendor\/fonts\/poppins/.test(idxT) && /<h1>One<\/h1>/.test(idxT) && svg.status === 200 && svg.headers.get('content-type') === 'image/svg+xml' && again.status === 304 && up.status === 404 && up2.status === 404 && forged.status === 401 && bare.status === 302,
+      JSON.stringify([idx.status, idx.headers.get('content-type'), svg.status, again.status, up.status, up2.status, forged.status, bare.status]));
+    const vB = await start(); await put(vB, 'index.html', '<!doctype html><title>Two</title>'); const d2 = await (await done(vB)).json(), gone = await F('/admin/manual/img/old.svg', { headers: C }), two = await (await F('/admin/manual/', { headers: C })).text();
+    const drop = await F('/api/admin/manual', { method: 'POST', headers: { ...K, 'content-type': 'application/json' }, body: JSON.stringify({ action: 'drop' }) }), after = await F('/admin/manual/', { headers: C }), m2 = await (await F('/api/admin/manual', { headers: K })).json();
+    const out = await F('/api/manual/out', { method: 'POST' });
+    check('a new manual takes the old one\'s place whole (its files gone with it); REMOVE leaves none; LOCK takes the cookie away',
+      d2.n === 1 && /<title>Two/.test(two) && gone.status === 404 && drop.status === 200 && after.status === 404 && m2.on === false && /^ng_man=; Path=\/admin\/manual; Max-Age=0/.test(out.headers.get('set-cookie') || ''),
+      JSON.stringify([d2, gone.status, drop.status, after.status, m2.on, out.status])); }
   let last = 0; for (let i = 0; i < 21; i++) last = (await call('/api/stories', { method: 'POST', body: story('DA-2' + 'ABCDEFGHJKMNPQRSTVWXY'[i] + 'QR') })).status;
   check('a visitor sending too many in ten minutes is asked to wait', last === 429, String(last));
   /* last of all, the fresh start: every maker, code, print, pass, like and gang gone, phones told to let go; printers, pop-ups, islands, posts, places and settings stay */

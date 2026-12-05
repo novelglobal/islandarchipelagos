@@ -1177,6 +1177,79 @@ async function adminPair(db, req, code) {
   return json({ ok: true, printer: id });
 }
 
+/* ───────── the manual: the owner's own book, never in the code. Kept in R2 under manual/<version>/ and read only by a browser signed in
+   to the approval page (a cookie for /admin/manual only, signed with the ADMIN_KEY, so the key itself is never in an address).
+   A new one is sent file by file into a version of its own, then made the one read, and the one before it goes ───────── */
+const MAN = { files: 5000, file: 16 << 20, meta: 'manual.json', cookie: 'ng_man', life: 12 * 3600 };
+const MAN_SEG = /^[A-Za-z0-9_()+,@-][A-Za-z0-9._()+,@ -]{0,119}$/, MAN_V = /^[a-z0-9]{12}$/;
+const MAN_TYPE = { html: 'text/html; charset=utf-8', htm: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8', mjs: 'text/javascript; charset=utf-8',
+  json: 'application/json; charset=utf-8', txt: 'text/plain; charset=utf-8', md: 'text/plain; charset=utf-8', csv: 'text/csv; charset=utf-8', vtt: 'text/vtt; charset=utf-8', xml: 'application/xml; charset=utf-8',
+  svg: 'image/svg+xml', webp: 'image/webp', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', avif: 'image/avif', ico: 'image/x-icon',
+  woff2: 'font/woff2', woff: 'font/woff', ttf: 'font/ttf', otf: 'font/otf', pdf: 'application/pdf', mp4: 'video/mp4', webm: 'video/webm', mp3: 'audio/mpeg', m4a: 'audio/mp4', ogg: 'audio/ogg', wav: 'audio/wav', epub: 'application/epub+zip', zip: 'application/zip' };
+/* a file's place in the book: plain names only, nothing hidden, never a step up */
+const manPath = parts => { const a = (Array.isArray(parts) ? parts : String(parts || '').split('/')).filter(x => x !== ''); return a.length && a.length < 12 && a.every(x => MAN_SEG.test(x)) ? a.join('/') : ''; };
+const manType = p => MAN_TYPE[(p.split('.').pop() || '').toLowerCase()] || '';
+const MAN_CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob:; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'self'";
+/* which version is read: asked of R2 at most every half minute by each copy of the Worker, and at once after a change */
+let MANV = { at: 0, meta: null };
+async function manMeta(env, fresh) {
+  if (!env.MEDIA) return null; if (!fresh && Date.now() - MANV.at < 30e3) return MANV.meta;
+  const o = await env.MEDIA.get(MAN.meta); let m = null; try { m = o ? JSON.parse(await o.text()) : null; } catch (e) { m = null; }
+  MANV = { at: Date.now(), meta: m && MAN_V.test(m.v || '') ? m : null }; return MANV.meta; }
+const manSig = async (env, exp) => btoa(String.fromCharCode(...await mac(env.ADMIN_KEY, 'manual:' + exp))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+async function manTicket(env, req) { const exp = Math.floor(Date.now() / 1000) + MAN.life, sec = new URL(req.url).protocol === 'https:' ? '; Secure' : '';
+  return `${MAN.cookie}=${exp}.${await manSig(env, exp)}; Path=/admin/manual; Max-Age=${MAN.life}; HttpOnly; SameSite=Strict${sec}`; }
+async function manSigned(env, req) { if (!env.ADMIN_KEY) return false;
+  const c = (req.headers.get('cookie') || '').split(/;\s*/).find(x => x.startsWith(MAN.cookie + '=')), v = c ? c.slice(MAN.cookie.length + 1) : '', [exp, sig] = v.split('.');
+  if (!/^\d{10}$/.test(exp || '') || +exp < Date.now() / 1000 || +exp > Date.now() / 1000 + MAN.life + 60 || !sig) return false;
+  return same(sig, await manSig(env, exp)); }
+/* every key under manual/, a page of R2's list at a time */
+async function manKeys(env, prefix) { const out = []; let cursor; do { const l = await env.MEDIA.list({ prefix, cursor, limit: 1000 }); l.objects.forEach(o => out.push({ k: o.key, n: o.size })); cursor = l.truncated ? l.cursor : null; } while (cursor && out.length < 20000); return out; }
+async function manDrop(env, keep) { const gone = (await manKeys(env, 'manual/')).map(o => o.k).filter(k => !keep || !k.startsWith(`manual/${keep}/`)); for (let i = 0; i < gone.length; i += 1000) await env.MEDIA.delete(gone.slice(i, i + 1000)); return gone.length; }
+/* the approval page's side: what is kept (and the cookie to read it), a new version begun, each file sent, the new version made the one read, or none */
+async function manualApi(env, req, rest) {
+  if (!env.MEDIA) return fail(503, 'no R2 bucket (MEDIA)');
+  const m = req.method;
+  if (!rest.length && m === 'GET') { const meta = await manMeta(env, true); return new Response(JSON.stringify({ on: !!meta, ...(meta || {}) }), { headers: { ...JSON_H, 'set-cookie': await manTicket(env, req) } }); }
+  if (!rest.length && m === 'POST') { const b = await body(req);
+    if (b.action === 'start') { const live = await manMeta(env, true); await manDrop(env, live && live.v); const v = [...crypto.getRandomValues(new Uint8Array(12))].map(x => 'abcdefghijklmnopqrstuvwxyz0123456789'[x % 36]).join(''); return json({ v }); }
+    if (b.action === 'done') { const v = String(b.v || ''); if (!MAN_V.test(v)) return fail(400, 'v');
+      const files = await manKeys(env, `manual/${v}/`); if (!files.some(f => f.k === `manual/${v}/index.html`)) return fail(400, 'no index.html');
+      let title = ''; try { const h = await (await env.MEDIA.get(`manual/${v}/index.html`)).text(); title = ((/<title[^>]*>([^<]{0,160})<\/title>/i.exec(h) || [])[1] || '').trim(); } catch (e) { title = ''; }
+      const meta = { v, at: now(), n: files.length, bytes: files.reduce((a, f) => a + f.n, 0), title: title.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'") };
+      await env.MEDIA.put(MAN.meta, JSON.stringify(meta), { httpMetadata: { contentType: 'application/json' } }); MANV = { at: Date.now(), meta }; await manDrop(env, v); return json({ on: true, ...meta }); }
+    if (b.action === 'drop') { await env.MEDIA.delete(MAN.meta); MANV = { at: Date.now(), meta: null }; return json({ ok: true, gone: await manDrop(env, null) }); }
+    return fail(400, 'action'); }
+  if (rest.length >= 2 && m === 'PUT') { const v = rest[0], p = manPath(rest.slice(1)); if (!MAN_V.test(v)) return fail(400, 'v'); if (!p) return fail(400, 'path'); const type = manType(p); if (!type) return fail(415, 'kind');
+    const live = await manMeta(env, true); if (live && live.v === v) return fail(409, 'that version is the one read');
+    if (+(req.headers.get('content-length') || 0) > MAN.file) return fail(413, 'too big'); const buf = await req.arrayBuffer(); if (buf.byteLength > MAN.file) return fail(413, 'too big');
+    await env.MEDIA.put(`manual/${v}/${p}`, buf, { httpMetadata: { contentType: type } }); return json({ ok: true, n: buf.byteLength }); }
+  return fail(404, 'not found');
+}
+/* the book's own web fonts are the site's (Poppins and IBM Plex Mono, kept here), so it reads with no font service asked */
+const MAN_FONTS = '<style>' + [['Poppins', 400, 'poppins-latin-400-normal'], ['Poppins', 500, 'poppins-latin-400-normal'], ['Poppins', 600, 'poppins-latin-600-normal'], ['Poppins', 700, 'poppins-latin-700-normal'],
+  ['IBM Plex Mono', 400, 'ibm-plex-mono-latin-400-normal'], ['IBM Plex Mono', 500, 'ibm-plex-mono-latin-500-normal'], ['IBM Plex Mono', 600, 'ibm-plex-mono-latin-600-normal']]
+  .map(([f, w, file]) => `@font-face{font-family:'${f}';font-style:normal;font-weight:${w};font-display:swap;src:url(/vendor/fonts/${file}.woff2) format('woff2')}`).join('') + '</style>';
+const manFonts = h => { let put = false; return h.replace(/<link\b[^>]*\bhref=["']https:\/\/fonts\.(?:googleapis|gstatic)\.com[^>]*>/gi, () => { if (put) return ''; put = true; return MAN_FONTS; }); };
+/* the book read: only with the cookie; each file as its kind, never kept by anything but this browser, framed only by the approval page */
+async function manualFile(req, env, url) {
+  const H = { 'cache-control': 'private, no-cache', 'x-content-type-options': 'nosniff', 'x-robots-tag': 'noindex, nofollow, noarchive', 'referrer-policy': 'same-origin', 'x-frame-options': 'SAMEORIGIN', 'content-security-policy': MAN_CSP };
+  const no = (st, t) => new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${t}</title><body style="font:600 12px ui-monospace,monospace;letter-spacing:.12em;padding:24px"><a href="/admin">${t}</a>`, { status: st, headers: { ...H, 'cache-control': 'no-store', 'content-type': 'text/html; charset=utf-8' } });
+  if (req.method !== 'GET' && req.method !== 'HEAD') return no(405, 'APPROVAL');
+  if (!(await manSigned(env, req))) return no(401, 'APPROVAL');
+  let rest; try { rest = url.pathname.slice('/admin/manual/'.length).split('/').map(decodeURIComponent); } catch (e) { return no(404, 'NOT FOUND'); }
+  if (!rest.length || rest[rest.length - 1] === '') { rest = rest.filter(x => x !== ''); rest.push('index.html'); }
+  const p = manPath(rest), type = p && manType(p); if (!type) return no(404, 'NOT FOUND');
+  const meta = await manMeta(env); if (!meta) return no(404, 'NO MANUAL YET');
+  const html = /^text\/html/.test(type), suf = html ? '.' + BUILD : '', inm = (req.headers.get('if-none-match') || '').replace(/^W\//, '').replace(/"/g, '');
+  const want = inm && (!suf || inm.endsWith(suf)) ? inm.slice(0, inm.length - suf.length) : '';
+  const o = await env.MEDIA.get(`manual/${meta.v}/${p}`, want ? { onlyIf: { etagDoesNotMatch: want } } : undefined); if (!o) return no(404, 'NOT FOUND');
+  const tag = `"${o.etag}${suf}"`; if (!o.body) return new Response(null, { status: 304, headers: { ...H, etag: tag } });
+  const h = { ...H, 'content-type': type, etag: tag };
+  if (html) { const t = manFonts(await o.text()); return new Response(req.method === 'HEAD' ? null : t, { headers: h }); }
+  return new Response(req.method === 'HEAD' ? null : o.body, { headers: { ...h, 'content-length': String(o.size) } });
+}
+
 /* ───────── the approval page: everything waiting, shown, refused; the printers and their tokens ───────── */
 async function adminAuth(db, env, req) {
   if (!env.ADMIN_KEY) return fail(503, 'set the ADMIN_KEY secret in Cloudflare first');
@@ -1187,6 +1260,7 @@ async function adminAuth(db, env, req) {
 async function admin(db, env, req, parts) {
   const no = await adminAuth(db, env, req); if (no) return no;
   const [what, id] = parts;
+  if (what === 'manual') return manualApi(env, req, parts.slice(1));
   /* the owner marks a code as printed (their own phone, or a maker they know) */
   if (what === 'codes' && !id && req.method === 'GET') { const r = await db.prepare("SELECT sum(CASE WHEN printed IS NOT NULL AND via IS NOT 'ghost' THEN 1 ELSE 0 END) AS print, sum(CASE WHEN printed IS NOT NULL AND via = 'ghost' THEN 1 ELSE 0 END) AS ghost FROM makers").first(); return json({ print: (r && r.print) || 0, ghost: (r && r.ghost) || 0 }); }
   if (what === 'makers' && !id && req.method === 'POST') { const b = await body(req);
@@ -2297,6 +2371,8 @@ async function api(req, env, url, ctx) {
   if (p[0] === 'cards' && p[1] && p[2] && !p[3] && m === 'GET') return cardPic(db, env, p[1], p[2], url);
   if (p[0] === 'touch' && p[1] && !p[2] && m === 'GET') return touchList(db, req, p[1], env);
   if (p[0] === 'touch' && p[1] && p[2] && m === 'POST') return touchAct(db, env, req, p[1], p[2]);
+  /* LOCK on the approval page: the manual's cookie gone too */
+  if (p[0] === 'manual' && p[1] === 'out' && !p[2] && m === 'POST') return new Response(null, { status: 204, headers: { ...TEXT_H, 'set-cookie': `${MAN.cookie}=; Path=/admin/manual; Max-Age=0; HttpOnly; SameSite=Strict` } });
   if (p[0] === 'admin') return admin(db, env, req, p.slice(1));
   return fail(404, 'not found');
 }
@@ -2310,6 +2386,9 @@ export default {
       const origin = request.headers.get('origin'); if (origin && request.method !== 'GET' && origin !== url.origin) return fail(403, 'origin');
       try { return await api(request, env, url, ctx); } catch (e) { return fail(e.status || 500, e.status ? e.message : 'error'); }
     }
+    /* the manual, read only from the approval page */
+    if (url.pathname === '/admin/manual') return Response.redirect(url.origin + '/admin/manual/', 302);
+    if (url.pathname.startsWith('/admin/manual/')) { try { return await manualFile(request, env, url); } catch (e) { return new Response('error', { status: 500, headers: TEXT_H }); } }
     /* a pop-up's link under an address that is no longer a page still opens the pop-up */
     const res = await env.ASSETS.fetch(request);
     if (res.status === 404 && request.method === 'GET' && url.searchParams.get('k') && /^\/[a-z0-9-]{1,40}$/.test(url.pathname)) return Response.redirect(url.origin + '/popup' + url.search, 302);

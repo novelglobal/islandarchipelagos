@@ -94,7 +94,8 @@
   "lan",
   "data",
   "reset",
-  "guide"
+  "guide",
+  "manual"
  ],
  "paper": [
   "floors",
@@ -119,12 +120,12 @@
  ],
  "home": [
   "intro",
-  "paper",
   "space",
-  "radio",
   "wish",
+  "radio",
   "research",
   "zine",
+  "paper",
   "kit",
   "weather",
   "news",

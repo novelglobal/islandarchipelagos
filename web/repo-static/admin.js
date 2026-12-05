@@ -19,14 +19,16 @@
   /* a story as it travels: base64url JSON, the same format as a slip's link */
   const unpack = b => { try { return JSON.parse(decodeURIComponent(escape(atob(b.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((b.length + 3) % 4))))); } catch (e) { return null; } };
 
-  function lock(note) { KEY = ''; sessionStorage.removeItem('da.admin'); $('#tabs').hidden = true; $('#bar').hidden = true; $('#subs').hidden = true; document.body.classList.remove('in'); main.replaceChildren(gate()); if (note) $('#gate-note').textContent = note; }
+  function lock(note) { KEY = ''; sessionStorage.removeItem('da.admin'); bkLock(); $('#tabs').hidden = true; $('#bar').hidden = true; $('#subs').hidden = true; document.body.classList.remove('in'); main.replaceChildren(gate()); if (note) $('#gate-note').textContent = note; }
   function gate() {
     const f = el('form', { class: 'gate', id: 'gate', onsubmit: e => { e.preventDefault(); KEY = $('#key').value.trim(); if (!KEY) return; sessionStorage.setItem('da.admin', KEY); open(); } },
       el('b', { text: 'Approval' }), el('input', { id: 'key', type: 'password', autocomplete: 'current-password', 'aria-label': 'Password', placeholder: 'Password', required: true }),
       el('button', { type: 'submit', text: 'OPEN' }), el('p', { class: 'note', id: 'gate-note' }));
     return f;
   }
-  async function open() { $('#tabs').hidden = false; $('#bar').hidden = false; $('#subs').hidden = false; document.body.classList.add('in'); findUI();
+  async function open() { $('#tabs').hidden = false; $('#bar').hidden = false; $('#subs').hidden = false; document.body.classList.add('in'); findUI(); bkInit();
+    /* a path from the manual (#go=SITE → HOME): its page, and the switch on it shown */
+    if (/^#go=/.test(location.hash)) { let r = null; try { r = adminAt(decodeURIComponent(location.hash.slice(4))); } catch (e) { r = null; } history.replaceState(null, '', '#' + (r ? r.page : 'overview')); if (r) FIND_T = r.mark || ''; }
     const h = location.hash.slice(1); if (/pair=/.test(location.hash)) tab = 'printers'; else if (pageOf(h)) tab = h; else if (FN_OF[h]) tab = pagesOf(FN_OF[h])[0].id; tab = tab || 'overview'; const t = tab; tab = ''; await show(t, true); badges(); quick(); }
   /* two switches always at the top: every pop-up off at once (and back on, the same ones), and the label */
   async function quick() {
@@ -51,9 +53,9 @@
   const BOOK = { overview: ['21.3', '11.5'], use: ['21.3'], waiting: ['21.4'], shown: ['21.4', '11.4'], refused: ['21.4'], deleted: ['21.4'], places: ['16.2'], talk: ['11.4'], makers: ['6.2'],
     showing: ['21.8', '14.6'], opening: ['21.8', '19.6'], printers: ['21.5', '4.1'], builds: ['6.7', '7.1'], touch: ['4.1'], slip: ['6.9'], popups: ['21.6', '19.1'], finder: ['21.7'],
     quality: ['10.5'], tune: ['10.5'], styles: ['10.6'], timing: ['11.6'], home: ['16.7'], first: ['21.9'], words: ['16.6'], boards: ['16.5'], map: ['16.9', '16.1'],
-    pictures: ['16.7'], devices: ['16.8'], species: ['16.4', '17.3'], posts: ['16.10'], courses: ['13.5', '13.6'], lan: ['8.7'], data: ['21.10'], reset: ['21.10'], guide: ['21.10'] };
+    pictures: ['16.7'], devices: ['16.8'], species: ['16.4', '17.3'], posts: ['16.10'], courses: ['13.5', '13.6'], wild: ['13.7'], bookclub: ['13.8'], lan: ['8.7'], data: ['21.10'], reset: ['21.10'], guide: ['21.10'] };
   const BOOK_SEC = { 'PAIR AN ISLAND': '3.5', 'OPEN JOINING': '19.6', 'GHOST ISLANDS': '5', 'MESH': '4.3', 'CLASS': '13.6', 'CODES': '6.1', 'THE JOINED SLIP': '6.9', 'BUILDS': '6.7',
-    'MAKING': '14.6', 'TIME BETWEEN PRINTS': '11.6', 'TOUCH SCREENS': '4.1', 'COURSES': '13.5', 'LAN PARTIES': '8.7' };
+    'MAKING': '14.6', 'TIME BETWEEN PRINTS': '11.6', 'TOUCH SCREENS': '4.1', 'COURSES': '13.5', 'LAN PARTIES': '8.7', 'WILD AXIS': '13.7', 'BOOK CLUB LISTS': '13.8' };
   /* drawn beside the heading (data-book), so a heading's own words stay as they are */
   const bookMark = id => { const h = main.querySelector(':scope > h2'), r = BOOK[id]; if (h && r) h.dataset.book = r.join(' · ');
     main.querySelectorAll('h3').forEach(x => { const n = BOOK_SEC[x.textContent.trim()]; if (n) x.dataset.book = n; }); };
@@ -1331,6 +1333,141 @@
   }
 
 
+  /* ───────── the manual: the owner's book beside the approval page, sent from KEEP → MANUAL and kept private (read only signed in here).
+     § beside a page or a section opens it there; FIND finds in it too; a path in it (SITE → HOME) opens that page here.
+     It stays open from page to page, and each side keeps its place: this one by its address, the book by its own ‹ › ───────── */
+  const BK = { meta: null, tick: 0, idx: null, frame: null, hist: [], at: -1, st: {}, sec: '' };
+  try { BK.st = JSON.parse(localStorage.getItem('da.admin.book') || '{}') || {}; } catch (e) { BK.st = {}; }
+  const bkSave = () => { try { localStorage.setItem('da.admin.book', JSON.stringify(BK.st)); } catch (e) { /* this visit */ } };
+  const phone = () => matchMedia('(max-width: 760px)').matches;
+  const bkOn = () => !!(BK.meta && BK.meta.on);
+  /* what is kept, and the cookie that lets this browser read it (half a day; asked again well before) */
+  async function bkMeta(fresh) { if (!fresh && BK.meta && Date.now() - BK.tick < 3 * 3600e3) return BK.meta;
+    try { BK.meta = await (await api('manual')).json(); BK.tick = Date.now(); } catch (e) { if (e.message === 'locked') throw e; BK.meta = null; }
+    const k = $('#bookk'); if (k) k.hidden = !bkOn(); document.body.classList.toggle('has-book', bkOn()); return BK.meta; }
+  /* its sections by number (21.3) and by words, read once from the book itself */
+  async function bkIndex() { if (BK.idx || !bkOn()) return BK.idx;
+    try { const r = await fetch('/admin/manual/index.html', { credentials: 'same-origin', cache: 'no-cache' }); if (!r.ok) return null; const d = new DOMParser().parseFromString(await r.text(), 'text/html'), num = {}, list = [];
+      d.querySelectorAll('article[id][data-num]').forEach(a => { num[a.dataset.num] = a.id; const h = a.querySelector('h1'); list.push({ n: a.dataset.num, id: a.id, t: (h ? h.textContent : a.id).trim(), x: '' }); });
+      d.querySelectorAll('h2[id], h3[id]').forEach(h => { const sn = h.querySelector('.sn'), n = sn ? sn.textContent.trim() : ''; if (n && !num[n]) num[n] = h.id;
+        let x = '', s = h.nextElementSibling; while (s && !/^H[12]$/.test(s.tagName) && x.length < 4000) { x += ' ' + s.textContent; s = s.nextElementSibling; }
+        list.push({ n, id: h.id, t: h.textContent.replace(n, '').trim(), x: x.replace(/\s+/g, ' ').toUpperCase() }); });
+      BK.idx = { num, list }; } catch (e) { BK.idx = null; } return BK.idx; }
+  /* FIND in the book: a § number, else its headings first, then its words */
+  const bkFind = q => { q = q.trim().toUpperCase(); if (!BK.idx || q.length < 2) return []; const nm = /^§?(\d+(?:\.\d+)*)$/.exec(q);
+    if (nm) return BK.idx.list.filter(x => x.n === nm[1]).slice(0, 1); if (q.length < 3) return []; const ws = q.split(/\s+/);
+    return BK.idx.list.map(x => { const T = x.t.toUpperCase(); return { ...x, sc: T === q ? 0 : T.startsWith(q) ? 1 : T.includes(q) ? 2 : ws.every(w => T.includes(w)) ? 3 : x.x.includes(q) ? 4 : ws.every(w => x.x.includes(w)) ? 5 : -1 }; })
+      .filter(x => x.sc >= 0).sort((a, b) => a.sc - b.sc).slice(0, 4); };
+  function bkShow() { const b = $('#book'), h = document.querySelector('header'); if (h) document.body.style.setProperty('--bt', h.offsetHeight + 'px'); if (BK.st.w && !phone()) document.body.style.setProperty('--bw', BK.st.w + 'px');
+    b.hidden = false; document.body.classList.add('booking'); $('#bookk').classList.add('on'); BK.st.open = true; bkSave(); }
+  function bkHide() { const b = $('#book'); if (b) b.hidden = true; document.body.classList.remove('booking'); const k = $('#bookk'); if (k) k.classList.remove('on'); BK.st.open = false; bkSave(); }
+  /* the book opened at a section (21.3), a place in it (#c21-today), or where it was left */
+  async function bkGo(sec) { try { await bkMeta(); } catch (e) { return; } if (!bkOn()) { go('manual'); return; }
+    let h = sec || ''; if (/^\d+(\.\d+)*$/.test(h)) { const ix = await bkIndex(); h = (ix && ix.num[h]) || ''; } if (!h && !BK.frame) h = BK.st.hash || '';
+    bkShow(); const url = '/admin/manual/' + (h ? '#' + encodeURIComponent(h) : '');
+    if (!BK.frame) { BK.frame = el('iframe', { title: 'Manual', src: url }); BK.frame.addEventListener('load', bkWire); $('#book').append(BK.frame); }
+    else if (h) { try { BK.frame.contentWindow.location.replace(url); } catch (e) { BK.frame.src = url; } } }
+  /* a path in the book (SITE → HOME, PRINTERS → CLASS, an old name too) to its page here, and the section or switch on it */
+  const OLDP = { RULES: 'opening', LABEL: 'first', LOOK: 'devices', CARDS: 'pictures', STATUS: 'overview', 'PAIR A PRINTER': 'printers', 'PAIR AN ISLAND': 'printers', 'GHOST ISLANDS': 'opening', MESH: 'opening',
+    'OPEN JOINING': 'opening', CODES: 'opening', 'JOINED SLIP': 'slip', 'THE JOINED SLIP': 'slip', CLASS: 'courses', JOIN: 'slip' };
+  const OLDG = ['PRINTERS', 'RULES', 'STORIES'];
+  function adminAt(path) { const t = String(path || '').split(/\s*(?:→|›|>)\s*/).map(x => x.trim().replace(/[.:,;!?]+$/, '').toUpperCase()).filter(Boolean); while (t.length && /^(ADMIN|APPROVAL)$/.test(t[0])) t.shift();
+    if (!t.length) return null; const g = NAV.find(x => x[1] === t[0]); if (!g && !OLDG.includes(t[0])) return null;
+    const pages = NAV.flatMap(x => x[3]), secs = p => p.parts.filter(Array.isArray).flatMap(x => x[1]), L = t[t.length - 1];
+    const one = w => { const ps = pages.filter(p => secs(p).includes(w)); if (ps.length) { const p = (g && ps.find(x => g[3].includes(x))) || ps[0]; return { page: p.id, mark: w }; }
+      const pn = (g && g[3].find(p => p.name === w)) || pages.find(p => p.name === w); if (pn) return { page: pn.id, mark: '' };
+      if (OLDP[w] && pageOf(OLDP[w])) return { page: OLDP[w], mark: w }; return null; };
+    if (t.length > 1) { const r = one(L); if (r) return r; const f = findIn(L); if (f.length) return { page: f[0].p.id, mark: L }; }
+    for (let i = t.length - 2; i >= 1; i--) { const r = one(t[i]); if (r) return { page: r.page, mark: L }; }
+    return g ? { page: g[3][0].id, mark: '' } : null; }
+  function bkAdmin(path) { const r = adminAt(path); if (!r) return false; if (phone()) bkHide(); FIND_T = r.mark || ''; go(r.page); return true; }
+  /* (a place in the book is always given whole: location.replace called from this page reads a bare #x against this page's address) */
+  /* where the book is: its § and heading on the panel's bar, its place kept, and its own back and forward */
+  function bkAt() { let w, d; try { w = BK.frame.contentWindow; d = w.document; } catch (e) { return; } const h = decodeURIComponent((w.location.hash || '').slice(1)) || 'home';
+    if (BK.hist[BK.at] !== h) { BK.hist = BK.hist.slice(0, BK.at + 1); BK.hist.push(h); if (BK.hist.length > 200) BK.hist.shift(); BK.at = BK.hist.length - 1; }
+    if (h !== 'find') { BK.st.hash = h; bkSave(); }
+    const x = d.getElementById(h), hd = x && (x.matches('h1, h2, h3') ? x : x.querySelector('h1')), sn = hd && hd.querySelector('.sn'), art = x && x.closest('article[data-num]');
+    const num = sn ? sn.textContent.trim() : art ? art.dataset.num : ''; BK.sec = num;
+    $('#bk-at').textContent = (num ? '§' + num + '  ' : '') + (hd ? hd.textContent.replace(sn ? sn.textContent : '', '').trim() : (d.title || ''));
+    $('#bk-back').disabled = BK.at <= 0; $('#bk-fwd').disabled = BK.at >= BK.hist.length - 1; $('#bk-tab').href = '/admin/manual/#' + encodeURIComponent(h); }
+  const bkStep = n => { const i = BK.at + n; if (i < 0 || i >= BK.hist.length || !BK.frame) return; BK.at = i; try { BK.frame.contentWindow.location.replace('/admin/manual/#' + encodeURIComponent(BK.hist[i])); } catch (e) { /* not read yet */ } };
+  /* the book drawn: its paths made links to here, its links to other sites opened in a new tab, its own links kept off this page's history */
+  const PATH_RE = /(?<![A-Za-z0-9])[A-Z][A-Z0-9&'.-]*(?![a-z])(?: [A-Z0-9&'.-]+(?![a-z]))*(?: → [A-Z0-9][A-Z0-9&'.-]*(?![a-z])(?: [A-Z0-9&'.-]+(?![a-z]))*)+/g;
+  function bkWire() { let w, d; try { w = BK.frame.contentWindow; d = w.document; } catch (e) { return; } if (!d || !d.body) return;
+    if (d.title === 'APPROVAL') { if (!BK.again) { BK.again = true; bkMeta(true).then(() => w.location.reload()).catch(() => {}); } return; } BK.again = false;
+    const st = d.createElement('style'); st.textContent = 'a.ng-go{color:inherit;text-decoration:underline dotted 2px;text-underline-offset:3px;cursor:pointer}a.ng-go:hover{background:rgba(23,69,127,.12)}'; d.head.append(st);
+    d.querySelectorAll('a[href]').forEach(a => { try { if (new URL(a.href, w.location.href).origin !== location.origin) { a.target = '_blank'; a.rel = 'noopener'; } } catch (e) { /* not a link */ } });
+    const tw = d.createTreeWalker(d.body, NodeFilter.SHOW_TEXT, { acceptNode: n => (n.data.includes('→') && n.parentElement && !n.parentElement.closest('a, script, style, textarea, pre, button, nav') ? 1 : 3) }), ns = [];
+    while (tw.nextNode()) ns.push(tw.currentNode);
+    ns.forEach(n => { const t = n.data, f = d.createDocumentFragment(); let m, last = 0, any = false; PATH_RE.lastIndex = 0;
+      while ((m = PATH_RE.exec(t))) { const s = m[0].replace(/[.\s]+$/, ''); if (!adminAt(s)) continue; any = true; f.append(t.slice(last, m.index));
+        const a = d.createElement('a'); a.className = 'ng-go'; a.href = '/admin#go=' + encodeURIComponent(s); a.dataset.go = s; a.textContent = s; f.append(a); last = m.index + s.length; }
+      if (any) { f.append(t.slice(last)); n.replaceWith(f); } });
+    d.addEventListener('click', e => { if (e.defaultPrevented || e.button) return; const a = e.target.closest('a[href]'); if (!a) return;
+      if (a.classList.contains('ng-go')) { e.preventDefault(); bkAdmin(a.dataset.go); return; }
+      const h = a.getAttribute('href') || ''; if (h.startsWith('#') && !a.target && !e.metaKey && !e.ctrlKey) { e.preventDefault(); w.location.replace(new URL(h, w.location.href).href); } });
+    w.addEventListener('hashchange', bkAt); bkAt(); }
+  /* a book that says where it is, or asks for a page here, by message (a later one may) */
+  addEventListener('message', e => { if (e.origin !== location.origin || !BK.frame || e.source !== BK.frame.contentWindow) return; const d = e.data || {};
+    if (d.type === 'manual-admin' && d.path) bkAdmin(String(d.path)); if (d.type === 'manual-at') bkAt(); });
+  /* the panel and its key, made once; the key shows only once there is a book */
+  function bkInit() { if (!$('#book')) {
+      const bar = el('div', { class: 'bk-top' }, el('button', { type: 'button', id: 'bk-back', 'aria-label': 'Back in the manual', text: '‹', onclick: () => bkStep(-1) }), el('button', { type: 'button', id: 'bk-fwd', 'aria-label': 'Forward in the manual', text: '›', onclick: () => bkStep(1) }),
+        el('span', { id: 'bk-at' }), el('button', { type: 'button', class: 'bk-admin', text: 'ADMIN', onclick: bkHide }), el('a', { id: 'bk-tab', href: '/admin/manual/', target: '_blank', rel: 'noopener', 'aria-label': 'The manual in a new tab', text: '↗' }),
+        el('button', { type: 'button', 'aria-label': 'Close the manual', text: '×', onclick: bkHide }));
+      const grip = el('div', { class: 'bk-grip', 'aria-hidden': 'true' });
+      grip.addEventListener('pointerdown', e => { e.preventDefault(); grip.setPointerCapture(e.pointerId); document.body.classList.add('bk-drag');
+        const mv = ev => { const w = Math.round(Math.max(320, Math.min(innerWidth - 380, innerWidth - ev.clientX))); BK.st.w = w; document.body.style.setProperty('--bw', w + 'px'); };
+        const up = () => { grip.removeEventListener('pointermove', mv); document.body.classList.remove('bk-drag'); bkSave(); }; grip.addEventListener('pointermove', mv); grip.addEventListener('pointerup', up, { once: true }); });
+      document.body.append(el('aside', { id: 'book', hidden: true, 'aria-label': 'Manual' }, grip, bar));
+      const k = el('button', { type: 'button', id: 'bookk', hidden: true, title: 'The manual', 'aria-label': 'The manual' }, el('b', { text: '§' }), el('span', { text: 'MANUAL' }));
+      k.addEventListener('click', () => { if (BK.st.open && !$('#book').hidden) bkHide(); else bkGo(); }); const fw = document.querySelector('.findw'); if (fw) fw.after(k); else $('#out').before(k);
+      /* § beside a heading: tapped, the book opens there (a second tap, at the next number it names) */
+      main.addEventListener('click', e => { const h = e.target.closest('h2[data-book], h3[data-book]'); if (!h || !bkOn()) return; const r = document.createRange(); r.selectNodeContents(h); const rs = [...r.getClientRects()], l = rs[rs.length - 1];
+        if (l && (e.clientX <= l.right + 2 || e.clientX > l.right + 140 || e.clientY < l.top)) return; const ns = h.dataset.book.split(' · '), i = ns.indexOf(BK.sec); bkGo(ns[i >= 0 ? (i + 1) % ns.length : 0]); });
+      addEventListener('hashchange', () => { if (KEY && /^#go=/.test(location.hash)) { const p = decodeURIComponent(location.hash.slice(4)); history.replaceState(null, '', '#' + tab); bkAdmin(p); } }); }
+    bkMeta(true).then(m => { if (m && m.on && BK.st.open && !phone()) bkGo(); }).catch(() => {}); }
+  function bkLock() { fetch('/api/manual/out', { method: 'POST' }).catch(() => {}); bkHide(); if (BK.frame) { BK.frame.remove(); BK.frame = null; } BK.meta = null; BK.idx = null; BK.hist = []; BK.at = -1;
+    const k = $('#bookk'); if (k) k.hidden = true; document.body.classList.remove('has-book'); }
+  /* a zip read here, file by file: stored or deflated, as any zip tool makes them */
+  function unzip(buf) { const d = new DataView(buf), u8 = new Uint8Array(buf), td = new TextDecoder(); let e = -1;
+    for (let i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 65557); i--) if (d.getUint32(i, true) === 0x06054b50) { e = i; break; }
+    if (e < 0) throw new Error('NOT A ZIP'); const n = d.getUint16(e + 10, true); let at = d.getUint32(e + 16, true); if (n === 0xFFFF || at === 0xFFFFFFFF) throw new Error('TOO BIG A ZIP (ZIP64)');
+    const out = []; for (let k = 0; k < n; k++) { if (d.getUint32(at, true) !== 0x02014b50) throw new Error('A BROKEN ZIP');
+      const f = { flag: d.getUint16(at + 8, true), meth: d.getUint16(at + 10, true), csz: d.getUint32(at + 20, true), usz: d.getUint32(at + 24, true), lo: d.getUint32(at + 42, true) }, nl = d.getUint16(at + 28, true);
+      f.name = td.decode(u8.subarray(at + 46, at + 46 + nl)); at += 46 + nl + d.getUint16(at + 30, true) + d.getUint16(at + 32, true); out.push(f); }
+    out.forEach(f => { f.data = async () => { const s = f.lo + 30 + d.getUint16(f.lo + 26, true) + d.getUint16(f.lo + 28, true), raw = u8.subarray(s, s + f.csz); if (f.meth === 0) return raw;
+      if (f.meth !== 8) throw new Error('KIND ' + f.meth); return new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()); }; });
+    return out; }
+  const BK_KINDS = /\.(html?|css|m?js|json|txt|md|csv|vtt|xml|svg|webp|png|jpe?g|gif|avif|ico|woff2?|ttf|otf|pdf|mp4|webm|mp3|m4a|ogg|wav|epub|zip)$/i;
+  /* sent into a version of its own, six at a time; made the one read only when every file is there, so the book read is never half one */
+  async function bkUpload(file, bar, out) { let list; out.textContent = 'READING';
+    try { list = unzip(await file.arrayBuffer()); } catch (e) { out.textContent = String(e.message || 'NOT A ZIP').toUpperCase(); return; }
+    list = list.filter(x => !x.name.endsWith('/') && !/(^|\/)(__MACOSX|\.)/.test(x.name) && !(x.flag & 1));
+    const tops = new Set(list.map(x => x.name.split('/')[0])), cut = tops.size === 1 && list.every(x => x.name.includes('/')) ? [...tops][0].length + 1 : 0; list.forEach(x => { x.p = x.name.slice(cut); });
+    const left = list.filter(x => !BK_KINDS.test(x.p) || x.usz > 16 << 20); list = list.filter(x => !left.includes(x));
+    if (!list.some(x => x.p === 'index.html')) { out.textContent = 'NO index.html IN IT'; return; } if (list.length > 5000) { out.textContent = 'MORE THAN 5000 FILES'; return; }
+    let v; try { ({ v } = await (await api('manual', { method: 'POST', body: JSON.stringify({ action: 'start' }) })).json()); } catch (e) { out.textContent = 'NO ANSWER · TRY AGAIN'; return; }
+    bar.hidden = false; bar.max = list.length; bar.value = 0; let i = 0, done = 0; const bad = [];
+    const send = async x => { let b; try { b = await x.data(); } catch (e) { bad.push(x.p); return; }
+      for (let t = 0; t < 3; t++) { try { const r = await fetch('/api/admin/manual/' + v + '/' + x.p.split('/').map(encodeURIComponent).join('/'), { method: 'PUT', cache: 'no-store', headers: { authorization: `Bearer ${KEY}`, 'content-type': 'application/octet-stream' }, body: b });
+          if (r.ok) return; if (r.status === 401) { bad.push(x.p); i = list.length; return; } if (r.status < 500 && r.status !== 429) break; } catch (e) { /* again */ } await new Promise(r => setTimeout(r, 900 * (t + 1))); }
+      bad.push(x.p); };
+    await Promise.all(Array.from({ length: 6 }, async () => { while (i < list.length) { const x = list[i++]; await send(x); done++; bar.value = done; out.textContent = `SENDING ${done} / ${list.length}`; } }));
+    if (bad.length) { out.textContent = `${bad.length} NOT SENT · THE ONE BEFORE STAYS · TRY AGAIN`; return; }
+    let m; try { m = await (await api('manual', { method: 'POST', body: JSON.stringify({ action: 'done', v }) })).json(); } catch (e) { out.textContent = 'NO ANSWER · TRY AGAIN'; return; }
+    BK.meta = m; BK.tick = Date.now(); BK.idx = null; BK.hist = []; BK.at = -1; if (BK.frame) BK.frame.contentWindow.location.reload();
+    const k = $('#bookk'); if (k) k.hidden = false; document.body.classList.add('has-book');
+    out.textContent = `DONE · ${m.n} FILES` + (left.length ? ` · ${left.length} LEFT OUT (${left.slice(0, 3).map(x => x.p).join(', ')}${left.length > 3 ? '…' : ''})` : ''); }
+  async function manual() { const m = await bkMeta(true);
+    const st = el('p', { class: 'note', text: bkOn() ? [m.title, `${m.n} FILES`, `${(m.bytes / 1048576).toFixed(1)} MB`, when(m.at)].filter(Boolean).join(' · ').toUpperCase() : 'NONE YET' });
+    const file = el('input', { type: 'file', accept: '.zip,application/zip' }), bar = el('progress', { class: 'bk-bar', max: 1, value: 0, hidden: true }), out = el('span', { class: 'note' });
+    file.addEventListener('change', () => { const f = file.files[0]; if (f) bkUpload(f, bar, out).finally(() => { file.value = ''; st.textContent = bkOn() ? [BK.meta.title, `${BK.meta.n} FILES`, `${(BK.meta.bytes / 1048576).toFixed(1)} MB`, when(BK.meta.at)].filter(Boolean).join(' · ').toUpperCase() : st.textContent; }); });
+    const now = el('section', { class: 'ed' }, el('h3', { text: 'THE MANUAL' }), st, el('div', { class: 'acts' }, bkOn() ? el('button', { type: 'button', class: 'on', text: 'OPEN', onclick: () => bkGo() }) : null,
+      bkOn() ? el('button', { type: 'button', class: 'no', text: 'REMOVE', onclick: async () => { if (!confirm('Remove the manual? Send it again to have it back.')) return; await api('manual', { method: 'POST', body: JSON.stringify({ action: 'drop' }) }); bkLock(); bkMeta(true).catch(() => {}); show('manual'); } }) : null));
+    const up = el('section', { class: 'ed' }, el('h3', { text: 'UPLOAD ZIP' }), el('p', { class: 'note', text: 'A ZIP WITH index.html AT ITS TOP (OR IN ONE FOLDER). KEPT PRIVATE: READ ONLY HERE, SIGNED IN. IT TAKES THE OLD ONE\'S PLACE ONCE EVERY FILE IS SENT.' }), file, bar, el('div', { class: 'acts' }, out));
+    main.replaceChildren(...head('Manual'), now, up); }
+
   /* ───────── where everything is: eight groups, each a few pages of one word. On a phone the groups sit along the foot and the group's
      pages along the top; on a wide screen all of it down the side. A page is a whole render, or the sections of one by their heading
      (a section no page names still shows, on the first page of its render, so nothing is ever lost) ───────── */
@@ -1358,7 +1495,7 @@
       P('posts', 'BLOG', [posts, [site, ['BLOG', 'BLOG · THE TWELVE CURATIONS', 'PORTFOLIO · SOURCES']]], null, 'blog portfolio new post curations sources')]],
     ['projects', 'PROJECTS', 'Courses, Wild Axis, the book club and LAN parties', [P('courses', 'COURSES', [[site, ['COURSES']], [printers, ['CLASS']]], null, 'courses weeks marks class students'),
       P('wild', 'WILD AXIS', [[site, ['WILD AXIS']]], null, 'wild axis cards'), P('bookclub', 'BOOK CLUB', [[site, ['BOOK CLUB LISTS']]], null, 'book club lists'), P('lan', 'LAN PARTIES', [[site, ['LAN PARTIES']]], null, 'lan parties events')]],
-    ['keep', 'KEEP', 'Backups, resets and the guide', [P('data', 'DATA', data, null, 'backup rebuild download zip bring in places'), P('reset', 'RESET', [[site, ['BACK TO THE BASE VERSION']]], null, 'reset fresh start base version clear drafts this browser'), P('guide', 'GUIDE', guide)]]
+    ['keep', 'KEEP', 'Backups, resets and the guide', [P('data', 'DATA', data, null, 'backup rebuild download zip bring in places'), P('reset', 'RESET', [[site, ['BACK TO THE BASE VERSION']]], null, 'reset fresh start base version clear drafts this browser'), P('guide', 'GUIDE', guide), P('manual', 'MANUAL', manual, null, 'manual book upload zip section read')]]
   ];
   const ICON = { today: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>', inbox: '<path d="M3 13l3-8h12l3 8v6H3z"/><path d="M3 13h5l1 3h6l1-3h5"/>',
     access: '<rect x="5" y="11" width="14" height="10" rx="1"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', islands: '<rect x="3" y="8" width="8" height="8"/><circle cx="17" cy="12" r="4"/>', print: '<path d="M6 3h12v18l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5L6 21z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
@@ -1408,10 +1545,13 @@
     return out.sort((a, b) => a.score - b.score).slice(0, 8); }
   let FIND_T = '';
   function findUI() { const f = $('#find'), list = $('#found'); if (!f || f.dataset.on) return; f.dataset.on = '1';
-    const draw = () => { const r = findIn(f.value); list.hidden = !r.length && !f.value.trim(); list.replaceChildren(...(r.length ? r.map(x => el('button', { type: 'button', 'data-to': x.p.id, 'data-hit': x.hit }, el('b', { text: x.p.name }), el('span', { text: x.g[1] + (x.hit ? ' · ' + x.hit : '') }))) : [el('p', { class: 'note', text: f.value.trim().length > 1 ? 'NOTHING BY THAT WORD' : '' })])); };
-    f.addEventListener('input', draw); f.addEventListener('focus', draw);
+    const draw = () => { const r = findIn(f.value), mh = bkFind(f.value); list.hidden = !r.length && !mh.length && !f.value.trim();
+      list.replaceChildren(...r.map(x => el('button', { type: 'button', 'data-to': x.p.id, 'data-hit': x.hit }, el('b', { text: x.p.name }), el('span', { text: x.g[1] + (x.hit ? ' · ' + x.hit : '') }), bkOn() && BOOK[x.p.id] ? el('i', { class: 'sec', 'data-sec': BOOK[x.p.id][0], title: 'In the manual', text: '§' + BOOK[x.p.id][0] }) : null)),
+        ...mh.map(x => el('button', { type: 'button', class: 'bk', 'data-sec': x.id }, el('b', { text: (x.n ? '§' + x.n + '  ' : '') + x.t }), el('span', { text: 'MANUAL' }))),
+        ...(r.length || mh.length ? [] : [el('p', { class: 'note', text: f.value.trim().length > 1 ? 'NOTHING BY THAT WORD' : '' })])); };
+    f.addEventListener('input', draw); f.addEventListener('focus', () => { draw(); if (bkOn() && !BK.idx) bkIndex().then(() => { if (document.activeElement === f) draw(); }); });
     f.addEventListener('keydown', e => { if (e.key === 'Enter') { const b = list.querySelector('button'); if (b) b.click(); } if (e.key === 'Escape') { f.value = ''; list.hidden = true; f.blur(); } });
-    list.addEventListener('click', e => { const b = e.target.closest('[data-to]'); if (!b) return; FIND_T = b.dataset.hit || f.value.trim(); f.value = ''; list.hidden = true; f.blur(); document.body.classList.remove('finding'); go(b.dataset.to); });
+    list.addEventListener('click', e => { const s = e.target.closest('[data-sec]'); if (s) { f.value = ''; list.hidden = true; f.blur(); document.body.classList.remove('finding'); bkGo(s.dataset.sec); return; } const b = e.target.closest('[data-to]'); if (!b) return; FIND_T = b.dataset.hit || f.value.trim(); f.value = ''; list.hidden = true; f.blur(); document.body.classList.remove('finding'); go(b.dataset.to); });
     document.addEventListener('click', e => { if (!e.target.closest('#found, #find, #findk')) { list.hidden = true; document.body.classList.remove('finding'); } });
     $('#findk').addEventListener('click', () => { document.body.classList.toggle('finding'); if (document.body.classList.contains('finding')) setTimeout(() => f.focus(), 30); }); }
   /* after FIND: the place on the page with that word, brought into view for a moment */
