@@ -40,6 +40,7 @@
   #quick { margin-left: auto; display: flex; gap: 6px; } #quick + button { margin-left: 6px; } #quick button.on { background: #fff; color: #161514; border-color: #fff; }
   main { max-width: 1040px; width: 100%; padding: 22px 24px 60px; }
   main > h2 { margin: 0 0 4px; font: 600 20px var(--sans); color: var(--navy); }
+  h2[data-book]::after, h3[data-book]::after { content: '§' attr(data-book); margin-left: .8em; font: 500 11px var(--mono); letter-spacing: .04em; color: var(--navy); opacity: .45; vertical-align: middle; white-space: nowrap; }
   main > h3.set-g { margin: 22px 0 8px; padding-top: 12px; border-top: 2px solid var(--navy); font: 600 11px var(--mono); letter-spacing: .18em; color: var(--navy); scroll-margin-top: 12px; }
   main > .lede { margin: 0 0 18px; color: var(--grey); max-width: 70ch; }
   .gate { max-width: 380px; margin: 12vh auto; padding: 26px; background: #fff; border: 1px solid var(--line); border-radius: 10px; display: grid; gap: 10px; }

@@ -47,6 +47,16 @@
   async function badges() { try { const o = await (await api('overview')).json(); NS = { waiting: o.stories.waiting || 0, places: o.places.waiting || 0 }; paintBadges(); } catch (e) { /* later */ } }
   /* a page's own heading, and a line on what it is for */
   const head = t => [el('h2', { text: t })];
+  /* where each page is in the manual (its sections numbered), beside its heading as §; FIND knows the numbers too. One place to renumber */
+  const BOOK = { overview: ['21.3', '11.5'], use: ['21.3'], waiting: ['21.4'], shown: ['21.4', '11.4'], refused: ['21.4'], deleted: ['21.4'], places: ['16.2'], talk: ['11.4'], makers: ['6.2'],
+    showing: ['21.8', '14.6'], opening: ['21.8', '19.6'], printers: ['21.5', '4.1'], builds: ['6.7', '7.1'], touch: ['4.1'], slip: ['6.9'], popups: ['21.6', '19.1'], finder: ['21.7'],
+    quality: ['10.5'], tune: ['10.5'], styles: ['10.6'], timing: ['11.6'], home: ['16.7'], first: ['21.9'], words: ['16.6'], boards: ['16.5'], map: ['16.9', '16.1'],
+    pictures: ['16.7'], devices: ['16.8'], species: ['16.4', '17.3'], posts: ['16.10'], courses: ['13.5', '13.6'], lan: ['8.7'], data: ['21.10'], reset: ['21.10'], guide: ['21.10'] };
+  const BOOK_SEC = { 'PAIR AN ISLAND': '3.5', 'OPEN JOINING': '19.6', 'GHOST ISLANDS': '5', 'MESH': '4.3', 'CLASS': '13.6', 'CODES': '6.1', 'THE JOINED SLIP': '6.9', 'BUILDS': '6.7',
+    'MAKING': '14.6', 'TIME BETWEEN PRINTS': '11.6', 'TOUCH SCREENS': '4.1', 'COURSES': '13.5', 'LAN PARTIES': '8.7' };
+  /* drawn beside the heading (data-book), so a heading's own words stay as they are */
+  const bookMark = id => { const h = main.querySelector(':scope > h2'), r = BOOK[id]; if (h && r) h.dataset.book = r.join(' · ');
+    main.querySelectorAll('h3').forEach(x => { const n = BOOK_SEC[x.textContent.trim()]; if (n) x.dataset.book = n; }); };
   /* a page drawn: each of its parts rendered in turn, a part's sections kept by their heading; its own heading on top */
   let DRAWING = 0;
   async function show(t, nav) {
@@ -65,7 +75,7 @@
       if (me !== DRAWING) return;
       if (!whole) { out.forEach((n, i) => { if (i && n.matches && n.matches('h2')) n.remove(); }); const h2 = out.find(n => n.matches && n.matches('h2')); const name = pg.name.charAt(0) + pg.name.slice(1).toLowerCase();
         if (h2) h2.textContent = name; else out.unshift(el('h2', { text: name })); }
-      main.replaceChildren(...out); main.removeAttribute('aria-busy'); unNull(main); main.querySelectorAll('textarea').forEach(grow); pend(); learn(pg.id); if (same) scrollTo(0, y); else scrollTo(0, 0); findMark();
+      main.replaceChildren(...out); main.removeAttribute('aria-busy'); unNull(main); main.querySelectorAll('textarea').forEach(grow); pend(); learn(pg.id); bookMark(pg.id); if (same) scrollTo(0, y); else scrollTo(0, 0); findMark();
     } catch (e) { main.removeAttribute('aria-busy'); if (e.message !== 'locked') main.replaceChildren(el('p', { class: 'empty', text: 'NO ANSWER · TRY AGAIN' })); }
   }
 
@@ -1392,7 +1402,7 @@
   function findIn(q) { q = q.trim().toUpperCase(); if (q.length < 2) return [];
     /* the best word on each page: its name first, then its own headings and words, then what it was seen to hold; whole words before parts */
     const rank = t => (t === q ? 0 : t.startsWith(q) ? 1 : new RegExp('(^|[^A-Z])' + q.replace(/[^A-Z0-9]/g, '.')).test(t) ? 2 : 3);
-    const out = []; NAV.forEach(g => g[3].forEach(p => { const own = [p.name, ...p.parts.filter(Array.isArray).flatMap(x => x[1]), ...(p.more ? p.more.toUpperCase().split(' ') : [])], seen = IDX[p.id] || [];
+    const out = []; NAV.forEach(g => g[3].forEach(p => { const own = [p.name, ...p.parts.filter(Array.isArray).flatMap(x => x[1]), ...(p.more ? p.more.toUpperCase().split(' ') : []), ...(BOOK[p.id] || []).map(n => '§' + n), ...p.parts.filter(Array.isArray).flatMap(x => x[1]).filter(h => BOOK_SEC[h]).map(h => '§' + BOOK_SEC[h])], seen = IDX[p.id] || [];
       let best = null; own.concat(seen).forEach((t, i) => { const T = t.toUpperCase(); if (!T.includes(q)) return; const sc = rank(T) + (i < own.length ? 0 : 1.5) - (t === p.name ? 2 : 0); if (!best || sc < best.sc) best = { t, sc }; });
       if (best) out.push({ p, g, hit: best.t === p.name ? '' : best.t, score: best.sc }); }));
     return out.sort((a, b) => a.score - b.score).slice(0, 8); }
@@ -1405,7 +1415,7 @@
     document.addEventListener('click', e => { if (!e.target.closest('#found, #find, #findk')) { list.hidden = true; document.body.classList.remove('finding'); } });
     $('#findk').addEventListener('click', () => { document.body.classList.toggle('finding'); if (document.body.classList.contains('finding')) setTimeout(() => f.focus(), 30); }); }
   /* after FIND: the place on the page with that word, brought into view for a moment */
-  function findMark() { const q = FIND_T.toUpperCase(); FIND_T = ''; if (!q) return; const n = [...main.querySelectorAll('h3, label, .check, button, th, summary, .hint')].find(x => x.textContent.toUpperCase().includes(q)); if (!n) return;
+  function findMark() { const q = FIND_T.toUpperCase(); FIND_T = ''; if (!q) return; const bk = /^§(.+)$/.exec(q), n = bk ? [...main.querySelectorAll('h3[data-book]')].find(x => x.dataset.book === bk[1]) : [...main.querySelectorAll('h3, label, .check, button, th, summary, .hint')].find(x => x.textContent.toUpperCase().includes(q)); if (!n) return;
     n.scrollIntoView({ block: 'center' }); const s = n.closest('section, form, .card') || n; s.classList.add('found'); setTimeout(() => s.classList.remove('found'), 2200); }
   $('#tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) go(b.dataset.tab); });
   $('#subs').addEventListener('click', e => { const b = e.target.closest('[data-sub]'); if (b) go(b.dataset.sub); });
