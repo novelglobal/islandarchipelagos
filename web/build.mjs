@@ -81,9 +81,9 @@ fs.writeFileSync(path.join(out, 'studio.html'), `<!doctype html>
 <meta name="da-build" content="${sha}${preview ? ` ${branch}` : ''}">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="icon" href="icon-192.png" sizes="192x192">
-<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="tex.svg" type="image/svg+xml">
+<link rel="icon" href="tex-192.png" sizes="192x192">
+<link rel="apple-touch-icon" href="tex-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preload" href="vendor/fonts/poppins-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="vendor/fonts/poppins-latin-200-normal.woff2" as="font" type="font/woff2" crossorigin>

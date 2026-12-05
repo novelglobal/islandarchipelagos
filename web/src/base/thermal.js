@@ -311,7 +311,7 @@
     after.push(0x1D, 0x21, 0x00);
     return { c: S.done(y + pad), after: after, said: ['SIZES 12 14 16 18 20 24 · FONTS ' + T.PAPER_FONTS.join(' ').toUpperCase()], keys: ways.map(function (w, k) { return String.fromCharCode(65 + k) + '  CUT ' + w[0] + ' · BOLDER ' + w[1]; }).concat(['E  FONT A', 'F  FONT B', 'G  FONT A BOLD', 'H  FONT A DOUBLE']) }; };
   /* a small picture of a slip for the test log, one bit, "w,h,base64" (as the site keeps a print's picture) */
-  T.thumb = function (cv, w) { w = w || 160; var h = Math.max(1, Math.round(cv.height * w / cv.width)), c = document.createElement('canvas'); c.width = w; c.height = h; var x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.drawImage(cv, 0, 0, w, h);
+  T.thumb = function (cv, w) { /* 160 dots wide; a long print narrower, so its picture stays near 6 kB */ w = w || 160; while (w > 64 && Math.ceil(w / 8) * Math.round(cv.height * w / cv.width) > 6000) w -= 8; var h = Math.max(1, Math.round(cv.height * w / cv.width)), c = document.createElement('canvas'); c.width = w; c.height = h; var x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.drawImage(cv, 0, 0, w, h);
     var L = T.luma(x.getImageData(0, 0, w, h).data, w * h), rb = Math.ceil(w / 8), out = new Uint8Array(rb * h); T.dots(L, w, h, 'fs'); for (var yy = 0; yy < h; yy++) for (var xx = 0; xx < w; xx++) if (L[yy * w + xx] < 128) out[yy * rb + (xx >> 3)] |= 0x80 >> (xx & 7);
     var bin = ''; for (var k = 0; k < out.length; k += 0x8000) bin += String.fromCharCode.apply(null, out.subarray(k, k + 0x8000)); return w + ',' + h + ',' + btoa(bin); };
 

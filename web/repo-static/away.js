@@ -18,7 +18,7 @@
     var a = make(); if (cur || !a.paused) return; try { a.loop = false; a.src = silence(); var p = a.play(); if (p && p.catch) p.catch(function () {}); } catch (e) { /* later */ } }
   function act(k, fn) { try { navigator.mediaSession.setActionHandler(k, fn || null); } catch (e) { /* not on this phone */ } }
   function meta() { var ms = navigator.mediaSession; if (!ms || !cur || !window.MediaMetadata) return;
-    try { ms.metadata = new MediaMetadata({ title: cur.title, artist: 'novel.global', album: cur.album || 'DIRECT ACTION RADIO', artwork: (cur.art ? [{ src: cur.art, sizes: '512x512', type: 'image/svg+xml' }] : []).concat([{ src: '/icon-512.png', sizes: '512x512', type: 'image/png' }, { src: '/icon-192.png', sizes: '192x192', type: 'image/png' }]) }); } catch (e) { /* none */ }
+    try { ms.metadata = new MediaMetadata({ title: cur.title, artist: 'novel.global', album: cur.album || 'DIRECT ACTION RADIO', artwork: (cur.art ? [{ src: cur.art, sizes: '512x512', type: 'image/svg+xml' }] : []).concat([{ src: '/tex-512.png', sizes: '512x512', type: 'image/png' }, { src: '/tex-192.png', sizes: '192x192', type: 'image/png' }]) }); } catch (e) { /* none */ }
     act('play', function () { if (el) el.play().catch(function () {}); }); act('pause', function () { if (el) el.pause(); }); act('stop', function () { stop(); });
     act('nexttrack', cur.next ? function () { if (cur && cur.next) cur.next(); } : null); act('previoustrack', cur.prev ? function () { if (cur && cur.prev) cur.prev(); } : null); }
   function let_go(why) { var c = cur; cur = null; if (url) { var u = url; url = ''; setTimeout(function () { URL.revokeObjectURL(u); }, 1500); } if (c && c.stop) { try { c.stop(why); } catch (e) { /* gone */ } } }

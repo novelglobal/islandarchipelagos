@@ -42,13 +42,13 @@
      amber, the archipelagos' coral */
   var CARDS = [
     { id: 'intro', size: 'small', title: 'ISLAND ARCHIPELAGOS', skin: 'intro', opens: 'none', island: 'novelglobal', art: 'plain', motion: 'shadow', where: [-37.8136, 144.9631] },
-    /* the paper (v0.8): a blank strip of receipt paper to paste, draw and write on, then print on an island or keep. Its own page, /paper */
-    { id: 'paper', size: 'small', title: 'PAPER', skin: 'paper', opens: 'paper', island: 'novelglobal', art: 'plain', motion: 'shadow', where: [-37.8136, 144.9631] },
     { id: 'space', size: 'small', title: 'ISLAND ARCHIPELAGOS', hub: 'https://github.com/novelglobal/islandarchipelagos', opens: 'bench', island: 'novelglobal', art: 'forms', motion: 'shadow', where: [-37.8136, 144.9631] },
-    { id: 'radio', size: 'small', title: 'DIRECT ACTION RADIO', opens: 'radio', island: 'novelglobal', art: 'blocks', motion: 'speed', where: [-37.8136, 144.9631] },
     { id: 'wish', size: 'small', title: 'BLUEPAPER', opens: 'aura', island: 'novelglobal', art: 'photos', motion: 'shadow', where: [-37.8136, 144.9631] },
+    { id: 'radio', size: 'small', title: 'DIRECT ACTION RADIO', opens: 'radio', island: 'novelglobal', art: 'blocks', motion: 'speed', where: [-37.8136, 144.9631] },
     { id: 'research', size: 'small', title: 'RESEARCH BOARD', opens: 'research', island: 'novelglobal', art: 'board', motion: 'speed', where: [-37.8136, 144.9631] },
     { id: 'zine', size: 'small', title: 'DESIGN PRINT', opens: 'press', island: 'milkbar', art: 'dots', motion: 'shadow', where: [-37.8136, 144.9631] },
+    /* the paper (v0.8): a blank strip of receipt paper to paste, draw and write on, then print on an island or keep. Its own page, /paper */
+    { id: 'paper', size: 'small', title: 'PAPER', skin: 'paper', opens: 'paper', island: 'novelglobal', art: 'plain', motion: 'shadow', where: [-37.8136, 144.9631] },
     { id: 'kit', size: 'small', title: 'ISLAND', tag: 'ONE CLICK INSTALL', opens: 'kit', island: 'novelglobal', art: 'printer', motion: 'speed', where: [-37.8136, 144.9631] },
 
     /* the small cards: three themes, three ways each. THIS WEEK, READ, CARDS */
@@ -637,8 +637,8 @@
           else if (k === 'hub') { if (/^https:\/\/[^\s"<>]+$/.test(v)) c.hub = v; } else if (k === 'skin') { if (SKINS.indexOf(v) >= 0) c.skin = v; } else if (k === 'island') c.island = v.toLowerCase().replace(/[^a-z0-9-]/g, ''); else if (KEYS.indexOf(k) >= 0) c[k] = v; }); });
       /* a set stands at the size novel.global gave last to any of its cards */
       CARDS.forEach(function (c) { if (!c.szAt) return; kin(c).forEach(function (x) { if ((x.szAt || 0) < c.szAt) { x.size = c.size; x.trio = c.trio; x.lib = c.lib; } }); });
-      /* the paper keeps its place, first after the top card, wherever the approval page puts the rest */
-      if (order.indexOf('paper') < 0 && byId('paper')) order.splice(order.indexOf('intro') + 1, 0, 'paper');
+      /* the paper keeps its place, after DESIGN PRINT, wherever the approval page puts the rest */
+      if (order.indexOf('paper') < 0 && byId('paper')) { var zi = order.indexOf('zine'); order.splice(zi < 0 ? order.length : zi + 1, 0, 'paper'); }
       CARDS.sort(function (a, b) { var i = order.indexOf(a.id), j = order.indexOf(b.id); return (i < 0 ? 99 : i) - (j < 0 ? 99 : j); });
       for (var i = CARDS.length - 1; i >= 0; i--) if (hide[CARDS[i].id] && CARDS[i].id !== 'intro') CARDS.splice(i, 1);
       CARDS.forEach(function (c, k) { c.o0 = k; }); }

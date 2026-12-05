@@ -154,6 +154,8 @@
   }
 
   /* ───────── stories: what each one says, its photograph, where it was sent ───────── */
+  /* a poster's art, where a piece has no photograph and no picture of its print */
+  const artOf = x => { if (!x.art) return null; const a = el('img', { alt: '', loading: 'lazy' }); api('art/' + x.id).then(r => r.blob()).then(b => { a.src = URL.createObjectURL(b); }).catch(() => a.remove()); return a; };
   async function photoOf(id, img) { try { const r = await api('photos/' + id); img.src = URL.createObjectURL(await r.blob()); } catch (e) { img.remove(); } }
   async function act(id, action, card) {
     if (action === 'purge' && !confirm('Delete this for good? It cannot be brought back.')) return;
@@ -229,7 +231,7 @@
     /* MORE: the pictures large, every detail, the files and the rest of the keys */
     const big = el('div', { class: 'big' }), drop = el('details', { class: 'drop' }, el('summary', { text: 'MORE' }), big, full || null, ...rest, more, el('div', { class: 'acts' }, ...keys.filter(Boolean)));
     drop.ontoggle = () => { if (!drop.open || big.childElementCount) return; if (img && img.src) big.append(el('img', { alt: '', src: img.src })); const t2 = thumbCanvas(x.thumb); if (t2) big.append(t2); };
-    const pic = el('button', { type: 'button', class: 'pics', 'aria-label': 'More', onclick: () => { drop.open = !drop.open; } }, img || tc || el('div', { class: 'nopic' }));
+    const pic = el('button', { type: 'button', class: 'pics', 'aria-label': 'More', onclick: () => { drop.open = !drop.open; } }, img || tc || artOf(x) || el('div', { class: 'nopic' }));
     card.append(pic, el('div', { class: 'body' }, title, brief, acts, drop));
     return card;
   }
@@ -237,7 +239,7 @@
   const wordsOf = x => { if (x.kind === 'story' || x.kind === 'message') { const j = unpack(x.body) || {}; return typeof j.s === 'string' ? j.s : ((j.p || [])[3] || ''); } try { const j = JSON.parse(x.body) || {}; return j.text || (j.tx && j.tx.cn) || j.title || ''; } catch (e) { return ''; } };
   function galTile(x, onOpen) {
     const img = x.photo ? el('img', { alt: '', loading: 'lazy' }) : null; if (img) photoOf(x.id, img);
-    return el('button', { type: 'button', class: 'tile s-' + x.status, onclick: onOpen }, el('span', { class: 'tp' }, img || thumbCanvas(x.thumb) || el('i', { class: 'nopic', text: (wordsOf(x) || x.kind).slice(0, 60) })),
+    return el('button', { type: 'button', class: 'tile s-' + x.status, onclick: onOpen }, el('span', { class: 'tp' }, img || thumbCanvas(x.thumb) || artOf(x) || el('i', { class: 'nopic', text: (wordsOf(x) || x.kind).slice(0, 60) })),
       el('span', { class: 'tm' }, el('b', { text: x.code || '—' }), el('small', { text: [x.kind.toUpperCase(), when(x.created)].join(' · ') })), x.grp ? el('em', { class: 'tg', text: x.grp.toUpperCase() }) : null);
   }
   function galOpen(list, i, st, groups) {

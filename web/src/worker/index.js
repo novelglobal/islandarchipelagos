@@ -493,7 +493,7 @@ async function send(db, env, req) {
     /* touch screens are off unless the owner turns them on (touchOn): then nothing waits on one */
     const touchOn = !!(await settingsOf(db)).touchOn, screenGone = P.touch && (!touchOn || !P.touch_seen || t - P.touch_seen > 150e3);
     job = { id: rid(), status: P.ghost ? 'queued' : gp === 'approve' ? 'held' : gp === 'straight' || free || P.auto || screenGone || passed || popAuto ? 'queued' : 'held' };
-    const thumb = typeof b.thumb === 'string' && /^\d{1,3},\d{1,3},[A-Za-z0-9+/=]{1,2400}$/.test(b.thumb) ? b.thumb : null;
+    const thumb = typeof b.thumb === 'string' && /^\d{1,3},\d{1,4},[A-Za-z0-9+/=]{1,24000}$/.test(b.thumb) ? b.thumb : null;
     /* joins: the same print at the islands this one echoes to; sent only there, nothing prints here and the receipt follows it there */
     const J = joinsOf(P), R = J.to.length && b.escpos ? await relayTo(db, J.to, P.id, !!P.ghost) : []; only = J.only && R.length > 0;
     if (!only) ops.push(db.prepare('INSERT INTO jobs (id, printer, story, code, escpos, mesh, status, created, thumb) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(job.id, dest, id, b.code, b.escpos || null, P.mesh ? (b.mesh || null) : null, job.status, t, thumb));
@@ -833,7 +833,7 @@ async function outboxIn(db, req, id) {
   if (!Array.isArray(b.prints)) return fail(400, 'prints');
   const ops = []; for (const x of b.prints.slice(0, 40)) { const oid = String((x && x.id) || ''); if (!/^[0-9a-f]{8,32}$/.test(oid)) continue;
     const at = Math.max(t - 90 * DAY, Math.min(t, Math.round(+x.at * 1000) || t)), code = /^[A-Z0-9-]{1,12}$/.test(String(x.code || '')) ? x.code : null;
-    const thumb = typeof x.thumb === 'string' && /^\d{1,3},\d{1,3},[A-Za-z0-9+/=]{1,2400}$/.test(x.thumb) ? x.thumb : null;
+    const thumb = typeof x.thumb === 'string' && /^\d{1,3},\d{1,4},[A-Za-z0-9+/=]{1,24000}$/.test(x.thumb) ? x.thumb : null;
     ops.push(db.prepare("INSERT OR IGNORE INTO jobs (id, printer, code, status, created, done, thumb, note) VALUES (?, ?, ?, 'printed', ?, ?, ?, 'off')").bind(`ob.${id}.${oid}`, id, code, at, at, thumb)); }
   const n = ops.length ? (await db.batch(ops)).reduce((s, r) => s + ((r.meta && r.meta.changes) || 0), 0) : 0;
   return json({ ok: true, n });
