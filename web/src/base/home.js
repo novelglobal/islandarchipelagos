@@ -1116,6 +1116,7 @@
       /* the course cards: each opens its board on /courses (its weeks kept in admin, WORDS > COURSES) */
       { id: 'crs-sis', g: 'dev', size: 'small', title: 'SUSTAINABLE INNOVATION STRATEGIES', opens: 'course:sis', skin: 'play', art: 'slot', pal: 1, pic: '/api/courses/card/sis', motion: 'shadow', where: [-37.8136, 144.9631] },
       { id: 'crs-fai', g: 'dev', size: 'small', title: 'FASHION AI', opens: 'course:fai', skin: 'play', art: 'slot', pal: 1, pic: '/api/courses/card/fai', motion: 'shadow', where: [-37.8136, 144.9631] },
+      { id: 'wild', g: 'dev', size: 'small', title: 'THE WILD AXIS', opens: 'page:/wild', skin: 'play', art: 'slot', pal: 1, pic: '/wild-card.svg', motion: 'shadow', where: [-37.8136, 144.9631] },
       { id: 'tape', g: 'dev', size: 'small', title: 'NIGHT FIELD', opens: 'stack:tape', skin: 'play', art: 'slot', pal: 6, pic: 'tapes/night-field.svg', motion: 'shadow', where: [-37.8136, 144.9631] }];
     (store.get('da.tapes.v1', []) || []).slice(0, 3).forEach(function (t) { if (!t || !/^[\w-]{1,40}$/.test(t.id || '')) return; var ph = String((t.sp || {}).ph || ''); l.push({ id: 'tp-' + t.id.toLowerCase().replace(/[^a-z0-9-]/g, ''), g: 'dev', size: 'small', title: String(t.name || 'MIXTAPE').toUpperCase().slice(0, 24), opens: 'stack:tape', tp: t.id, skin: 'play', art: 'slot', pal: 6, pic: /^(https:\/\/|\/[^/])/.test(ph) ? ph : tapeArt(t), motion: 'shadow', where: [-37.8136, 144.9631] }); });
     if (DEV.sh || DEV.isle) return []; var q = DEV.q.toUpperCase(); return l.filter(function (o) { return !q || o.title.indexOf(q) >= 0; }); }
@@ -1292,6 +1293,7 @@
     if (c.opens === 'paper') { location.href = '/paper'; return; }
     if (c.opens === 'bookclub') { location.href = '/bookclub'; return; }
     if (c.opens === 'class') { location.href = '/class'; return; }
+    if (/^page:\/[a-z-]{1,20}$/.test(c.opens || '')) { location.href = c.opens.slice(5); return; }
     if (/^course:[a-z0-9-]{1,20}$/.test(c.opens || '')) { location.href = '/courses#' + c.opens.slice(7) + '-1'; return; }
     if (c.opens === 'portfolio') { return sheet(c.title, inFrame('art?in=1&one=1')); }
     if (c.opens === 'press') return sheet(c.title, inFrame('studio?from=aura&only=print#print'));

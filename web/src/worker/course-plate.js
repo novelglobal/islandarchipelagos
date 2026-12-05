@@ -41,3 +41,9 @@ export function plate(course, wk) {
   let d = m(L); if (d.slice(-1) !== '"') d += '"'; o += d.charAt(0) === 'r' ? '<' + d + '/>' : '<path d="' + d + '/>';
   return o + '</svg>';
 }
+/* the week's mark alone, in black on nothing, for a print: the small device a week leaves the student to carry on their paper */
+export function mark(course, wk) {
+  const L = 'fill="none" stroke="#000" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"', m = (course.look === 'sis' ? SIS : FAI)[(wk - 1) % 12];
+  let d = m(L).replace(/var\(--ink\)/g, '#000').replace(/stroke-width="1.2"/g, 'stroke-width="5"'); if (d.slice(-1) !== '"') d += '"';
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" width="400" height="300">' + (d.charAt(0) === 'r' ? '<' + d + '/>' : '<path d="' + d + '/>') + '</svg>';
+}

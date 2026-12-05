@@ -668,9 +668,9 @@ async function seenBy(db, url) { if (await madeOn(db)) return { all: true };
 /* styles: the artists' mod packs added on the approval page (JSON: { packs: [{ name, by, styles: [...], off: [style ids not shown] }] };
    every style is checked again on each phone by thermal.js before it is used) */
 /* groups: the portfolio's groups a piece can be filed under on the approval page, one to a line (kept here; not on the site yet) */
-const TEXTS = { builds: 4000, template: 6000, words: 4000, cities: 40000, gates: 300, fx: 20, curations: 6000, start: 600, notice: 1500, country: 600, groups: 600, printq: 800, sources: 8000, epoch: 40, styles: 100000, cards: 8000, opener: 3000, bizcard: 2000, species: 2000, showcase: 600, photos: 3000, events: 3000, popKey: 40, pops: 600000, note: 80000, noteKey: 40, noteSlip: 700, notePub: 2, label: 8000, welcome: 3000, notes: 12000, isles: 400000, codeNotes: 3000, say: 32000, bookclub: 12000, courses: 120000 };
+const TEXTS = { builds: 4000, template: 6000, words: 4000, cities: 40000, gates: 300, fx: 20, curations: 6000, start: 600, notice: 1500, country: 600, groups: 600, printq: 800, sources: 8000, epoch: 40, styles: 100000, cards: 8000, opener: 3000, bizcard: 2000, species: 2000, showcase: 600, photos: 3000, events: 3000, popKey: 40, pops: 600000, note: 80000, noteKey: 40, noteSlip: 700, notePub: 2, label: 8000, welcome: 3000, notes: 12000, isles: 400000, codeNotes: 3000, say: 32000, bookclub: 12000, courses: 120000, wild: 160000 };
 /* texts the public settings never show: the pop-up's private link */
-const HIDDEN_TEXTS = ['builds', 'popKey', 'pops', 'note', 'noteKey', 'noteSlip', 'notePub', 'isles', 'courses'];
+const HIDDEN_TEXTS = ['builds', 'popKey', 'pops', 'note', 'noteKey', 'noteSlip', 'notePub', 'isles', 'courses', 'wild'];
 /* what the full-size photographs take in R2: full holds each one's size (1, for those kept before sizes were, counts as the largest) */
 async function r2Bytes(db) { const r = await db.prepare(`SELECT coalesce(sum(CASE WHEN full = 1 THEN ${LIMIT.full} ELSE coalesce(full, 0) END), 0) + coalesce(sum(art), 0) + coalesce(sum(pic), 0) AS b FROM stories WHERE full IS NOT NULL OR art IS NOT NULL OR pic IS NOT NULL`).first(); const c = await db.prepare('SELECT coalesce(sum(cov), 0) AS b FROM posts').first().catch(() => null); const tp = await db.prepare('SELECT coalesce(sum(bytes), 0) AS b FROM tapes').first().catch(() => null); const cp = await db.prepare('SELECT coalesce(sum(bytes), 0) AS b FROM cardpics').first().catch(() => null); return ((r && r.b) || 0) + ((c && c.b) || 0) + ((tp && tp.b) || 0) + ((cp && cp.b) || 0); }
 /* the wall of posters: every poster shown on the site, as designed, the starred first; each with how much its talk has said */
@@ -1519,6 +1519,14 @@ function coursesOf(j) { const l = Array.isArray(j) ? j : j && typeof j === 'obje
     const weeks = (Array.isArray(c.weeks) ? c.weeks : []).slice(0, 16).map(w => w && typeof w === 'object' ? { n: crsTxt(w.n, 40), q: crsTxt(w.q, 200), d: crsTxt(w.d, 400), p: crsTxt(w.p, 400), l: crsTxt(w.l, 400), k: crsTxt(w.k, 400),
       s: (Array.isArray(w.s) ? w.s : []).slice(0, 40).map(x => crsTxt(x, 120)), deck: /^[\w-]{10,80}$/.test(w.deck || '') ? w.deck : '' } : null).filter(Boolean);
     return weeks.length ? { id: c.id, name: crsTxt(c.name, 80), look: c.look === 'fai' ? 'fai' : 'sis', weeks } : null; }).filter(Boolean); }
+/* the Wild Axis: its cards as the owner keeps them in admin (WORDS > WILD AXIS), cleaned to known fields and sizes */
+function wildOf(j) { const o = j && typeof j === 'object' ? j : {}, l = Array.isArray(o) ? o : Array.isArray(o.cards) ? o.cards : [];
+  const cards = l.slice(0, 40).map(c => { if (!c || typeof c !== 'object' || !/^[IVXLC0]{1,7}$/.test(c.n || '')) return null; const w0 = c.w && typeof c.w === 'object' ? c.w : {}, w = {};
+    ['W', 'I', 'S', 'H'].forEach(k => { const t = crsTxt(w0[k], 3000); if (t) w[k] = t; });
+    const v = (Array.isArray(c.v) ? c.v : [c.s].concat(Array.isArray(c.r) ? c.r : [])).slice(0, 8).map(x => crsTxt(x, 5000)).filter(Boolean);
+    return { n: c.n, t: crsTxt(c.t, 80), h: crsTxt(c.h, 400), i: crsTxt(c.i, 2000), v, w }; }).filter(c => c && c.t);
+  const q = (o.cover && Array.isArray(o.cover.q) ? o.cover.q : []).slice(0, 8).map(x => crsTxt(x, 200)).filter(Boolean);
+  return { cover: { q }, cards }; }
 /* the face: paper and ink as the course cards' own page draws them, Poppins carried inside (an image loads no fonts of its own) */
 const FACE_NAME = { sis: 'Sustainable Innovation Strategies', fai: 'Fashion AI' };
 const FACE_INK = { '--s1': '#2F8F8A', '--s2': '#5E9A4C', '--s3': '#D9A43A', '--f1': '#C35A6E', '--f2': '#D48A3A', '--f3': '#1D3F8F', '--ink': '#1A1E24' };
@@ -2185,6 +2193,8 @@ async function api(req, env, url, ctx) {
   if (url.pathname === '/api/courses' && req.method === 'GET') { await ready(db); const r = await db.prepare("SELECT v FROM settings WHERE k = 'courses'").first();
     return json({ courses: coursesOf(r ? jsonOf(r.v) : null) }); }
   /* a course card's face for the home: its name, its plate, week one's name and question, the twelve weeks as tabs */
+  if (url.pathname === '/api/wild' && req.method === 'GET') { await ready(db); const r = await db.prepare("SELECT v FROM settings WHERE k = 'wild'").first();
+    return json(wildOf(r ? jsonOf(r.v) : null)); }
   if (url.pathname.startsWith('/api/courses/card/') && req.method === 'GET') { const id = url.pathname.slice(18); if (!/^[a-z0-9-]{1,20}$/.test(id)) return fail(404, 'not found'); await ready(db);
     const r = await db.prepare("SELECT v FROM settings WHERE k = 'courses'").first(), c = coursesOf(r ? jsonOf(r.v) : null).find(x => x.id === id);
     return new Response(await courseFace(env, url, c || { id, name: FACE_NAME[id] || '', look: id === 'fai' ? 'fai' : 'sis', weeks: [] }), { headers: { 'content-type': 'image/svg+xml; charset=utf-8', 'cache-control': 'public, max-age=300', 'x-content-type-options': 'nosniff' } }); }
