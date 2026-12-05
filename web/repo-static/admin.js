@@ -55,6 +55,7 @@
     if (!same && !leaveOk()) { if (location.hash !== '#' + tab && !/pair=/.test(location.hash)) history.replaceState(null, '', '#' + tab); return; }
     tab = pg.id; navDraw(); const me = ++DRAWING, y = same ? scrollY : 0;
     if (!same) main.replaceChildren(el('p', { class: 'empty', text: 'LOADING' }));
+    main.setAttribute('aria-busy', 'true');
     try { const out = []; let whole = pg.parts.length === 1 && !Array.isArray(pg.parts[0]);
       for (const part of pg.parts) { const [fn, keep] = Array.isArray(part) ? part : [part, null];
         await fn(); if (me !== DRAWING) return; const kids = [...main.children];
@@ -64,8 +65,8 @@
       if (me !== DRAWING) return;
       if (!whole) { out.forEach((n, i) => { if (i && n.matches && n.matches('h2')) n.remove(); }); const h2 = out.find(n => n.matches && n.matches('h2')); const name = pg.name.charAt(0) + pg.name.slice(1).toLowerCase();
         if (h2) h2.textContent = name; else out.unshift(el('h2', { text: name })); }
-      main.replaceChildren(...out); unNull(main); main.querySelectorAll('textarea').forEach(grow); pend(); learn(pg.id); if (same) scrollTo(0, y); else scrollTo(0, 0); findMark();
-    } catch (e) { if (e.message !== 'locked') main.replaceChildren(el('p', { class: 'empty', text: 'NO ANSWER · TRY AGAIN' })); }
+      main.replaceChildren(...out); main.removeAttribute('aria-busy'); unNull(main); main.querySelectorAll('textarea').forEach(grow); pend(); learn(pg.id); if (same) scrollTo(0, y); else scrollTo(0, 0); findMark();
+    } catch (e) { main.removeAttribute('aria-busy'); if (e.message !== 'locked') main.replaceChildren(el('p', { class: 'empty', text: 'NO ANSWER · TRY AGAIN' })); }
   }
 
   /* ───────── species: every kind of life the devices have met, learned from their pulls. In the field list, a kind has its months,
