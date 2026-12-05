@@ -33,6 +33,8 @@ const kindOf = tk => { const t = tk.toLowerCase();
   if (/photo|shot|screenshot|frame|barcode|^week \d|^today/.test(t)) { const g = /(\d+) greys/.exec(t); return { k: "img", g: g ? +g[1] : 16 }; }
   if (/blank|by hand|drawn|handwriting/.test(t)) { const m = /(\d+) cm/.exec(t); return { k: "blank", h: m ? Math.min(4800, +m[1] * 80) : 200 }; }
   return { k: "txt", up: /upside down/.test(t), inv: /white on black/.test(t), big: /largest/.test(t), small: /smallest/.test(t), side: /sideways/.test(t), cross: /crossed out/.test(t), multi: /smallest|sideways|rest of|everything/.test(t) }; };
+/* a field's name as the student sees it: the owner's words, without the notes for the printer (greys, type, turned) */
+const clean = t => t.replace(/,?\s*(\d+ greys|largest type|smallest type|white on black|upside down|printed sideways|full width|keep mode|unsigned|\d+ characters at most|crossed out)\b/gi, "").replace(/\s*,\s*$/, "").trim();
 const hhmm = d => String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
 function parse(lines, c, wk) {
   const L = []; let buf = null;
@@ -44,7 +46,7 @@ function parse(lines, c, wk) {
   const f = [], rows = [];
   L.forEach((line, r) => { const parts = []; let last = 0; const re = /\[([^\]]*)\]/g, m0 = line.replace(/\[[^\]]*\]/g, ""); let m;
     while ((m = re.exec(line))) { if (m.index > last) parts.push({ s: shift(line.slice(last, m.index)) }); const before = line.slice(0, m.index).replace(/\[[^\]]*\]/g, "").replace(/[^A-Za-z0-9?' ]/g, " ").trim().split(/\s{2,}/).pop() || "";
-      const fd = Object.assign({ id: "f" + f.length, tk: m[1].trim(), len: m[0].length, lab: (before.length <= 14 && before ? before + " · " : "") + m[1].trim() }, kindOf(m[1]));
+      const fd = Object.assign({ id: "f" + f.length, tk: m[1].trim(), len: m[0].length, lab: [before.length <= 14 ? before : "", clean(m[1])].filter(Boolean).join(" · ") || m[1].trim() }, kindOf(m[1]));
       if (fd.k === "txt" && /^date$/i.test(fd.tk)) fd.pre = now.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
       if (fd.k === "txt" && /^time$/i.test(fd.tk)) fd.pre = hhmm(now);
       if (fd.k === "qr") fd.pre = location.origin + "/courses#" + c.id + "-" + wk;
@@ -73,7 +75,10 @@ function compose() {
   const fs = SIZES[MK.size], lh = Math.round(fs * 1.45), font = w => w + " " + fs + "px Plex, monospace"; ix.font = font(500); const cw = ix.measureText("M").width, cols = Math.floor((Wd - 2 * M) / cw);
   let y = 14, grey = false;
   ix.font = "600 " + fs + "px Plex, monospace"; String(c.name).match(new RegExp(".{1," + cols + "}(\\s|$)|.{1," + cols + "}", "g")).forEach(t => { ix.fillText(t.trim(), M, y); y += lh; }); y += 4; ix.fillRect(M, y, Wd - 2 * M, 3); y += 20;
-  const text = (s, wt) => { ix.font = font(wt || 500); s = fitLine(s, cols); for (let i = 0; i < s.length || i === 0; i += cols) { ix.fillText(s.slice(i, i + cols), M, y); y += lh; } };
+  const text = (s, wt) => { ix.font = font(wt || 500); s = fitLine(s, cols);
+    /* words wrap at their spaces; only a word longer than the paper is cut */
+    const out = []; let cur = ""; s.split(/(?<= )/).forEach(wd => { while (wd.length > cols) { if (cur) { out.push(cur); cur = ""; } out.push(wd.slice(0, cols)); wd = wd.slice(cols); } if ((cur + wd).trimEnd().length > cols) { out.push(cur); cur = wd; } else cur += wd; }); out.push(cur);
+    out.forEach(l => { ix.fillText(l.trimEnd(), M, y); y += lh; }); };
   MK.rows.forEach(row => {
     const fds = row.parts.filter(p => p.f).map(p => p.f), only = fds.length === 1 && !row.deco.replace(/[▪│█▓▒░\s]/g, "") ? fds[0] : null, deco = row.deco.trim();
     const imgs = fds.filter(f => f.k === "img");
@@ -109,11 +114,11 @@ function compose() {
 let drawn = null, drawQ = 0;
 function redraw() { cancelAnimationFrame(drawQ); drawQ = requestAnimationFrame(() => { drawn = compose(); const v = $("mkc"); v.width = drawn.width; v.height = drawn.height; v.getContext("2d").drawImage(drawn, 0, 0); }); }
 const blanks = () => MK.f.filter(f => (f.k === "txt" && !val(f)) || (f.k === "img" && !MK.img[f.id])).length;
-const steps = () => MK.f.filter(f => f.k !== "blank");
+const steps = () => MK.f.filter(f => f.k !== "blank" && !(f.k === "qr" && /^qr(,\s*key\b.*)?$/i.test(f.tk)));
 function mkStep() {
   const st = steps(), n = st.length, i = MK.step, box = $("mkf");
   $("mkdots").innerHTML = st.map((_, k) => "<i" + (k === i ? ' class="on"' : k < i ? ' class="done"' : "") + "></i>").join("") + "<i" + (i >= n ? ' class="on"' : "") + "></i>";
-  $("mkb").hidden = i === 0 && !MK.ask; $("mkn").hidden = i >= n;
+  $("mkb").hidden = i === 0 && !MK.ask; $("mkn").hidden = i >= n; $("mkn").textContent = say("NEXT");
   if (i < n) { const fd = st[i]; let h = '<label class="lab" for="mki">' + esc(fd.lab) + "</label>";
     if (fd.k === "img") h += '<label class="pick"><input id="mki" type="file" accept="image/*"><span>' + esc(say(MK.img[fd.id] ? "ANOTHER PHOTO" : "PHOTO")) + "</span></label>";
     else if (fd.k === "qr") h += '<input id="mki" class="in" type="url" inputmode="url" value="' + esc(val(fd) || fd.pre) + '">';
@@ -166,7 +171,7 @@ function renderWeek() {
   a.innerHTML = plate(c, state.w) + (w.deck ? '<span class="to" aria-hidden="true">&#8599;</span>' : "");
   $("q").textContent = w.q; $("print").textContent = say("PRINT"); $("print").hidden = !(w.s && w.s.length);
   $("tabs").innerHTML = bars(c, state.w, true);
-  game(c, state.w); setStep(-1);
+  game(c, state.w); setStep(0);
 }
 function setStep(n) {
   const c = COURSES[state.c], w = c.weeks[state.w - 1], have = ROWS.filter(k => w[k]); state.step = n;
@@ -175,16 +180,17 @@ function setStep(n) {
 }
 const hashTo = () => { const h = "#" + state.c + "-" + state.w; if (location.hash !== h) history.replaceState(null, "", h); };
 function open(cid, wk) {
+  $("mk").hidden = true; board.inert = false;
   state.c = cid; state.w = Math.min(COURSES[cid].weeks.length, Math.max(1, wk || 1)); renderWeek();
-  board.hidden = false; home.inert = true; document.body.style.overflow = "hidden"; hashTo(); $("back").focus({ preventScroll: true });
+  board.hidden = false; home.inert = true; document.body.style.overflow = "hidden"; hashTo(); board.focus({ preventScroll: true });
 }
 function close() { $("mk").hidden = true; board.inert = false; board.hidden = true; home.inert = false; document.body.style.overflow = ""; history.replaceState(null, "", location.pathname + location.search); const t = grid.querySelector('[data-open="' + state.c + '"]'); if (t) t.focus(); }
 function route() { const m = /^#([a-z0-9-]{1,20})-(\d{1,2})$/.exec(location.hash); if (m && COURSES[m[1]]) open(m[1], +m[2]); else if (!board.hidden) close(); }
-const go = n => { const c = COURSES[state.c]; if (n < 1 || n > c.weeks.length) return; state.w = n; renderWeek(); hashTo(); };
+const go = n => { const c = COURSES[state.c]; if (n < 1 || n > c.weeks.length) return; $("mk").hidden = true; board.inert = false; state.w = n; renderWeek(); hashTo(); };
 grid.addEventListener("click", e => { const t = e.target.closest("[data-open]"); if (t) open(t.dataset.open, 1); });
 $("back").addEventListener("click", close);
 $("tabs").addEventListener("click", e => { const b = e.target.closest("[data-w]"); if (b) go(+b.dataset.w); });
-const step = () => { const n = ROWS.filter(k => COURSES[state.c].weeks[state.w - 1][k]).length; setStep(state.step >= n - 1 ? -1 : state.step + 1); };
+const step = () => { const n = ROWS.filter(k => COURSES[state.c].weeks[state.w - 1][k]).length; setStep(state.step >= n - 1 ? 0 : state.step + 1); };
 /* the question: a tap goes deeper a line; held, the week's paper opens to be made */
 let held = null, long = false; const q = $("q");
 q.addEventListener("pointerdown", () => { long = false; clearTimeout(held); held = setTimeout(() => { long = true; make(); if (navigator.vibrate) navigator.vibrate(12); }, 600); });
@@ -192,6 +198,9 @@ q.addEventListener("pointerdown", () => { long = false; clearTimeout(held); held
 q.addEventListener("click", () => { if (long) { long = false; return; } step(); });
 q.addEventListener("contextmenu", e => e.preventDefault());
 q.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); step(); } else if (e.key === "p") { e.preventDefault(); make(); } });
+let sx = null, sy = 0; const wkEl = document.querySelector(".week");
+wkEl.addEventListener("touchstart", e => { const t = e.touches[0]; sx = t.clientX; sy = t.clientY; }, { passive: true });
+wkEl.addEventListener("touchend", e => { if (sx == null) return; const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy; sx = null; if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) go(state.w + (dx < 0 ? 1 : -1)); }, { passive: true });
 $("print").addEventListener("click", make); $("more").addEventListener("click", step);
 $("mkx").addEventListener("click", unmake); $("mkb").addEventListener("click", () => mkGo(-1)); $("mkn").addEventListener("click", () => mkGo(1));
 document.addEventListener("keydown", e => { if (board.hidden) return; if (!$("mk").hidden) { if (e.key === "Escape") unmake(); return; } if (e.key === "Escape") close(); else if (e.key === "ArrowRight") go(state.w + 1); else if (e.key === "ArrowLeft") go(state.w - 1); });
