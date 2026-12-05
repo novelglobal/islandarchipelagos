@@ -931,11 +931,11 @@
   addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-introx]'); if (!b) return; e.preventDefault(); e.stopPropagation(); MINE = MINE || {}; MINE.hide = (MINE.hide || []).concat(['intro']); store.set(mineKey(), MINE); applyCards(null); }, true);
   function cardHTML(c, i, g1) { if (c.skin === 'intro') return introHTML(c, i, g1);
     var mo = MOTION || c.motion || 'shadow', sk = c.skin || (SKINS.indexOf(c.id) >= 0 ? c.id : c.isle ? 'isle' : 'plain');
-    var sm = sizeOf(c) === 'small', bare = sk === 'paper', noT = bare || c.ph || (sm && !OPT.talk), noF = bare || c.ph || (sm && !OPT.find);
+    var sm = sizeOf(c) === 'small', bare = false, noT = bare || c.ph || (sm && !OPT.talk), noF = bare || c.ph || (sm && !OPT.find);
     var keys = (noT ? '' : '<button class="hm-rk hm-tb" data-talk="' + c.id + '" aria-label="Talk" title="Talk about this"><svg viewBox="0 0 24 24"><path d="M4 5.5h16v10.5h-8.5L7 20v-4H4z"/><path d="M8 9.5h8M8 12.5h5"/></svg></button>') + (noF ? '' : '<button class="hm-rk" data-radar="' + c.id + '" aria-label="Find a printer" title="Find a printer"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.5"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg></button>') +
       (c.hub ? '<a class="hm-rk" href="' + esc(c.hub) + '" target="_blank" rel="noopener" aria-label="The building hub"><svg viewBox="0 0 24 24"><path d="M7 17L17 7M9 7h8v8"/></svg></a>' : '');
     var t = esc(c.title), inner;
-    if (sk === 'paper') inner = '<h2 class="hm-t vh">' + t + '</h2><span class="pp-sheet" aria-hidden="true"><i></i></span><svg class="pp-tk" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+    if (sk === 'paper') inner = '<h2 class="hm-t pp-t">' + esc(c.title.charAt(0) + c.title.slice(1).toLowerCase()) + '</h2><span class="pp-sheet" aria-hidden="true"><i></i></span><svg class="pp-tk" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
     else if (sk === 'portfolio') inner = '<div class="hm-rc"><img class="rc-art" alt="" src="/cards/portfolio.webp" decoding="async">' + '' + '<img class="rc-tap" alt="" src="/cards/found-tap.jpg" decoding="async"><img class="rc-kept" alt="" hidden><i class="rc-hide" aria-hidden="true"></i><b class="rc-code">DA-ISL1</b>' +
       '<div class="rc-tp"><span class="tp-pr"><small>ONLY</small><b>$15<sup>.90</sup></b></span><span class="tp-tx"><i>AD · bunnings.com.au</i><b>Brasshards Vandal Proof Tap 4 Way &amp; Belt Clip</b><em>I/N 0524216</em></span><a class="tp-go" href="https://www.bunnings.com.au/brasshards-vandal-proof-tap-4-way-belt-clip_p0524216" target="_blank" rel="noopener">SHOP NOW ↗</a></div>' +
       '<div class="rc-txt"><h2 class="hm-t vh">' + t + '</h2></div><b class="rc-ng" aria-hidden="true">' + MARK + '<span>novel.global</span></b>' + STICK888 + '<div class="rc-low"><img class="rc-art rc-art2" alt="" src="/cards/portfolio.webp" decoding="async">' + tape('stories', 'rc-lbl') + tape('WORK', 'rc-lbl rc-work') +
@@ -1108,14 +1108,14 @@
   /* the cards made here and kept on this phone stand beside BUSINESS on the first nine: SPECIES LIST, the mixtapes */
   function tapeArt(t) { var L = window.NGAWAY && NGAWAY.lib; if (!L) return ''; var ls = store.get('da.loops.v1', []) || [];
     return L.cover((t.ids || []).map(function (id) { var l = ls.filter(function (q) { return q && q.id === id; })[0]; return l && l.where ? l.where : null; }).filter(Boolean)); }
-  function devLocals() { var l = [{ id: 'species', g: 'dev', size: 'small', title: 'SPECIES LIST', opens: 'stack:species', skin: 'play', art: 'slot', pal: 6, motion: 'shadow', where: [-37.77, 144.96] },
+  function devLocals() { var l = [{ id: 'species', g: 'dev', size: 'small', title: 'SPECIES LIST', opens: 'stack:species', skin: 'play', art: 'slot', pal: 6, pic: 'cards/species.svg', motion: 'shadow', where: [-37.77, 144.96] },
       /* another island's hero card, as any island could build one on the archipelagos (bookclub.html) */
       { id: 'bookclub', g: 'dev', size: 'small', title: 'EFTPOS BOOK CLUB', opens: 'bookclub', skin: 'play', art: 'slot', pal: 1, pic: 'bookclub-card.svg', motion: 'shadow', where: [-37.8136, 144.9631] },
       /* a teacher's card: a class's students, its weeks, what is due (class.html) */
       { id: 'class', g: 'dev', size: 'small', title: 'CLASS', opens: 'class', skin: 'play', art: 'slot', pal: 1, pic: 'class-card.svg', motion: 'shadow', where: [-37.8136, 144.9631] },
       /* the course cards: each opens its board on /courses (its weeks kept in admin, WORDS > COURSES) */
-      { id: 'crs-sis', g: 'dev', size: 'small', title: 'SUSTAINABLE INNOVATION STRATEGIES', opens: 'course:sis', skin: 'play', art: 'slot', pal: 1, pic: '/api/courses/card/sis', motion: 'shadow', where: [-37.8136, 144.9631] },
-      { id: 'crs-fai', g: 'dev', size: 'small', title: 'FASHION AI', opens: 'course:fai', skin: 'play', art: 'slot', pal: 1, pic: '/api/courses/card/fai', motion: 'shadow', where: [-37.8136, 144.9631] },
+      { id: 'crs-sis', g: 'dev', size: 'small', title: 'SUSTAINABLE INNOVATION STRATEGIES', opens: 'course:sis', skin: 'play', art: 'slot', pal: 1, pic: 'cards/sis.svg', motion: 'shadow', where: [-37.8136, 144.9631] },
+      { id: 'crs-fai', g: 'dev', size: 'small', title: 'FASHION AI', opens: 'course:fai', skin: 'play', art: 'slot', pal: 1, pic: 'cards/fai.svg', motion: 'shadow', where: [-37.8136, 144.9631] },
       { id: 'wild', g: 'dev', size: 'small', title: 'THE WILD AXIS', opens: 'page:/wild', skin: 'play', art: 'slot', pal: 1, pic: '/wild/cover.webp', motion: 'shadow', where: [-37.8136, 144.9631] },
       { id: 'tape', g: 'dev', size: 'small', title: 'NIGHT FIELD', opens: 'stack:tape', skin: 'play', art: 'slot', pal: 6, pic: 'tapes/night-field.svg', motion: 'shadow', where: [-37.8136, 144.9631] }];
     (store.get('da.tapes.v1', []) || []).slice(0, 3).forEach(function (t) { if (!t || !/^[\w-]{1,40}$/.test(t.id || '')) return; var ph = String((t.sp || {}).ph || ''); l.push({ id: 'tp-' + t.id.toLowerCase().replace(/[^a-z0-9-]/g, ''), g: 'dev', size: 'small', title: String(t.name || 'MIXTAPE').toUpperCase().slice(0, 24), opens: 'stack:tape', tp: t.id, skin: 'play', art: 'slot', pal: 6, pic: /^(https:\/\/|\/[^/])/.test(ph) ? ph : tapeArt(t), motion: 'shadow', where: [-37.8136, 144.9631] }); });
@@ -1131,7 +1131,7 @@
     (j.heroes || []).forEach(function (p) { var o = card(p); if (!o || bigs.some(function (b) { return b.id === o.id; })) return; o.g = ''; o.dvBig = 1; o.size = 'full'; bigs.push(o); });
     if (!DEV.pg && loc.length) { var bz = -1; add.forEach(function (o, i) { if (bz < 0 && /BUSINESS|CARD/.test(o.title)) bz = i; }); add.splice.apply(add, [bz < 0 ? add.length : bz + 1, 0].concat(loc.filter(function (o) { return !byId(o.id); }))); }
     if (add.length > 9) add.length = 9;
-    for (var k = 0; add.length < 9; k++) add.push({ id: 'dev-mk-' + (k ? k : 'a'), g: 'dev', size: 'small', title: 'MAKE', skin: 'slot', opens: 'bench', mode: 'live', island: '', art: 'slot', motion: 'shadow', where: [-37.8136, 144.9631] });
+    for (var k = 0; add.length < 9; k++) add.push({ id: 'dev-mk-' + (k ? k : 'a'), g: 'dev', size: 'small', title: 'MAKE', skin: 'slot', opens: 'bench', mode: 'live', island: '', art: 'slot', pic: k ? '' : 'cards/make.svg', motion: 'shadow', where: [-37.8136, 144.9631] });
     CARDS.splice.apply(CARDS, [at, 0].concat(add)); if (bigs.length) { var s0 = -1; CARDS.forEach(function (c, i) { if (s0 < 0 && c.g === 'soon') s0 = i; }); CARDS.splice.apply(CARDS, [s0 < 0 ? at : s0, 0].concat(bigs)); } applyCards(''); }
   /* a page asked for from where it starts: the first nine leaves room for the cards of this phone, every later nine is nine */
   function devLoad() { var loc = devLocals(), L = Math.min(8, loc.length), my = ++DEV.t; DEV.L = L;

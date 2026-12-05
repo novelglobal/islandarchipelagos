@@ -185,8 +185,13 @@ html.hm-away #hm-top::after { content: ''; position: absolute; left: 50%; top: 5
 .hm-card.sk-kit { --c-bg: #EEEDEA; --c-ink: #0A0A0A; }
 /* the paper: blank blue4est on blueprint blue, a tick at its foot */
 .hm-card.sk-paper { --c-bg: #17457F; --c-ink: #F4F1E8; background: #17457F; }
-.hm-card.sk-paper .hm-art, .hm-card.sk-paper .hm-keys, .hm-card.sk-paper .hm-lamps { display: none; }
-.hm-card.sk-paper .pp-sheet { position: absolute; left: 50%; top: 12%; bottom: 18%; width: 42%; transform: translateX(-50%); background: #EEF1F1; box-shadow: 0 10px 24px -12px rgba(0, 0, 0, .6); }
+.hm-card.sk-paper .hm-art, .hm-card.sk-paper .hm-lamps { display: none; }
+.hm-card.sk-paper .hm-in { justify-content: flex-start; padding: 6cqw; }
+.hm-card.sk-paper .pp-t { position: relative; z-index: 2; margin: 0; font: 700 13.6cqw/.92 'Poppins', Arial, sans-serif; letter-spacing: -.045em; text-transform: none; color: #F4F1E8; }
+.hm-card.sk-paper::before { content: ''; position: absolute; left: 22%; right: 22%; top: 30%; height: 2.4cqw; border-radius: 2cqw; background: #0B1F3A; box-shadow: inset 0 .5cqw 0 rgba(0, 0, 0, .5); }
+.hm-card.sk-paper .pp-sheet { position: absolute; left: 50%; top: calc(30% + 1.2cqw); bottom: 16%; width: 46%; transform: translateX(-50%); background: #EEF1F1; box-shadow: 0 14px 28px -14px rgba(0, 0, 0, .65); animation: pp-feed 1.4s cubic-bezier(.2, .7, .2, 1) both; transform-origin: top; }
+@keyframes pp-feed { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 -10px 0); } }
+@media (prefers-reduced-motion: reduce) { .hm-card.sk-paper .pp-sheet { animation: none; } }
 .hm-card.sk-paper .pp-sheet i { position: absolute; left: 0; right: 0; bottom: -4px; height: 4px; background: linear-gradient(-45deg, transparent 3px, #EEF1F1 0) 0 0 / 6px 4px, linear-gradient(45deg, transparent 3px, #EEF1F1 0) 0 0 / 6px 4px; }
 .hm-card.sk-paper .pp-tk { position: absolute; right: 9%; bottom: 7%; width: 18%; max-width: 30px; fill: none; stroke: #F4F1E8; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .sk-kit .hm-k { margin: 0; font: 500 3.6cqw/1 'Departure Mono', ui-monospace, monospace; letter-spacing: .08em; }
@@ -545,6 +550,7 @@ html.hm-up #hm #hm-tk { display: inline-flex; }
 .hm-card.sk-play { --c-bg: #0B0B0B; --c-ink: #F4F1E8; cursor: pointer; }
 .sk-play.pl-2, .sk-play.pl-3, .sk-play.pl-4, .sk-play.pl-5 { --c-ink: #0B0B0B; }
 .sk-play .hm-in { flex-direction: row; align-items: flex-end; gap: 8px; padding: 5cqw; }
+.sk-play .hm-in > .hm-sp { flex: 0 0 0; }
 .sk-play .pl-t { flex: 1; margin: 0; font: 700 clamp(14px, 9cqw, 30px)/.95 'Poppins', Arial, sans-serif; letter-spacing: -.03em; color: var(--c-ink); text-wrap: balance; }
 .sk-play .pl-go { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--c-ink); color: var(--c-bg); }
 .sk-play .pl-go svg { width: 13px; height: 13px; fill: currentColor; stroke: none; }
@@ -1612,6 +1618,12 @@ html.hm-on.hm-night:not(.hm-away), html.hm-on.hm-night:not(.hm-away) body { back
 @media (min-width: 900px) {
   .hm-trio.p2 { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: calc(var(--ch) * 5 / 7); gap: 18px; }
 }
+/* a row short of three stands in the middle: a lone card, or two, centred under the full rows; in a nine, a lone last card in the middle column */
+@media (min-width: 900px) {
+  .hm-trio.p3.n1 { grid-template-columns: calc(var(--ch) * 5 / 7); }
+  .hm-trio.p3.n2 { grid-template-columns: repeat(2, calc(var(--ch) * 5 / 7)); }
+  .hm-trio:is(.p6, .p9) > .hm-slot:nth-last-child(1 of .hm-slot):nth-child(3n + 1 of .hm-slot) > .hm-card { grid-column-start: 2; }
+}
 /* ISLAND ARCHIPELAGOS keeps its name on one line at every size, so its subline always shows */
 .hm-card.small.sk-space .sm-k { max-width: none; white-space: nowrap; font-size: clamp(17px, min(9.5cqmin, 7.6cqw), 34px); }
 .hm-card.small.sk-space .sm-sub { top: calc(6.4cqmin + clamp(17px, min(9.5cqmin, 7.6cqw), 34px) * 1.42); }
@@ -1852,6 +1864,14 @@ html.hm-night #lb .lb-cl { background: #F4F2EE; color: #161514; }
 #hm .sk-intro .in-pp { position: absolute; left: 6cqw; right: 6cqw; top: calc(var(--in-c) + var(--in-h) / 2 + 12px); z-index: 2; margin: 0; color: #9A968F; font: 400 clamp(8px, 2.4cqw, 11px)/1.45 'Helvetica Neue', Helvetica, Arial, sans-serif; letter-spacing: .01em; text-align: center; text-wrap: balance; }
 #hm.night .sk-intro .in-top { color: #A8A5A0; } #hm.night .sk-intro .in-nm { color: #E4E1DB; } #hm.night .sk-intro .in-nm .ng-mark { color: #E4E1DB; } #hm.night .sk-intro .in-pp { color: #77746F; }
 #hm .hm-card.small.sk-intro .in-top, #hm .hm-card.small.sk-intro .in-pp { display: none; }
+/* the opener's photo side on a phone: the printer edge to edge, as on a desk; the mark and its line over a dark fade at the head, the paper's note at the foot */
+#hm .hm-card.sk-intro:not(.small) .in-front, #hm.night .hm-card.sk-intro:not(.small) .in-front { background: #0E0E0D; }
+#hm .hm-card.sk-intro:not(.small) .in-prn { top: 50%; left: 50%; height: max(100%, 133.4cqw); width: auto; transform: translate(-50%, -50%); }
+#hm .hm-card.sk-intro:not(.small) .in-prn .ph, #hm.night .hm-card.sk-intro:not(.small) .in-prn .ph { box-shadow: none; border-radius: 0; }
+#hm .hm-card.sk-intro:not(.small) .in-top { top: 0 !important; bottom: auto; left: 0; right: 0; padding: 7cqw 9cqw 22cqw; color: rgba(244, 241, 232, .9); background: linear-gradient(rgba(10, 10, 9, .82), rgba(10, 10, 9, .5) 55%, rgba(10, 10, 9, 0)); text-shadow: 0 1px 12px rgba(0, 0, 0, .35); }
+#hm .hm-card.sk-intro:not(.small) .in-nm, #hm .hm-card.sk-intro:not(.small) .in-nm .ng-mark, #hm.night .hm-card.sk-intro:not(.small) .in-nm, #hm.night .hm-card.sk-intro:not(.small) .in-nm .ng-mark { color: #F4F1E8; }
+#hm .hm-card.sk-intro:not(.small) .in-pp { top: auto !important; bottom: 0; left: 0; right: 0; padding: 18cqw 70px 5.5cqw 7cqw; text-align: left; color: rgba(244, 241, 232, .66); background: linear-gradient(rgba(10, 10, 9, 0), rgba(10, 10, 9, .78)); }
+#hm.night .hm-card.sk-intro:not(.small) .in-top { color: rgba(244, 241, 232, .9); } #hm.night .hm-card.sk-intro:not(.small) .in-pp { color: rgba(244, 241, 232, .66); }
 /* the label's More: a small key under the words */
 #lb .lb-c:not(.lb-open) .lb-x { display: none; }
 #lb .lb-mo { display: block; margin: .5em 0 0; padding: .35em 0; min-height: 32px; font: inherit; font-size: .9em; font-weight: 700; color: inherit; background: none; border: 0; text-decoration: underline; text-underline-offset: .18em; text-decoration-thickness: 1px; cursor: pointer; }
@@ -2086,5 +2106,10 @@ html.hm-night #hm .hm-note { background: #3B3736; color: #F4F2EE; }
 /* the i's reach: a finger's width round the small circle (44 px), so a tap near it opens the label, never the card behind */
 #hm .hm-i::before { content: ''; position: absolute; inset: -11px; border-radius: 50%; }
 #hm .hm-i.hm-i-nine::before { inset: -13px; }
-/* the book club's card is its own receipt: no title over it (the card keeps its name for screen readers) */
-#hm .hm-card[data-id="bookclub"] .hm-t, #hm .hm-card[data-id="class"] .hm-t, #hm .hm-card[data-id^="crs-"] .hm-t, #hm .hm-card[data-id="wild"] .hm-t { display: none; }
+/* the nine's own cards: each its picture edge to edge, its name over it in the card's own ink */
+#hm .hm-card:is([data-id="species"], [data-id="bookclub"], [data-id="class"], [data-id^="crs-"], [data-id="wild"], [data-id="tape"], [data-id="dev-mk-a"]) .hm-pic { object-fit: cover; }
+#hm .hm-card:is([data-id="species"], [data-id="class"], [data-id^="crs-"]) { --c-bg: #F4F1E8; --c-ink: #17191B; }
+#hm .hm-card:is([data-id="bookclub"], [data-id="wild"], [data-id="tape"]) { --c-bg: #0B0B0B; --c-ink: #F4F1E8; }
+#hm .hm-card[data-id="species"] { background: #ECE8DD; } #hm .hm-card[data-id="class"] { background: #CFC7B6; } #hm .hm-card[data-id^="crs-"] { background: #F6F5F0; } #hm .hm-card[data-id="dev-mk-a"] { background: #F4F2EC; }
+#hm .hm-card[data-id="crs-fai"] { --c-bg: #0B0B0B; --c-ink: #F4F1E8; background: #0E0F12; }
+#hm .hm-card[data-id="wild"] .hm-art::after { content: ''; position: absolute; inset: 55% 0 0; z-index: 1; background: linear-gradient(transparent, rgba(0, 0, 0, .72)); pointer-events: none; }
