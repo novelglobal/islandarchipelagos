@@ -264,7 +264,10 @@
       setTimeout(function () { fit(Z0); cv.setActiveObject(first); first.enterEditing(); if (first.hiddenTextarea) first.hiddenTextarea.focus({ preventScroll: true }); cv.requestRenderAll(); }, 120); }
   }
   addEventListener('message', function (e) { if (e.origin !== location.origin || !e.data || e.data.hm !== 'form') return; form(e.data.words, e.data.img); if (!cv.getObjects().some(function (o) { return o.daKind && o.daKind !== 'tpl'; })) setTimeout(function () { fit(Z0); }, 80); });
-  if (WISH) { form('', ''); setTimeout(function () { if (!cv.getObjects().some(function (o) { return o.daKind && o.daKind !== 'tpl'; })) fit(Z0); }, 400); }
+  /* a card sent here to start a W.I.S.H. (the Wild Axis, a course week): its intention on the form's head, its art beside it, the four lines open */
+  var START = null; try { START = JSON.parse(localStorage.getItem('da.rb.wish') || 'null'); localStorage.removeItem('da.rb.wish'); } catch (e) { START = null; }
+  if (WISH && START && (START.f || START.img)) { var nb = uid(); LIST.push({ id: nb, n: String(START.n || START.f || 'W.I.S.H.').toUpperCase().slice(0, 24), t: Date.now() }); at = nb; keepList(); var wd = wGet(); wd['for'] = String(START.f || '').slice(0, 90); wSet(wd); form(wd['for'], START.img || ''); setTimeout(function () { fit(Z0); }, 400); }
+  else if (WISH) { form('', ''); setTimeout(function () { if (!cv.getObjects().some(function (o) { return o.daKind && o.daKind !== 'tpl'; })) fit(Z0); }, 400); }
 
   /* for the checks: the canvas and the board open */
   window.__rb = { cv: cv, at: function () { return at; } };

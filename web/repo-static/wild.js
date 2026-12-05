@@ -10,7 +10,7 @@ const keep = { get(k, d) { try { const v = localStorage.getItem(k); return v == 
 const ROMAN = ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "XIV", "XV", "XVI", "XVII", "XVIII", "XIX", "XX"];
 const rnd = seed => { let s = (seed * 9301 + 49297) % 233280 || 1; return () => (s = (s * 16807) % 2147483647) / 2147483647; };
 const INK = "#000", f = n => Math.round(n * 10) / 10;
-let DECK = { cover: { q: [] }, cards: [] }, at = 0;
+let DECK = { cover: { q: [] }, cards: [] }, at = 0, WANT = decodeURIComponent(location.hash.slice(1));
 
 /* the plate: an instrument's rings and graduations, the sun at its hour, and the card's own figure inside. Engraved: hairlines, no fills
    but the sun's hatching and the smallest points */
@@ -45,14 +45,14 @@ const FIG = {
   /* XII: everything winding inward, and one line that goes the other way */
   12: () => { let d = ""; for (let k = 0; k <= 220; k++) { const a = k * .1, rr = 88 - k * .38; d += (k ? "L" : "M") + P(CX + Math.cos(a) * rr, CY + Math.sin(a) * rr); } return '<path d="' + d + '" stroke-width=".45"/>' + ln(CX, CY, CX + 104, CY - 70, 1) + circ(CX + 104, CY - 70, 2.4, 0, null, INK); }
 };
-function plate(n, seed) {
+function plate(n, seed, bare) {
   const r = rnd(seed), k = ((n - 1) % 12 + 12) % 12, sa = -Math.PI / 2 + k * Math.PI / 6;
   let o = '<g fill="none" stroke="' + INK + '" stroke-linecap="round" filter="url(#worn)">';
   o += circ(CX, CY, R + 14, .5) + circ(CX, CY, R + 10, .9) + circ(CX, CY, R, .5);
   for (let i = 0; i < 120; i++) { const a = i / 120 * Math.PI * 2, l = i % 10 === 0 ? 9 : i % 5 === 0 ? 6 : 3.5; o += ln(CX + Math.cos(a) * (R + 10), CY + Math.sin(a) * (R + 10), CX + Math.cos(a) * (R + 10 - l), CY + Math.sin(a) * (R + 10 - l), .4); }
   for (let i = 0; i < 12; i++) { const a = -Math.PI / 2 + i * Math.PI / 6; o += circ(CX + Math.cos(a) * (R + 22), CY + Math.sin(a) * (R + 22), i === k ? 0 : .9, i === k ? 0 : .5, .7, i === k ? null : INK); }
   o += sun(CX + Math.cos(sa) * (R + 24), CY + Math.sin(sa) * (R + 24), 5.5, 20);
-  if (FIG[k + 1]) o += FIG[k + 1](r);
+  if (!bare && FIG[k + 1]) o += FIG[k + 1](r);
   return o + "</g>";
 }
 /* the plate through the panel: drawn large, then brought down to the panel's own dots (a 4x4 ordered screen, black or paper,
@@ -70,47 +70,127 @@ function pixels(n, seed, cover, done) {
 const coverPlate = () => '<g fill="none" stroke="' + INK + '" stroke-linecap="round">' + circ(CX, CY, R + 14, .5) + circ(CX, CY, R + 10, .9) + circ(CX, CY, R, .5) + circ(CX, CY, 52, .5) + circ(CX, CY, 3, 0, null, INK) +
   Array.from({ length: 12 }, (_, i) => { const a = -Math.PI / 2 + i * Math.PI / 6; return ln(CX + Math.cos(a) * 56, CY + Math.sin(a) * 56, CX + Math.cos(a) * (R - 4), CY + Math.sin(a) * (R - 4), .4) + sun(CX + Math.cos(a) * (R + 24), CY + Math.sin(a) * (R + 24), 3.2, 12); }).join("") + "</g>";
 const paras = t => String(t || "").split(/\n+/).map(s => s.trim()).filter(Boolean).map(s => "<p>" + esc(s) + "</p>").join("");
-/* a back's layers: the story (in each of its versions, chosen by the small marks under it), then its intention and its W.I.S.H. */
-const WK = [["W", "What we know"], ["I", "It would be great"], ["S", "So let’s create"], ["H", "Here’s how it works"]];
-function layers(c, card) { if (!c) return [{ h: DECK.cover.q.map((q, i) => i ? '<p class="q">' + esc(q) + "</p>" : "<p>" + esc(q) + "</p>").join("") }];
-  const v = c.v || [], k = Math.min(+(card && card.dataset.ver || 0), Math.max(0, v.length - 1));
-  const L = [{ h: '<img class="mini" alt="" src="' + (pxCache.get(ROMAN.indexOf(c.n) + "|" + (+card.dataset.i + 11)) || "") + '"><p class="n">' + esc(c.n) + "</p><h2>" + esc(c.h) + "</h2>" + (v.length > 1 ? '<div class="vs">' + v.map((_, j) => '<button data-v="' + j + '" aria-pressed="' + (j === k) + '">' + ROMAN[j + 1] + "</button>").join("") + "</div>" : "") + '<div class="vt">' + paras(v[k]) + "</div>" }];
-  const w = c.w || {}; if (c.i || Object.keys(w).length) L.push({ h: (c.i ? '<p class="i">' + esc(c.i) + "</p>" : "") + '<div class="wish">' + WK.filter(([K]) => w[K]).map(([K, t]) => '<b title="' + esc(t) + '">' + K + "</b><div>" + paras(w[K]) + "</div>").join("") + "</div>" });
-  return L; }
+/* a back: the card's line, then its connections, each a real place to go (opened beside this, never instead of it), in the order
+   the story runs. One thing to press: the Irukandji at its foot, which wakes and gives the card's W.I.S.H. in four plain lines */
+const IRUK = '<svg viewBox="0 0 40 64" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round"><path class="bell" d="M12 18Q11 6 20 6Q29 6 28 18L28 24L12 24Z" stroke-width="1.6"/>' +
+  [14, 18, 22, 26].map((x, k) => '<path class="t t' + k + '" d="M' + x + ' 24C' + (x - 2) + ' 36 ' + (x + 2) + ' 44 ' + (x - 1) + ' 60" stroke-width=".8"/>').join("") + "</g></svg>";
+function backOf(c) { if (!c) return '<div class="read"><p class="n">&nbsp;</p>' + DECK.cover.q.map((q, i) => i ? '<p class="q">' + esc(q) + "</p>" : "<p>" + esc(q) + "</p>").join("") + "</div>";
+  const w = c.w || {}, has = ["W", "I", "S", "H"].some(k => w[k]);
+  return '<div class="read"><p class="n">' + esc(c.n) + "</p><h2>" + esc(c.h) + '</h2><ol class="web">' + (c.l || []).map(x => '<li><a href="' + esc(x.u) + '" target="_blank" rel="noopener">' + esc(x.t) + "</a></li>").join("") + "</ol></div>" +
+    (has ? '<div class="wish" hidden>' + ["W", "I", "S", "H"].filter(k => w[k]).map(k => "<b>" + k + "</b><p>" + esc(w[k]) + "</p>").join("") + '<div class="acts"><button data-a="mine">' + esc(say("MAKE YOURS")) + '</button><button class="solid" data-a="print">' + esc(say("PRINT")) + '</button></div></div><button class="iruk" aria-label="W.I.S.H." aria-expanded="false">' + IRUK + "</button>" : ""); }
 const list = () => [null].concat(DECK.cards);
+/* the figure of eight every painting is built on (two rings, stacked, one over the other): drawn in light over the art, almost not there.
+   It comes only when a card has settled face up and is left alone; it breathes, and one soft point of light walks its line, slowly */
+const RING = "M50 93.4A42 42 0 1 1 50 9.4A42 42 0 1 1 50 93.4L50 78A42 42 0 1 0 50 162A42 42 0 1 0 50 78L50 93.4";
+const EIGHT = '<svg class="eight" viewBox="0 0 100 171.4" preserveAspectRatio="none" aria-hidden="true"><defs><filter id="e-soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.1"/></filter>' +
+  '<radialGradient id="e-pt"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>' +
+  '<g class="o" fill="none" stroke="#fff" stroke-width=".7" filter="url(#e-soft)"><circle cx="50" cy="51.4" r="42"/><circle cx="50" cy="120" r="42"/></g>' +
+  '<ellipse class="pt" rx="9" ry="9" fill="url(#e-pt)"><animateMotion dur="16s" repeatCount="indefinite" rotate="0" path="' + RING + '"/></ellipse></svg>';
+let liveT = 0;
+function live() { clearTimeout(liveT); table.querySelectorAll(".card.live").forEach(c => { c.classList.remove("live"); const e = c.querySelector(".eight"); if (e && e.pauseAnimations) e.pauseAnimations(); });
+  liveT = setTimeout(() => { const c = table.querySelector('.card[data-i="' + at + '"]'); if (!c || c.classList.contains("turned") || !c.querySelector(".face.art")) return; c.classList.add("live"); const e = c.querySelector(".eight"); if (e && e.unpauseAnimations) e.unpauseAnimations(); }, 1600); }
 function draw() {
-  const L = list(); table.innerHTML = L.map((c, i) => '<div class="card" data-i="' + i + '" role="group" aria-roledescription="card" aria-label="' + esc(c ? c.n + " " + c.t : "The Wild Axis") + '"><div class="in"><div class="face"><img class="px" alt="" draggable="false"><p class="num">' + (c ? esc(c.n) : "") + '</p><p class="ttl">' + esc(c ? c.t : "The Wild Axis") + '</p></div><div class="back"><div class="read"></div><button class="more" aria-label="More"></button></div></div></div>').join("");
+  const L = list(); table.innerHTML = L.map((c, i) => '<div class="card" data-i="' + i + '" role="group" aria-roledescription="card" aria-label="' + esc(c ? c.n + " " + c.t : "The Wild Axis") + '"><div class="in"><div class="face"><canvas class="px" aria-hidden="true"></canvas>' + EIGHT + '<p class="num">' + (c ? esc(c.n) : "") + '</p><p class="ttl">' + esc(c ? c.t : "The Wild Axis") + '</p></div><div class="back"></div></div></div>').join("");
   at = Math.min(at, L.length - 1); place();
 }
-function paint(card) { if (card.dataset.p) return; card.dataset.p = 1; const i = +card.dataset.i, c = list()[i], img = card.querySelector(".px"); pixels(c ? ROMAN.indexOf(c.n) || i : 0, i + 11, !c, u => { img.src = u; }); }
+function paint(card) { if (card.dataset.p) return; card.dataset.p = 1; const i = +card.dataset.i, c = list()[i], cv = card.querySelector(".px");
+  /* the painting, drawn (never an image to keep), filling the card; the engraved plate stands in while it comes, or if it cannot */
+  const put = im => { const b = card.querySelector(".face").getBoundingClientRect(), k = Math.min(3, window.devicePixelRatio || 1), w = Math.round((b.width || 350) * k), h = Math.round((b.height || 600) * k); cv.width = w; cv.height = h;
+    const g = cv.getContext("2d"), s = Math.max(w / im.width, h / im.height); g.imageSmoothingQuality = "high"; g.drawImage(im, (w - im.width * s) / 2, (h - im.height * s) / 2, im.width * s, im.height * s);
+    if (!cv.style.imageRendering) [[0, .26, 0], [.62, 1, 1]].forEach(([a, b, dn]) => { const gr = g.createLinearGradient(0, h * a, 0, h * b); gr.addColorStop(dn ? 0 : 1, "rgba(0,0,0,0)"); gr.addColorStop(dn ? 1 : 0, "rgba(0,0,0,.5)"); g.fillStyle = gr; g.fillRect(0, h * a, w, h * (b - a)); }); };
+  loadImg(ART(c)).then(im => { if (im) { put(im); card.querySelector(".face").classList.add("art"); if (+card.dataset.i === at) live(); } else pixels(c ? ROMAN.indexOf(c.n) || i : 0, i + 11, !c, u => loadImg(u).then(p => { if (p) { cv.style.imageRendering = "pixelated"; put(p); } })); }); }
 const flash = el => { el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash"); };
-function fill(card) { const i = +card.dataset.i, L = layers(list()[i], card), n = +(card.dataset.open || 1), rd = card.querySelector(".read");
-  rd.innerHTML = L.slice(0, n).map(l => "<section>" + l.h + "</section>").join(""); card.querySelector(".more").innerHTML = L.length > 1 ? L.map((_, k) => "<i" + (k < n ? ' class="on"' : "") + "></i>").join("") : ""; }
+function fill(card) { const b = card.querySelector(".back"); if (!b.dataset.f) { b.innerHTML = backOf(list()[+card.dataset.i]); b.dataset.f = 1; } }
 /* where each card lies: the one in the light, its neighbours set back a little to each side, the rest gone */
 function place() {
   table.querySelectorAll(".card").forEach(c => { const d = +c.dataset.i - at, a = Math.abs(d);
     c.style.transform = d === 0 ? "" : "translateX(" + (d * 78) + "%) translateZ(" + (-160 * Math.min(a, 2)) + "px) rotateY(" + (d < 0 ? 18 : -18) + "deg) rotateZ(" + (d * 1.5) + "deg)";
     c.style.opacity = a > 2 ? 0 : a ? .42 : 1; c.style.filter = a ? "brightness(.62) saturate(.8)" : ""; c.style.zIndex = 50 - a; c.style.pointerEvents = a > 1 ? "none" : ""; c.setAttribute("aria-hidden", a ? "true" : "false");
-    if (a <= 2) paint(c); if (a) { c.classList.remove("turned"); c.dataset.open = 1; } });
+    if (a <= 2) paint(c); if (a) { c.classList.remove("turned"); const wv = c.querySelector(".wish"); if (wv) { wv.hidden = true; const ik = c.querySelector(".iruk"); ik.classList.remove("woke"); ik.setAttribute("aria-expanded", "false"); } } });
   const cur = table.querySelector('.card[data-i="' + at + '"] .face'); if (cur && place.done) flash(cur); place.done = true;
-  count.textContent = at ? list()[at].n : ""; const h = at ? "#" + list()[at].n : ""; if (location.hash !== h) history.replaceState(null, "", location.pathname + h);
+  live(); count.textContent = at ? list()[at].n : ""; const h = at ? "#" + list()[at].n : ""; if (DECK.cards.length && !WANT && location.hash !== h) history.replaceState(null, "", location.pathname + h);
 }
 const go = n => { const L = list(); if (n < 0 || n >= L.length || n === at) return; at = n; place(); };
-function turn(card) { card.classList.toggle("turned"); setTimeout(() => flash(card.querySelector(card.classList.contains("turned") ? ".back" : ".face")), 320); if (card.classList.contains("turned")) { card.dataset.open = card.dataset.open || 1; fill(card); } if (navigator.vibrate) navigator.vibrate(6); }
+function turn(card) { fill(card); card.classList.toggle("turned"); live(); setTimeout(() => flash(card.querySelector(card.classList.contains("turned") ? ".back" : ".face")), 320); if (navigator.vibrate) navigator.vibrate(6); }
 /* touch: a drag across goes to the next; a tap (no drag) turns; the marks on a back open its next layer */
 let sx = null, sy = 0, moved = false;
-table.addEventListener("pointerdown", e => { sx = e.clientX; sy = e.clientY; moved = false; });
+table.addEventListener("pointerdown", e => { live(); sx = e.clientX; sy = e.clientY; moved = false; });
 table.addEventListener("pointermove", e => { if (sx == null) return; const dx = e.clientX - sx; if (Math.abs(dx) > 8) moved = true;
   const c = e.target.closest(".card"); if (c && +c.dataset.i === at && e.pointerType === "mouse") { const b = c.getBoundingClientRect(); c.style.setProperty("--sx", ((e.clientX - b.left) / b.width * 100) + "%"); c.style.setProperty("--sy", ((e.clientY - b.top) / b.height * 100) + "%"); } });
 table.addEventListener("pointerup", e => { if (sx == null) return; const dx = e.clientX - sx, dy = e.clientY - sy; sx = null;
   if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.3) { go(at + (dx < 0 ? 1 : -1)); return; }
   if (moved || Math.abs(dy) > 8) return;
-  const vb = e.target.closest("[data-v]"); if (vb) { const c = vb.closest(".card"); c.dataset.ver = vb.dataset.v; fill(c); flash(c.querySelector(".vt") || c); return; }
-  const m = e.target.closest(".more"); if (m) { const c = m.closest(".card"), L = layers(list()[+c.dataset.i], c), n = +(c.dataset.open || 1); c.dataset.open = n >= L.length ? 1 : n + 1; fill(c); const rd = c.querySelector(".read"); if (n < L.length) setTimeout(() => { const s = rd.lastElementChild; if (s) rd.scrollTo({ top: s.offsetTop - 8, behavior: "smooth" }); }, 30); else rd.scrollTop = 0; return; }
+  if (e.target.closest("a")) return;
+  const ac = e.target.closest("[data-a]"); if (ac) { const ci = +ac.closest(".card").dataset.i; if (ac.dataset.a === "mine") mine(ci); else sheet(ci); return; }
+  const ik = e.target.closest(".iruk"); if (ik) { const bk = ik.closest(".back"), wv = bk.querySelector(".wish"), on = wv.hidden; wv.hidden = !on; ik.setAttribute("aria-expanded", on); ik.classList.toggle("woke", on); if (on) flash(wv); if (navigator.vibrate) navigator.vibrate(on ? [4, 40, 4] : 4); return; }
   const c = e.target.closest(".card"); if (!c) return; const i = +c.dataset.i; if (i !== at) { go(i); return; } turn(c); });
+["contextmenu", "dragstart"].forEach(ev => document.addEventListener(ev, e => { if (e.target.closest(".card, .sheet")) e.preventDefault(); }));
 table.addEventListener("pointercancel", () => { sx = null; });
 document.addEventListener("keydown", e => { if (e.key === "ArrowRight") go(at + 1); else if (e.key === "ArrowLeft") go(at - 1); else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); const c = table.querySelector('.card[data-i="' + at + '"]'); if (c) turn(c); } });
-function use(j) { if (!j || !Array.isArray(j.cards)) return false; DECK = { cover: { q: (j.cover && j.cover.q) || [] }, cards: j.cards }; const h = decodeURIComponent(location.hash.slice(1)); const k = DECK.cards.findIndex(c => c.n === h); if (k >= 0) at = k + 1; draw(); return true; }
+/* the words on the few marks here are the site's own (admin, WORDS > EVERY LINE) */
+let SAY = {}; const say = t => SAY[t] || t;
+fetch("/api/settings", { cache: "no-store" }).then(r => r.ok ? r.json() : {}).then(j => { try { SAY = j.say ? JSON.parse(j.say) || {} : {}; } catch (e) { SAY = {}; } }).catch(() => {});
+const T = window.THERMAL, seedOf = i => i + 11, figOf = (c, i) => ROMAN.indexOf(c.n) || i;
+/* MAKE YOURS: a fresh board, the card's intention on its head and its plate beside it, the four lines of a W.I.S.H. waiting to be written */
+function mine(i) { const c = list()[i]; if (!c) return; keep.set("da.rb.wish", { f: c.f || c.h || c.t, n: c.t, img: ART(c) }); location.href = "/research?wish=1"; }
+/* the print: one long slip, no words but the card's W.I.S.H. and nothing numbered. An eclipse engraved over a field of dots, a black horizon
+   that turns everything it crosses; the four lines over their own giant letters, one inked, one gridded; the card's connections as codes a
+   phone can follow, strung in the story's order by the Irukandji's thread, which runs the length of the paper; a strip of bars; the bell */
+const svgImg = (body, vb, w, h) => new Promise(ok => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ok(null);
+  im.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="' + vb + '" width="' + w + '" height="' + h + '">' + body + "</svg>"); });
+const thick = (svg, k) => svg.replace(/ filter="url\(#worn\)"/g, "").replace(/stroke-width="([\d.]+)"/g, (m, n) => 'stroke-width="' + Math.max(1.1, +n * k).toFixed(2) + '"').replace(/opacity="[\d.]+"/g, "");
+function wrap(x, s, w) { const out = []; let cur = ""; String(s).split(/\s+/).forEach(wd => { const t = cur ? cur + " " + wd : wd; if (x.measureText(t).width > w && cur) { out.push(cur); cur = wd; } else cur = t; }); if (cur) out.push(cur); return out; }
+const ART = c => "/wild/" + (c ? String(c.n).toLowerCase() : "cover") + ".webp";
+const loadImg = u => new Promise(ok => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ok(null); im.src = u; });
+async function slip(i, Q) {
+  const c = list()[i], W = 512, H = 6000, cv = document.createElement("canvas"); cv.width = W; cv.height = H; const x = cv.getContext("2d"), r = rnd(seedOf(i) * 7);
+  x.fillStyle = "#000"; x.strokeStyle = "#000";
+  if (document.fonts && document.fonts.load) await Promise.all(["italic 400 200px Pf", "400 22px Pop", "500 20px Plex"].map(f => document.fonts.load(f).catch(() => {})));
+  /* the hero: the card's painting in the printer's greys, an instrument's rings cut through it and a horizon that turns what it crosses */
+  const art = await loadImg(ART(c)), ph = art && T ? T.photo(art, W, Q, 1100) : null, hh = ph ? ph.height : 0;
+  const ov = document.createElement("canvas"); ov.width = W; ov.height = Math.max(1, hh); const ox = ov.getContext("2d");
+  if (hh) { const rg = await svgImg(thick(plate(figOf(c, i), seedOf(i), true), 3.2), (CX - 170) + " " + (CY - 170) + " 340 340", W, W); if (rg) ox.drawImage(rg, 0, hh * .4 - W / 2, W, W);
+    ox.fillStyle = "#000"; const hy = Math.round(hh * (.6 + r() * .08)); ox.fillRect(0, hy, W, 54); ox.fillRect(0, hy + 66, W, 5); }
+  /* out of the picture: a field of dots thinning to paper, then the rule */
+  for (let yy = hh + 4; yy < hh + 84; yy += 8) for (let xx = 4 + ((yy - hh) / 8 % 2) * 4; xx < W; xx += 8) { const rr = 3.6 * (1 - (yy - hh) / 84); if (rr > .7) { x.beginPath(); x.arc(xx, yy, rr, 0, 7); x.fill(); } }
+  const hs = hh + 92; x.fillRect(0, hs, W, 10); let y = hs + 34; const nodes = [[W / 2, hs + 10]];
+  /* the W.I.S.H. */
+  const w = c.w || {}; ["W", "I", "S", "H"].filter(q => w[q]).forEach((q, n) => { const dark = n % 2 === 0, M = 28, tw = W - 2 * M - 150; x.font = "400 23px Pop"; const lines = wrap(x, w[q], tw), bh = Math.max(190, lines.length * 33 + 56);
+    if (dark) { x.fillRect(0, y, W, bh); } else { for (let gy = y + 6; gy < y + bh; gy += 12) for (let gx = 6; gx < W; gx += 12) x.fillRect(gx, gy, 1.4, 1.4); }
+    x.save(); x.font = "italic 400 250px Pf"; x.lineWidth = 2.5; x.strokeStyle = dark ? "#fff" : "#000"; x.textBaseline = "alphabetic"; const gw = x.measureText(q).width; x.strokeText(q, W - gw * .78, y + bh - 14); x.restore();
+    x.fillStyle = dark ? "#fff" : "#000"; x.font = "400 23px Pop"; x.textBaseline = "top"; if (!dark) { x.fillStyle = "#fff"; lines.forEach((l, m) => x.fillRect(M - 6, y + 28 + m * 33 - 3, x.measureText(l).width + 12, 31)); x.fillStyle = "#000"; }
+    lines.forEach((l, m) => x.fillText(l, M, y + 28 + m * 33)); x.fillStyle = "#000"; nodes.push([14, y + bh / 2]); y += bh + 18; });
+  /* the connections, as codes, strung in order */
+  const L = (c.l || []).slice(0, 9), qs = 148, gap = (W - 3 * qs) / 4, cells = L.map((_, m) => [gap + (m % 3) * (qs + gap), y + 20 + Math.floor(m / 3) * (qs + 34)]);
+  if (L.length) { x.save(); x.lineWidth = 3; x.lineJoin = "round"; x.beginPath(); cells.forEach(([cx, cy], m) => { const px = cx + qs / 2, py = cy + qs / 2; if (m) x.lineTo(px, py); else x.moveTo(px, py); }); x.stroke(); x.restore();
+    L.forEach((ln0, m) => { const [cx, cy] = cells[m], q = window.qrcode && window.qrcode(0, "M"); x.fillStyle = "#fff"; x.fillRect(cx - 8, cy - 8, qs + 16, qs + 16); x.fillStyle = "#000"; x.fillRect(cx - 8, cy - 8, 10, 10);
+      if (q) { try { q.addData(ln0.u); q.make(); const nn = q.getModuleCount(), u = Math.floor(qs / nn), o = (qs - u * nn) / 2; for (let a = 0; a < nn; a++) for (let b = 0; b < nn; b++) if (q.isDark(a, b)) x.fillRect(cx + o + b * u, cy + o + a * u, u, u); } catch (e) { /* a link too long for a code */ } } });
+    nodes.push([14, y + 20]); y = cells[cells.length - 1][1] + qs + 40; }
+  /* bars: the card's own, as a receipt's */
+  let bx = 0; while (bx < W) { const bw = 1 + Math.floor(r() * 6); if (r() > .42) x.fillRect(bx, y, bw, 56); bx += bw + 1 + Math.floor(r() * 3); } y += 74;
+  /* the bell, white on a black square, its threads falling off the end of the paper */
+  const bs = 150; x.fillRect((W - bs) / 2, y, bs, bs); const bell = await svgImg(IRUK.replace(/currentColor/g, "#fff").replace('stroke-width="1.6"', 'stroke-width="2.6"').replace(/stroke-width="\.8"/g, 'stroke-width="1.6"').replace('<svg viewBox="0 0 40 64" aria-hidden="true">', "").replace("</svg>", ""), "0 0 40 64", 80, 128); if (bell) x.drawImage(bell, W / 2 - 40, y + 14, 80, 128); nodes.push([W / 2, y]); y += bs + 30;
+  /* the thread: down the left, from the eclipse to the bell */
+  x.save(); x.globalCompositeOperation = "difference"; x.strokeStyle = "#fff"; x.lineWidth = 3; x.lineCap = "round"; x.beginPath(); x.moveTo(W / 2, hs + 10); for (let t = hs + 12; t < y - bs - 30; t += 4) x.lineTo(6 + Math.sin(t / 47) * 3 + (t < hs + 30 ? (W / 2 - 6) * (1 - (t - hs - 10) / 20) : 0), t); x.lineTo(W / 2 - bs / 2, y - bs - 30 + 4); x.stroke(); x.restore();
+  const len = Math.ceil(y / 8) * 8, out = document.createElement("canvas"); out.width = W; out.height = len; const o = out.getContext("2d"); o.fillStyle = "#fff"; o.fillRect(0, 0, W, len); if (ph) o.drawImage(ph, 0, 0);
+  const d = o.getImageData(0, 0, W, len), ink = x.getImageData(0, 0, W, len).data, cut = ov.getContext("2d").getImageData(0, 0, W, ov.height).data, n0 = W * ov.height;
+  for (let l = 0, p = 0; l < W * len; l++, p += 4) { let v = d.data[p] * .299 + d.data[p + 1] * .587 + d.data[p + 2] * .114;
+    if (ink[p + 3] > 110) v = ink[p] * .299 + ink[p + 1] * .587 + ink[p + 2] * .114 < 150 ? 0 : 255; else if (l < n0 && cut[p + 3] > 110) v = 255 - v;
+    d.data[p] = d.data[p + 1] = d.data[p + 2] = v; d.data[p + 3] = 255; }
+  o.putImageData(d, 0, 0); out.grey = !!(ph && ph.how === "grey"); out.Q = Q;
+  return out; }
+let SH = null;
+function sheet(i) { const s = $("sheet"); SH = null; $("shsay").textContent = "· · ·"; $("shp").textContent = say("PRINT"); $("shp").disabled = true; s.hidden = false;
+  (T ? T.houseQ() : Promise.resolve(null)).then(Q => slip(i, Q)).then(cv => { SH = cv; const v = $("shc"); v.width = cv.width; v.height = cv.height; v.getContext("2d").drawImage(cv, 0, 0); $("shsay").textContent = ""; $("shp").disabled = !T; }); }
+$("shx").addEventListener("click", () => { $("sheet").hidden = true; });
+$("shp").addEventListener("click", () => { if (!SH || !T) return; const out = $("shsay"), b0 = $("shp"); if (b0.dataset.ask !== "1") { b0.dataset.ask = "1"; b0.textContent = say("SEND"); out.textContent = say("SEND TO PRINTER?"); return; }
+  b0.dataset.ask = ""; b0.disabled = true; out.textContent = "· · ·";
+  Promise.resolve().then(() => { const code = "DA-" + Array.from(crypto.getRandomValues(new Uint8Array(4)), n => "0123456789ABCDEFGHJKMNPQRSTVWXYZ"[n % 32]).join("");
+    const body = { kind: "record", code, body: JSON.stringify({ type: "wild", n: list()[at] && list()[at].n }), lat: -37.8136, lng: 144.9631, dest: keep.get("da.to", "novelglobal") || "novelglobal", escpos: T.raster(SH, Object.assign(T.opts(SH.Q || {}), { grey: !!SH.grey })), thumb: T.thumb(SH), from: "wild", stage: "wild" };
+    return fetch("/api/stories", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }); })
+  .then(r => { out.textContent = say(r.ok ? "SENT" : "NOT SENT"); if (r.ok) setTimeout(() => { $("sheet").hidden = true; b0.textContent = say("PRINT"); b0.disabled = false; }, 1400); else { b0.disabled = false; b0.textContent = say("PRINT"); } }, () => { out.textContent = say("OFFLINE"); b0.disabled = false; b0.textContent = say("PRINT"); }); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("sheet").hidden) $("sheet").hidden = true; });
+function use(j) { if (!j || !Array.isArray(j.cards)) return false; DECK = { cover: { q: (j.cover && j.cover.q) || [] }, cards: j.cards }; const k = DECK.cards.findIndex(c => c.n === WANT); if (k >= 0) { at = k + 1; WANT = ""; } draw(); return true; }
 use(keep.get("da.wild.v1", null)) || draw();
 fetch("/api/wild", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(j => { if (j && j.cards && j.cards.length) { keep.set("da.wild.v1", j); use(j); } }).catch(() => {});
 })();

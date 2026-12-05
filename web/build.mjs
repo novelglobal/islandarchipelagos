@@ -148,6 +148,7 @@ fs.writeFileSync(path.join(out, 'popup.js'), min(thermal + '\n' + read(path.join
 fs.writeFileSync(path.join(out, 'desk.js'), min(thermal + '\n' + read(path.join(root, 'repo-static', 'desk.js')), 'js'));
 fs.writeFileSync(path.join(out, 'paper.js'), min(thermal + '\n' + read(path.join(root, 'repo-static', 'paper.js')), 'js'));
 fs.writeFileSync(path.join(out, 'bookclub.js'), min(thermal + '\n' + read(path.join(root, 'repo-static', 'bookclub.js')), 'js'));
+fs.writeFileSync(path.join(out, 'wild.js'), min(thermal + '\n' + read(path.join(root, 'repo-static', 'wild.js')), 'js'));
 fs.writeFileSync(path.join(out, 'class.js'), min(thermal + '\n' + read(path.join(root, 'repo-static', 'class.js')), 'js'));
 fs.writeFileSync(path.join(out, 'courses.js'), min(thermal + '\n' + read(path.join(root, 'repo-static', 'courses.js')).replace('/*PLATE*/', read(path.join(root, 'src', 'worker', 'course-plate.js')).replace('export function plate(', 'function plate(').replace('export function mark(', 'function mark(')), 'js'));
 fs.writeFileSync(path.join(out, 'aura.css'), min(read(path.join(src, 'base', 'aura.css')), 'css'));
@@ -214,7 +215,7 @@ fs.appendFileSync(path.join(out, '_headers'), `
     if (s.kind === 'book') for (let b = 1; b <= 3; b++) for (let p = 1; p <= 3; p++) feeds.add(`/api/book?b=${b}&p=${p}` + (s.shelf ? `&s=${s.shelf}` : ''));
   }
   /* the paper works on an island's own Wi-Fi with none: it asks only for /api/settings, /api/partners and /api/stories, which the island answers */
-  const files = ['paper.html', 'paper.js', 'bookclub.html', 'bookclub.js', 'courses.html', 'courses.js', 'wild.html', 'wild.js', 'wild-card.svg', 'vendor/fonts/ibm-plex-mono-latin-400-normal.woff2', 'vendor/fonts/playfair-display-latin-400-normal.woff2', 'vendor/fonts/playfair-display-latin-400-italic.woff2', 'vendor/fonts/playfair-display-latin-700-italic.woff2', 'iruk.svg', 'cart.html', 'cart.js', 'spot.js', 'away.js', 'leave.js', 'vendor/qrcode.js', ...FONTS, 'base-db.json', 'tapes/night-field.json', 'stacks/index.json', ...carts.map(c => `stacks/${c.id}.json`)]
+  const files = ['paper.html', 'paper.js', 'bookclub.html', 'bookclub.js', 'courses.html', 'courses.js', 'wild.html', 'wild.js', 'wild-card.svg', ...['cover', 'i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x', 'xi', 'xii'].map(n => `wild/${n}.webp`), 'vendor/fonts/ibm-plex-mono-latin-400-normal.woff2', 'vendor/fonts/playfair-display-latin-400-normal.woff2', 'vendor/fonts/playfair-display-latin-400-italic.woff2', 'vendor/fonts/playfair-display-latin-700-italic.woff2', 'iruk.svg', 'cart.html', 'cart.js', 'spot.js', 'away.js', 'leave.js', 'vendor/qrcode.js', ...FONTS, 'base-db.json', 'tapes/night-field.json', 'stacks/index.json', ...carts.map(c => `stacks/${c.id}.json`)]
     .map(f => { const b = fs.readFileSync(path.join(out, f)); return { p: f, h: crypto.createHash('sha256').update(b).digest('hex'), n: b.length }; });
   fs.writeFileSync(path.join(out, 'shelf.json'), JSON.stringify({ v: sha, files, feeds: [...feeds], carts: carts.map(c => ({ id: c.id, name: c.name })) }));
 }

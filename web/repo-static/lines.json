@@ -206,5 +206,42 @@
   "READING",
   "COPY",
   "CHALLENGE"
+ ],
+ "COURSES": [
+  "WHY?",
+  "NEXT",
+  "UNDO",
+  "YOUR WORDS",
+  "YOUR PHOTOS",
+  "ADD PHOTO",
+  "SAVE",
+  "BOARD",
+  "PRINT",
+  "FULL",
+  "SEND TO PRINTER?",
+  "LEFT BLANK",
+  "NOT YET",
+  "SEND",
+  "OFFLINE",
+  "WORDS",
+  "QR",
+  "TIME & PLACE",
+  "LIGHT",
+  "NORMAL",
+  "DARK",
+  "S",
+  "M",
+  "L",
+  "SENT",
+  "NOT SENT"
+ ],
+ "WILD AXIS": [
+  "MAKE YOURS",
+  "PRINT",
+  "SEND",
+  "SEND TO PRINTER?",
+  "OFFLINE",
+  "SENT",
+  "NOT SENT"
  ]
 }

@@ -668,7 +668,7 @@ async function seenBy(db, url) { if (await madeOn(db)) return { all: true };
 /* styles: the artists' mod packs added on the approval page (JSON: { packs: [{ name, by, styles: [...], off: [style ids not shown] }] };
    every style is checked again on each phone by thermal.js before it is used) */
 /* groups: the portfolio's groups a piece can be filed under on the approval page, one to a line (kept here; not on the site yet) */
-const TEXTS = { builds: 4000, template: 6000, words: 4000, cities: 40000, gates: 300, fx: 20, curations: 6000, start: 600, notice: 1500, country: 600, groups: 600, printq: 800, sources: 8000, epoch: 40, styles: 100000, cards: 8000, opener: 3000, bizcard: 2000, species: 2000, showcase: 600, photos: 3000, events: 3000, popKey: 40, pops: 600000, note: 80000, noteKey: 40, noteSlip: 700, notePub: 2, label: 8000, welcome: 3000, notes: 12000, isles: 400000, codeNotes: 3000, say: 32000, bookclub: 12000, courses: 120000, wild: 160000 };
+const TEXTS = { builds: 4000, template: 6000, words: 4000, cities: 40000, gates: 300, fx: 20, curations: 6000, start: 600, notice: 1500, country: 600, groups: 600, printq: 800, sources: 8000, epoch: 40, styles: 100000, cards: 8000, opener: 3000, bizcard: 2000, species: 2000, showcase: 600, photos: 3000, events: 3000, popKey: 40, pops: 600000, note: 80000, noteKey: 40, noteSlip: 700, notePub: 2, label: 8000, welcome: 3000, notes: 12000, isles: 400000, codeNotes: 3000, say: 32000, bookclub: 12000, courses: 120000, wild: 160000, coursesOpen: 2 };
 /* texts the public settings never show: the pop-up's private link */
 const HIDDEN_TEXTS = ['builds', 'popKey', 'pops', 'note', 'noteKey', 'noteSlip', 'notePub', 'isles', 'courses', 'wild'];
 /* what the full-size photographs take in R2: full holds each one's size (1, for those kept before sizes were, counts as the largest) */
@@ -1524,7 +1524,8 @@ function wildOf(j) { const o = j && typeof j === 'object' ? j : {}, l = Array.is
   const cards = l.slice(0, 40).map(c => { if (!c || typeof c !== 'object' || !/^[IVXLC0]{1,7}$/.test(c.n || '')) return null; const w0 = c.w && typeof c.w === 'object' ? c.w : {}, w = {};
     ['W', 'I', 'S', 'H'].forEach(k => { const t = crsTxt(w0[k], 3000); if (t) w[k] = t; });
     const v = (Array.isArray(c.v) ? c.v : [c.s].concat(Array.isArray(c.r) ? c.r : [])).slice(0, 8).map(x => crsTxt(x, 5000)).filter(Boolean);
-    return { n: c.n, t: crsTxt(c.t, 80), h: crsTxt(c.h, 400), i: crsTxt(c.i, 2000), v, w }; }).filter(c => c && c.t);
+    const l = (Array.isArray(c.l) ? c.l : []).slice(0, 12).map(x => x && typeof x === 'object' && /^https:\/\/[^\s"<>]{4,300}$/.test(x.u || '') && crsTxt(x.t, 90) ? { t: crsTxt(x.t, 90), u: x.u } : null).filter(Boolean);
+    return { n: c.n, t: crsTxt(c.t, 80), h: crsTxt(c.h, 400), f: crsTxt(c.f, 90), i: crsTxt(c.i, 2000), v, w, l }; }).filter(c => c && c.t);
   const q = (o.cover && Array.isArray(o.cover.q) ? o.cover.q : []).slice(0, 8).map(x => crsTxt(x, 200)).filter(Boolean);
   return { cover: { q }, cards }; }
 /* the face: paper and ink as the course cards' own page draws them, Poppins carried inside (an image loads no fonts of its own) */

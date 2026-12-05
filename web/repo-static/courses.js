@@ -4,7 +4,7 @@
 (function () {
 'use strict';
 const T = window.THERMAL, LOOK = { sis: ["--s1","--s2","--s3"], fai: ["--f1","--f2","--f3"] };
-let COURSES = {}, SAY = {}, Q = null;
+let COURSES = {}, SAY = {}, Q = null, OPEN = false;
 const DECK = id => "https://docs.google.com/presentation/d/" + id + "/edit";
 const STAGES = [["a",3],["b",3],["c",4],["d",2]];
 const say = t => SAY[t] || t;
@@ -12,7 +12,7 @@ const keep = { get(k, d) { try { const v = localStorage.getItem(k); return v == 
 const use = l => { COURSES = {}; (Array.isArray(l) ? l : []).forEach(c => { if (c && c.id && Array.isArray(c.weeks) && c.weeks.length) COURSES[c.id] = Object.assign({}, c, { look: c.look === "fai" ? "fai" : "sis", c: LOOK[c.look === "fai" ? "fai" : "sis"] }); }); };
 function load() {
   use(keep.get("da.courses.v1", [])); drawGrid(); route();
-  fetch("/api/settings", { cache: "no-store" }).then(r => r.ok ? r.json() : {}).then(j => { try { SAY = j.say ? JSON.parse(j.say) || {} : {}; } catch (e) { SAY = {}; } let o = null; try { o = j.printq ? JSON.parse(j.printq) : null; } catch (e) { o = null; } PQ = o; Q = T ? T.settle(o, null) : null; if (!board.hidden) renderWeek(); }).catch(() => {});
+  fetch("/api/settings", { cache: "no-store" }).then(r => r.ok ? r.json() : {}).then(j => { try { SAY = j.say ? JSON.parse(j.say) || {} : {}; } catch (e) { SAY = {}; } let o = null; try { o = j.printq ? JSON.parse(j.printq) : null; } catch (e) { o = null; } OPEN = j.coursesOpen === "1"; PQ = o; Q = T ? T.settle(o, null) : null; if (!board.hidden) renderWeek(); }).catch(() => {});
   fetch("/api/courses", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(j => { if (!j || !Array.isArray(j.courses)) return; keep.set("da.courses.v1", j.courses); const was = board.hidden ? null : [state.c, state.w]; use(j.courses); drawGrid(); if (was && COURSES[was[0]]) { state.w = Math.min(was[1], COURSES[was[0]].weeks.length); renderWeek(); } else route(); }).catch(() => {});
 }
 /* each week can hold its own small game later: window.NGCOURSE.games["sis-3"] = (el, week, course) => { … }. None yet */
@@ -30,7 +30,7 @@ let PQ = null;
 const MK = { f: [], rows: [], v: {}, img: {}, pics: [], on: { words: true, qr: true, meta: false }, tone: "normal", size: 1, step: 0, ask: false, hist: [], where: "", asPrint: false, dev: 0 };
 /* the marks a student has carried away: each week printed leaves its mark to use again, on any later paper. Nothing says so; the row of
    them simply grows. The owner (signed in to admin on this phone) has them all */
-const got = () => { const c = state.c, g = keep.get("da.crs.got", {}), mine = Array.isArray(g[c]) ? g[c] : []; let own = false; try { own = !!sessionStorage.getItem("da.admin"); } catch (e) { own = false; }
+const got = () => { const c = state.c, g = keep.get("da.crs.got", {}), mine = Array.isArray(g[c]) ? g[c] : []; let own = OPEN; try { own = own || !!sessionStorage.getItem("da.admin"); } catch (e) { /* no session store */ } own = own || /^[A-Za-z0-9_-]{16,64}$/.test(keep.get("da.hm.key", ""));
   const all = own ? COURSES[c].weeks.map((_, i) => i + 1) : mine.concat([state.w]); return [...new Set(all)].filter(n => n >= 1 && n <= COURSES[c].weeks.length).sort((a, b) => a - b); };
 const markImg = new Map();
 function markOf(wk) { const k = state.c + wk; if (markImg.has(k)) return markImg.get(k); const im = new Image(); im.onload = redraw; im.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(mark(COURSES[state.c], wk)); markImg.set(k, im); return im; }
@@ -169,13 +169,16 @@ function mkStep() {
     const seg = (k, opts, cur) => '<div class="seg" data-k="' + k + '">' + opts.map((o, j) => '<button data-v="' + j + '" aria-pressed="' + (j === cur) + '">' + esc(say(o)) + "</button>").join("") + "</div>";
     const tog = k => '<button data-t="' + k + '" aria-pressed="' + !!MK.on[k] + '">' + esc(say({ words: "WORDS", qr: "QR", meta: "TIME & PLACE" }[k])) + "</button>";
     const devs = got(), mk1 = n => '<button data-d="' + n + '" aria-pressed="' + (MK.dev === n) + '" aria-label="' + n + '">' + mark(COURSES[state.c], n).replace(/stroke="#000"/g, 'stroke="currentColor"').replace(/fill="#000"/g, 'fill="currentColor"') + '</button>';
-    box.innerHTML = '<div class="devs">' + devs.map(mk1).join("") + '</div><div class="togs">' + tog("words") + (MK.f.some(f => f.k === "qr") ? tog("qr") : "") + tog("meta") + "</div>" + seg("tone", ["LIGHT", "NORMAL", "DARK"], ["light", "normal", "dark"].indexOf(MK.tone)) + seg("size", ["S", "M", "L"], MK.size) + '<div class="go"><button class="ghost" id="mksave">' + esc(say("SAVE")) + '</button><button class="solid" id="mkp">' + esc(say("PRINT")) + "</button></div>";
+    box.innerHTML = '<div class="devs">' + devs.map(mk1).join("") + '</div><div class="togs">' + tog("words") + (MK.f.some(f => f.k === "qr") ? tog("qr") : "") + tog("meta") + "</div>" + seg("tone", ["LIGHT", "NORMAL", "DARK"], ["light", "normal", "dark"].indexOf(MK.tone)) + seg("size", ["S", "M", "L"], MK.size) + '<div class="go"><button class="ghost" id="mksave">' + esc(say("SAVE")) + '</button><button class="ghost" id="mkb2">' + esc(say("BOARD")) + '</button><button class="solid" id="mkp">' + esc(say("PRINT")) + "</button></div>";
     box.querySelectorAll("[data-d]").forEach(b => b.addEventListener("click", () => { keepUndo(); const n = +b.dataset.d; MK.dev = MK.dev === n ? 0 : n; redraw(); mkStep(); }));
     box.querySelectorAll("[data-t]").forEach(b => b.addEventListener("click", () => { keepUndo(); const k = b.dataset.t; MK.on[k] = !MK.on[k];
       if (k === "meta" && MK.on.meta && !MK.where && navigator.geolocation) navigator.geolocation.getCurrentPosition(p => { MK.where = p.coords.latitude.toFixed(3) + ", " + p.coords.longitude.toFixed(3); redraw(); }, () => {}, { timeout: 8000, maximumAge: 600000 });
       redraw(); mkStep(); }));
     box.querySelectorAll(".seg").forEach(sg => sg.addEventListener("click", e => { const b = e.target.closest("[data-v]"); if (!b) return; keepUndo(); if (sg.dataset.k === "tone") MK.tone = ["light", "normal", "dark"][+b.dataset.v]; else MK.size = +b.dataset.v; redraw(); mkStep(); }));
     $("mkp").addEventListener("click", () => { MK.ask = true; mkStep(); });
+    /* BOARD: the slip pinned on the research board, as made, beside whatever is there */
+    $("mkb2").addEventListener("click", () => { const cv = compose(false), q0 = keep.get("da.rb.in", []), q = Array.isArray(q0) ? q0 : []; q.push({ id: "crs:" + state.c + ":" + state.w + ":" + Date.now().toString(36), img: cv.toDataURL("image/jpeg", .85), tall: 1 });
+      try { localStorage.setItem("da.rb.in", JSON.stringify(q.slice(-12))); } catch (e) { $("mkb2").textContent = say("FULL"); return; } location.href = "/research#b"; });
     $("mksave").addEventListener("click", () => { compose(false).toBlob(b => { const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = state.c + "-" + state.w + ".png"; a.target = "_blank"; a.rel = "noopener"; document.body.appendChild(a); a.click(); a.remove(); }); });
     return; }
   const nb = blanks();
