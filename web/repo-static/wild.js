@@ -74,18 +74,27 @@ const paras = t => String(t || "").split(/\n+/).map(s => s.trim()).filter(Boolea
    the story runs. One thing to press: the Irukandji at its foot, which wakes and gives the card's W.I.S.H. in four plain lines */
 const IRUK = '<svg viewBox="0 0 40 64" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round"><path class="bell" d="M12 18Q11 6 20 6Q29 6 28 18L28 24L12 24Z" stroke-width="1.6"/>' +
   [14, 18, 22, 26].map((x, k) => '<path class="t t' + k + '" d="M' + x + ' 24C' + (x - 2) + ' 36 ' + (x + 2) + ' 44 ' + (x - 1) + ' 60" stroke-width=".8"/>').join("") + "</g></svg>";
-function backOf(c) { if (!c) return '<div class="read"><p class="n">&nbsp;</p>' + DECK.cover.q.map((q, i) => i ? '<p class="q">' + esc(q) + "</p>" : "<p>" + esc(q) + "</p>").join("") + "</div>";
+function backOf(c) { if (c && c.bare) return '<img class="px plate" alt="" draggable="false">'; if (!c) return '<div class="read"><p class="n">&nbsp;</p>' + DECK.cover.q.map((q, i) => i ? '<p class="q">' + esc(q) + "</p>" : "<p>" + esc(q) + "</p>").join("") + "</div>";
   const w = c.w || {}, has = ["W", "I", "S", "H"].some(k => w[k]);
   return '<div class="read"><p class="n">' + esc(c.n) + "</p><h2>" + esc(c.h) + '</h2><ol class="web">' + (c.l || []).map(x => '<li><a href="' + esc(x.u) + '" target="_blank" rel="noopener">' + esc(x.t) + "</a></li>").join("") + "</ol></div>" +
     (has ? '<div class="wish" hidden>' + ["W", "I", "S", "H"].filter(k => w[k]).map(k => "<b>" + k + "</b><p>" + esc(w[k]) + "</p>").join("") + '<div class="acts"><button data-a="mine">' + esc(say("MAKE YOURS")) + '</button><button class="solid" data-a="print">' + esc(say("PRINT")) + '</button></div></div><button class="iruk" aria-label="W.I.S.H." aria-expanded="false">' + IRUK + "</button>" : ""); }
-const list = () => [null].concat(DECK.cards);
+/* no deck saved yet (admin, WORDS > WILD AXIS): the twelve paintings still stand as cards, numbered only, their backs the engraved plate */
+const BARE = ROMAN.slice(1, 13).map(n => ({ n, t: "", bare: 1 }));
+const list = () => [null].concat(DECK.cards.length ? DECK.cards : BARE);
 /* the figure of eight every painting is built on (two rings, stacked, one over the other): drawn in light over the art, almost not there.
    It comes only when a card has settled face up and is left alone; it breathes, and one soft point of light walks its line, slowly */
-const RING = "M50 93.4A42 42 0 1 1 50 9.4A42 42 0 1 1 50 93.4L50 78A42 42 0 1 0 50 162A42 42 0 1 0 50 78L50 93.4";
+/* the line the light walks: two loops on the two rings that meet at the waist, each easing in a little to touch it, so the light passes
+   from one into the other already moving the same way (it never turns a corner); a spline through points every few degrees */
+const RING = (() => { const P = [], R = 42, d = Math.PI / 180, lobe = (cy, from, step, top) => { for (let k = 0; k < 120; k++) { const a = (from + k * step) * d, w = Math.pow((1 + Math.cos(a - top * d)) / 2, 5), r = R - 7.7 * w; P.push([50 + r * Math.cos(a), cy + r * Math.sin(a)]); } };
+  lobe(51.4, 90, 3, 90); lobe(120, 270, -3, 270);
+  const n = P.length, q = k => P[(k + n) % n], r = v => v.toFixed(2); let o = "M" + r(P[0][0]) + " " + r(P[0][1]);
+  for (let k = 0; k < n; k++) { const p0 = q(k - 1), p1 = q(k), p2 = q(k + 1), p3 = q(k + 2);
+    o += "C" + r(p1[0] + (p2[0] - p0[0]) / 6) + " " + r(p1[1] + (p2[1] - p0[1]) / 6) + " " + r(p2[0] - (p3[0] - p1[0]) / 6) + " " + r(p2[1] - (p3[1] - p1[1]) / 6) + " " + r(p2[0]) + " " + r(p2[1]); }
+  return o + "Z"; })();
 const EIGHT = '<svg class="eight" viewBox="0 0 100 171.4" preserveAspectRatio="none" aria-hidden="true"><defs><filter id="e-soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.1"/></filter>' +
   '<radialGradient id="e-pt"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>' +
-  '<g class="o" fill="none" stroke="#fff" stroke-width=".7" filter="url(#e-soft)"><circle cx="50" cy="51.4" r="42"/><circle cx="50" cy="120" r="42"/></g>' +
-  '<ellipse class="pt" rx="9" ry="9" fill="url(#e-pt)"><animateMotion dur="16s" repeatCount="indefinite" rotate="0" path="' + RING + '"/></ellipse></svg>';
+  '<g class="o" fill="none" stroke="#fff" stroke-width=".7" filter="url(#e-soft)"><path d="' + RING + '"/></g>' +
+  [0, .5, 1, 1.5].map((b, k) => '<circle class="pt" r="' + [8, 6, 4.5, 3][k] + '" fill="url(#e-pt)" opacity="' + [.34, .18, .1, .05][k] + '"><animateMotion dur="28s" repeatCount="indefinite" calcMode="paced" begin="-' + (1.5 - b) + 's" path="' + RING + '"/></circle>').join("") + '</svg>';
 let liveT = 0;
 function live() { clearTimeout(liveT); table.querySelectorAll(".card.live").forEach(c => { c.classList.remove("live"); const e = c.querySelector(".eight"); if (e && e.pauseAnimations) e.pauseAnimations(); });
   liveT = setTimeout(() => { const c = table.querySelector('.card[data-i="' + at + '"]'); if (!c || c.classList.contains("turned") || !c.querySelector(".face.art")) return; c.classList.add("live"); const e = c.querySelector(".eight"); if (e && e.unpauseAnimations) e.unpauseAnimations(); }, 1600); }
@@ -100,7 +109,7 @@ function paint(card) { if (card.dataset.p) return; card.dataset.p = 1; const i =
     if (!cv.style.imageRendering) [[0, .26, 0], [.62, 1, 1]].forEach(([a, b, dn]) => { const gr = g.createLinearGradient(0, h * a, 0, h * b); gr.addColorStop(dn ? 0 : 1, "rgba(0,0,0,0)"); gr.addColorStop(dn ? 1 : 0, "rgba(0,0,0,.5)"); g.fillStyle = gr; g.fillRect(0, h * a, w, h * (b - a)); }); };
   loadImg(ART(c)).then(im => { if (im) { put(im); card.querySelector(".face").classList.add("art"); if (+card.dataset.i === at) live(); } else pixels(c ? ROMAN.indexOf(c.n) || i : 0, i + 11, !c, u => loadImg(u).then(p => { if (p) { cv.style.imageRendering = "pixelated"; put(p); } })); }); }
 const flash = el => { el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash"); };
-function fill(card) { const b = card.querySelector(".back"); if (!b.dataset.f) { b.innerHTML = backOf(list()[+card.dataset.i]); b.dataset.f = 1; } }
+function fill(card) { const b = card.querySelector(".back"); if (!b.dataset.f) { const i = +card.dataset.i, c = list()[i]; b.innerHTML = backOf(c); b.dataset.f = 1; const pl = b.querySelector(".plate"); if (pl) pixels(figOf(c, i), seedOf(i), false, u => { pl.src = u; }); } }
 /* where each card lies: the one in the light, its neighbours set back a little to each side, the rest gone */
 function place() {
   table.querySelectorAll(".card").forEach(c => { const d = +c.dataset.i - at, a = Math.abs(d);
@@ -108,7 +117,7 @@ function place() {
     c.style.opacity = a > 2 ? 0 : a ? .42 : 1; c.style.filter = a ? "brightness(.62) saturate(.8)" : ""; c.style.zIndex = 50 - a; c.style.pointerEvents = a > 1 ? "none" : ""; c.setAttribute("aria-hidden", a ? "true" : "false");
     if (a <= 2) paint(c); if (a) { c.classList.remove("turned"); const wv = c.querySelector(".wish"); if (wv) { wv.hidden = true; const ik = c.querySelector(".iruk"); ik.classList.remove("woke"); ik.setAttribute("aria-expanded", "false"); } } });
   const cur = table.querySelector('.card[data-i="' + at + '"] .face'); if (cur && place.done) flash(cur); place.done = true;
-  live(); count.textContent = at ? list()[at].n : ""; const h = at ? "#" + list()[at].n : ""; if (DECK.cards.length && !WANT && location.hash !== h) history.replaceState(null, "", location.pathname + h);
+  live(); count.textContent = at ? list()[at].n : ""; const h = at ? "#" + list()[at].n : ""; if (!WANT && location.hash !== h) history.replaceState(null, "", location.pathname + h);
 }
 const go = n => { const L = list(); if (n < 0 || n >= L.length || n === at) return; at = n; place(); };
 function turn(card) { fill(card); card.classList.toggle("turned"); live(); setTimeout(() => flash(card.querySelector(card.classList.contains("turned") ? ".back" : ".face")), 320); if (navigator.vibrate) navigator.vibrate(6); }
@@ -191,6 +200,6 @@ $("shp").addEventListener("click", () => { if (!SH || !T) return; const out = $(
   .then(r => { out.textContent = say(r.ok ? "SENT" : "NOT SENT"); if (r.ok) setTimeout(() => { $("sheet").hidden = true; b0.textContent = say("PRINT"); b0.disabled = false; }, 1400); else { b0.disabled = false; b0.textContent = say("PRINT"); } }, () => { out.textContent = say("OFFLINE"); b0.disabled = false; b0.textContent = say("PRINT"); }); });
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("sheet").hidden) $("sheet").hidden = true; });
 function use(j) { if (!j || !Array.isArray(j.cards)) return false; DECK = { cover: { q: (j.cover && j.cover.q) || [] }, cards: j.cards }; const k = DECK.cards.findIndex(c => c.n === WANT); if (k >= 0) { at = k + 1; WANT = ""; } draw(); return true; }
-use(keep.get("da.wild.v1", null)) || draw();
+use(keep.get("da.wild.v1", null)) || (() => { const k = BARE.findIndex(c => c.n === WANT); if (k >= 0) at = k + 1; draw(); })();
 fetch("/api/wild", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(j => { if (j && j.cards && j.cards.length) { keep.set("da.wild.v1", j); use(j); } }).catch(() => {});
 })();
