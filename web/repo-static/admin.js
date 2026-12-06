@@ -54,9 +54,9 @@
   const head = t => [el('h2', { text: t })];
   /* where each page is in the manual (its sections numbered), beside its heading as §; FIND knows the numbers too. One place to renumber */
   const BOOK = { overview: ['21.3', '11.5'], use: ['21.3'], waiting: ['21.4'], shown: ['21.4', '11.4'], refused: ['21.4'], deleted: ['21.4'], places: ['16.2'], talk: ['11.4'], makers: ['6.2'],
-    showing: ['21.8', '14.6'], opening: ['21.8', '19.6'], printers: ['21.5', '4.1'], builds: ['6.7', '7.1'], touch: ['4.1'], slip: ['6.9'], popups: ['21.6', '19.1'], finder: ['21.7'],
-    quality: ['10.5'], tune: ['10.5'], styles: ['10.6'], timing: ['11.6'], home: ['16.7'], first: ['21.9'], words: ['16.6'], boards: ['16.5'], map: ['16.9', '16.1'],
-    pictures: ['16.7'], devices: ['16.8'], species: ['16.4', '17.3'], posts: ['16.10'], courses: ['13.5', '13.6'], wild: ['13.7'], bookclub: ['13.8'], lan: ['8.7'], data: ['21.10'], reset: ['21.10'], guide: ['21.10'] };
+    showing: ['21.5', '14.6'], opening: ['21.5', '19.6'], printers: ['21.6', '4.1'], builds: ['6.7', '7.1'], touch: ['4.1'], slip: ['6.9'], popups: ['21.7', '19.1'], finder: ['21.8'],
+    quality: ['10.5'], tune: ['10.5'], styles: ['10.6'], timing: ['21.9', '11.6'], home: ['16.7'], first: ['21.10'], words: ['16.6'], boards: ['16.5'], map: ['16.9', '16.1'],
+    pictures: ['16.7'], devices: ['16.8'], species: ['16.4', '17.3'], posts: ['16.10'], courses: ['13.5', '13.6'], wild: ['13.7'], bookclub: ['13.8'], lan: ['8.7'], data: ['21.12'], reset: ['21.12'], guide: ['21.12'], manual: ['21.12'] };
   const BOOK_SEC = { 'PAIR AN ISLAND': '3.5', 'OPEN JOINING': '19.6', 'GHOST ISLANDS': '5', 'MESH': '4.3', 'CLASS': '13.6', 'CODES': '6.1', 'THE JOINED SLIP': '6.9', 'BUILDS': '6.7',
     'MAKING': '14.6', 'TIME BETWEEN PRINTS': '11.6', 'TOUCH SCREENS': '4.1', 'COURSES': '13.5', 'LAN PARTIES': '8.7', 'WILD AXIS': '13.7', 'BOOK CLUB LISTS': '13.8' };
   /* drawn beside the heading (data-book), so a heading's own words stay as they are */
