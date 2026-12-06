@@ -47,8 +47,8 @@ export function tone(course, wk) { const p = palOf(course, wk); return { bg: p[0
 /* the hand: a seeded wobble, so the same week always draws the same line and no line is ruled */
 const rnd = s => () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const f1 = n => +n.toFixed(1);
-function kit(p, seed) {
-  const r = rnd(seed), [bg, ink, a, b, c] = p;
+function kit(p, seed, med, tag) {
+  const r = rnd(seed), [bg, ink, a, b, c] = p; let defs = '', nid = 0;
   const jit = (pts, j) => pts.map(([x, y]) => [x + (r() - 0.5) * 2 * j, y + (r() - 0.5) * 2 * j]);
   const open = (pts, j = 0.8) => { const q = jit(pts, j); let d = 'M' + f1(q[0][0]) + ' ' + f1(q[0][1]); for (let i = 1; i < q.length - 1; i++) d += 'Q' + f1(q[i][0]) + ' ' + f1(q[i][1]) + ' ' + f1((q[i][0] + q[i + 1][0]) / 2) + ' ' + f1((q[i][1] + q[i + 1][1]) / 2); const l = q[q.length - 1]; return d + 'L' + f1(l[0]) + ' ' + f1(l[1]); };
   const loop = (pts, j = 0.8) => { const q = jit(pts, j), n = q.length, m = i => [(q[i % n][0] + q[(i + 1) % n][0]) / 2, (q[i % n][1] + q[(i + 1) % n][1]) / 2]; const s0 = m(n - 1); let d = 'M' + f1(s0[0]) + ' ' + f1(s0[1]);
@@ -62,7 +62,7 @@ function kit(p, seed) {
     wave: (x0, x1, y, amp, len, step = 8) => { const ph = r() * 6.3, pts = []; for (let x = x0; x <= x1 + 0.1; x += step) pts.push([x, y + Math.sin(x / len * 6.283 + ph) * amp]); return open(pts, 0.5); },
     S: (d, o = {}) => '<path d="' + d + '" fill="none" stroke="' + (o.c || ink) + '" stroke-width="' + (o.w || 1.4) + '" stroke-linecap="round" stroke-linejoin="round"' + (o.op != null ? ' opacity="' + o.op + '"' : '') + (o.da ? ' stroke-dasharray="' + o.da + '"' : '') + (o.cls ? ' class="' + o.cls + '"' : '') + '/>',
     F: (d, col, op, cls) => '<path d="' + d + '" fill="' + (col || ink) + '"' + (op != null ? ' opacity="' + op + '"' : '') + (cls ? ' class="' + cls + '"' : '') + '/>',
-    W: (cx, cy, rx, ry, col, op) => '<ellipse cx="' + cx + '" cy="' + cy + '" rx="' + rx + '" ry="' + ry + '" fill="' + col + '" opacity="' + op + '" filter="url(#wc)"/>',
+    W: (cx, cy, rx, ry, col, op) => K.medium(cx, cy, rx, ry, col, op),
     dot: (x, y, rr, col, op) => '<circle cx="' + f1(x) + '" cy="' + f1(y) + '" r="' + rr + '" fill="' + (col || ink) + '"' + (op != null ? ' opacity="' + op + '"' : '') + '/>',
     g: (inner, at) => '<g' + (at ? ' ' + at : '') + '>' + inner + '</g>'
   };
@@ -72,8 +72,22 @@ function kit(p, seed) {
     return K.F(open(top, 0.6) + 'L' + (x + w) + ' ' + (y + 2) + 'L' + (x - w) + ' ' + (y + 2) + 'Z', col || c) + K.S(open(top, 0.4), { w: 1.3 }) + K.S(K.line(x - w - 8, y + 3, x + w + 10, y + 3), { op: 0.55, w: 1 }); };
   K.write = (x, y, len, amp = 2) => { const pts = []; for (let i = 0; i <= len; i += 3) pts.push([x + i, y + Math.sin(i * 0.75 + r() * 1.5) * amp * (0.5 + r() * 0.6)]); return open(pts, 0.3); };
   K.grid = (step, op) => { let d = ''; for (let x = step; x < 400; x += step) d += 'M' + x + ' 0V300'; for (let y = step; y < 300; y += step) d += 'M0 ' + y + 'H400'; return '<path d="' + d + '" stroke="' + ink + '" stroke-width=".5" opacity="' + op + '"/>'; };
+  /* a wash, in the week's own medium: torn paper, a halftone, hatching, stipple, contour lines, or a flat ink under an off-register screen */
+  const ell = (cx, cy, rx, ry) => K.loop(Array.from({ length: 22 }, (_, i) => { const t = i / 22 * 6.283, k = 1 + (r() - 0.5) * 0.18; return [cx + Math.cos(t) * rx * k, cy + Math.sin(t) * ry * k]; }), 0);
+  const pat = inner => { const id = tag + '_' + nid++; defs += '<pattern id="' + id + '" ' + inner + '</pattern>'; return 'url(#' + id + ')'; };
+  K.medium = (cx, cy, rx, ry, col, op) => {
+    if (med === 'cut') { const pts = []; for (let i = 0; i < 34; i++) { const t = i / 34 * 6.283, k = 1 + (r() - 0.5) * 0.12 + (i % 2 ? 0.035 : -0.035); pts.push([cx + Math.cos(t) * rx * k, cy + Math.sin(t) * ry * k]); }
+      return '<path d="M' + pts.map(q => f1(q[0]) + ' ' + f1(q[1])).join('L') + 'Z" fill="' + col + '" opacity="' + Math.min(1, op * 2.1).toFixed(2) + '"/>'; }
+    if (med === 'dots') { const g = 7 + Math.round(r() * 3); return '<path d="' + ell(cx, cy, rx, ry) + '" fill="' + pat('width="' + g + '" height="' + g + '" patternUnits="userSpaceOnUse" patternTransform="rotate(' + Math.round(15 + r() * 60) + ')"><circle cx="' + g / 2 + '" cy="' + g / 2 + '" r="' + (g * Math.min(0.42, 0.2 + op * 0.4)).toFixed(2) + '" fill="' + col + '"/>') + '"/>'; }
+    if (med === 'hatch') { const g = 5 + Math.round(r() * 3); return '<path d="' + ell(cx, cy, rx, ry) + '" fill="' + pat('width="' + g + '" height="' + g + '" patternUnits="userSpaceOnUse" patternTransform="rotate(' + Math.round(30 + r() * 120) + ')"><path d="M0 ' + g / 2 + 'H' + g + '" stroke="' + col + '" stroke-width="' + (0.8 + op * 1.6).toFixed(2) + '"/>') + '"/>'; }
+    if (med === 'stip') { let d = ''; const n = Math.round(rx * ry / 55 * (0.4 + op)); for (let i = 0; i < n; i++) { const t = r() * 6.283, u = Math.sqrt(r()) * (0.6 + r() * 0.45); d += K.dot(cx + Math.cos(t) * rx * u, cy + Math.sin(t) * ry * u, (0.6 + r() * 0.9).toFixed(2), col); } return '<g opacity="' + Math.min(1, op * 2).toFixed(2) + '">' + d + '</g>'; }
+    if (med === 'line') { let d = ''; for (let i = 1; i <= 4; i++) d += K.S(ell(cx, cy, rx * i / 4, ry * i / 4), { c: col, w: 0.9, op: Math.min(1, op * 1.8).toFixed(2) }); return d; }
+    return '<path d="' + ell(cx, cy, rx, ry) + '" fill="' + col + '" opacity="' + Math.min(1, op * 1.6).toFixed(2) + '"/>'; };
+  K.defs = () => defs;
   return K;
 }
+/* each week its own medium, so no two weeks beside each other are made the same way */
+const MED = { sis: ['dots', 'cut', 'stip', 'hatch', 'line', 'cut', 'dots', 'hatch', 'stip', 'riso', 'line', 'dots'], fai: ['hatch', 'riso', 'dots', 'cut', 'stip', 'line', 'cut', 'hatch', 'dots', 'stip', 'cut', 'riso'] };
 /* the sun crossing the twelve weeks, as before: its place says which week it is */
 const sunAt = wk => { const t = (Math.max(1, wk) - 1) % 12 / 11; return [96 + t * 208, 74 - Math.sin(Math.PI * t) * 30]; };
 const SISP = [
@@ -241,8 +255,12 @@ const FAIP = [
     return o; }
 ];
 export function plate(course, wk) {
-  wk = Math.max(1, wk || 1); const p = palOf(course, wk), K = kit(p, wk * 7919 + (course.look === 'fai' ? 104729 : 0));
-  return '<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect x="-200" y="-200" width="800" height="700" fill="' + p[0] + '"/>' + (course.look === 'fai' ? FAIP : SISP)[(wk - 1) % 12](K, sunAt(wk)) + '</svg>';
+  wk = Math.max(1, wk || 1); const lk = course.look === 'fai' ? 'fai' : 'sis', med = MED[lk][(wk - 1) % 12], p = palOf(course, wk), K = kit(p, wk * 7919 + (lk === 'fai' ? 104729 : 0), med, 'k' + lk + wk);
+  let art = (lk === 'fai' ? FAIP : SISP)[(wk - 1) % 12](K, sunAt(wk));
+  /* the riso weeks: the drawing printed twice, the second screen in the week's light a little off register under the first */
+  if (med === 'riso') art = '<g transform="translate(4 3)" opacity=".45">' + art.replace(/(fill|stroke)="#[0-9A-Fa-f]{6}"/g, '$1="' + p[4] + '"') + '</g>' + art;
+  const d = K.defs();
+  return '<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' + (d ? '<defs>' + d + '</defs>' : '') + '<rect x="-200" y="-200" width="800" height="700" fill="' + p[0] + '"/>' + art + '</svg>';
 }
 /* the week's mark alone, in black on nothing, for a print: the small device a week leaves the student to carry on their paper */
 export function mark(course, wk) {

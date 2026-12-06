@@ -570,7 +570,7 @@
   root.innerHTML = '<header id="hm-top" aria-label="The sea" aria-expanded="false"><canvas aria-hidden="true"></canvas>' +
     /* which home: novel.global's mark or the island's bell (a ghost's in pencil), small in the middle of the bar; their words only for a reader */
     '<div id="hm-env" role="group" aria-label="Which home" hidden><button type="button" data-env="ng" aria-label="NOVEL.GLOBAL" title="novel.global">' + MARK + '</button><button type="button" data-env="isle" aria-label="GHOST">' + BELL + '</button></div><nav>' +
-    '<button id="hm-snork" aria-label="Back up to the surface" hidden>' + SNORKEL + '</button>' +
+    '<button id="hm-snork" aria-label="Back up to the surface" title="Back up to the surface" hidden>' + SNORKEL + '</button>' +
     '<button id="hm-mine" aria-label="Home" aria-pressed="false" title="Your home: your code, your pass, your cards"><svg viewBox="0 0 24 24"><path d="M5 7h9M5 12h14M5 17h6"/><circle cx="17" cy="7" r="1.6"/><circle cx="14" cy="17" r="1.6"/></svg></button>' + '<button id="hm-snd" aria-label="Sounds" title="Sounds" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M5 6v12M9.5 9v6M14 4v16M18.5 8v8"/></svg><i class="led"></i></button>' + '<button id="hm-theme" aria-label="Light or dark" title="Light or dark"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" class="f"/></svg></button></nav><div id="hm-care" role="toolbar" aria-label="Care for the reef" hidden></div></header><canvas id="hm-jf" aria-hidden="true"></canvas>' +
     '<main id="hm-col">' + colHTML() + '</main><nav class="hm-dots" aria-hidden="true"></nav>' +
     '<section id="hm-x" role="dialog" aria-modal="true" aria-label=""><header><button class="hm-back" aria-label="Back"></button></header><div class="hm-body"></div></section>' +
@@ -939,7 +939,7 @@
     var keys = (noT ? '' : '<button class="hm-rk hm-tb" data-talk="' + c.id + '" aria-label="Talk" title="Talk about this"><svg viewBox="0 0 24 24"><path d="M4 5.5h16v10.5h-8.5L7 20v-4H4z"/><path d="M8 9.5h8M8 12.5h5"/></svg></button>') + (noF ? '' : '<button class="hm-rk" data-radar="' + c.id + '" aria-label="Find a printer" title="Find a printer"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.5"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg></button>') +
       (c.hub ? '<a class="hm-rk" href="' + esc(c.hub) + '" target="_blank" rel="noopener" aria-label="The building hub"><svg viewBox="0 0 24 24"><path d="M7 17L17 7M9 7h8v8"/></svg></a>' : '');
     var t = esc(c.title), inner;
-    if (sk === 'paper') inner = '<h2 class="hm-t pp-t">' + esc(c.title.charAt(0) + c.title.slice(1).toLowerCase()) + '</h2><span class="pp-sheet" aria-hidden="true"><i></i></span><svg class="pp-tk" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+    if (sk === 'paper') inner = '<span class="pp-sheet" aria-hidden="true"><i></i></span><svg class="pp-tk" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
     else if (sk === 'portfolio') inner = '<div class="hm-rc"><img class="rc-art" alt="" src="/cards/portfolio.webp" decoding="async">' + '' + '<img class="rc-tap" alt="" src="/cards/found-tap.jpg" decoding="async"><img class="rc-kept" alt="" hidden><i class="rc-hide" aria-hidden="true"></i><b class="rc-code">DA-ISL1</b>' +
       '<div class="rc-tp"><span class="tp-pr"><small>ONLY</small><b>$15<sup>.90</sup></b></span><span class="tp-tx"><i>AD · bunnings.com.au</i><b>Brasshards Vandal Proof Tap 4 Way &amp; Belt Clip</b><em>I/N 0524216</em></span><a class="tp-go" href="https://www.bunnings.com.au/brasshards-vandal-proof-tap-4-way-belt-clip_p0524216" target="_blank" rel="noopener">SHOP NOW ↗</a></div>' +
       '<div class="rc-txt"><h2 class="hm-t vh">' + t + '</h2></div><b class="rc-ng" aria-hidden="true">' + MARK + '<span>novel.global</span></b>' + STICK888 + '<div class="rc-low"><img class="rc-art rc-art2" alt="" src="/cards/portfolio.webp" decoding="async">' + tape('stories', 'rc-lbl') + tape('WORK', 'rc-lbl rc-work') +
@@ -2134,7 +2134,7 @@
   var ORBC = 6; function nextChair(el, th) { var im = th.querySelector('img'), on = $$('.st-th img', el).map(function (m) { return m.getAttribute('src'); });
     for (var i = 0; i < 10; i++) { ORBC = ORBC % 10 + 1; var u = '/cards/chair-' + ORBC + '-t.jpg'; if (on.indexOf(u) < 0) { im.src = u; return; } } }
   col.addEventListener('pointermove', function (e) { if (!e.target.closest || !e.target.closest('.sk-wish')) return; ORB.v = Math.max(-4, Math.min(4, ORB.v + (e.movementX || 0) * 0.012 - (e.movementY || 0) * 0.006)); }, { passive: true });
-  $('#hm-snork').addEventListener('click', function (e) { e.stopPropagation(); reef(false); });
+  $('#hm-snork').addEventListener('click', function (e) { e.stopPropagation(); store.set('da.reef.up.v1', 1); reef(false); });
   /* your home, in four parts each folded on its own: CODE (the code, its animal, where it has been, and opening it on another phone),
      PRINT (today's pass and what was printed), LAYOUT (how this home is laid out), ISLANDS (your home island, and the islands you keep or
      are in the gang of). The words: HOME ISLAND (the one you set, else the first you joined), JOINED (an island where you kept a pass),
@@ -2445,7 +2445,7 @@
     if (MOTE.length) { g.save(); g.fillStyle = NIGHT ? '#FFF2B8' : '#FFFBEA'; MOTE = MOTE.filter(function (o) { o.y += o.vy * dt; o.x += Math.sin(t * 2 + o.p) * 8 * dt; o.a -= dt * 0.5; if (o.a <= 0) return false; g.globalAlpha = o.a * (0.6 + 0.4 * Math.sin(t * 7 + o.p)); g.beginPath(); g.arc(o.x, o.y, o.r, 0, 7); g.fill(); return true; }); g.restore(); }
   }
 
-  function reef(on) { root.classList.toggle('reef', on); if (on && SND.el && !SND.el.hidden) sndOpen(false); top.setAttribute('aria-expanded', String(on)); $('#hm-snork').hidden = !on; $('#hm-care').hidden = !on; if (on) { beep(220, 0.12); J.until = 0; careTick(); trayDraw(); } else { beep(330, 0.08); sweepEnd(); CARE.sel = null; SEEN.t = 0; J.goal = null; } }
+  function reef(on) { root.classList.toggle('reef', on); if (on && SND.el && !SND.el.hidden) sndOpen(false); top.setAttribute('aria-expanded', String(on)); $('#hm-snork').hidden = !on; $('#hm-snork').classList.toggle('first', on && !store.get('da.reef.up.v1', 0)); $('#hm-care').hidden = !on; if (on) { beep(220, 0.12); J.until = 0; careTick(); trayDraw(); } else { beep(330, 0.08); sweepEnd(); CARE.sel = null; SEEN.t = 0; J.goal = null; } }
   function reefBuild() {
     var w = VW, h = CH, y0 = TOPH, rh = h - y0; RB = D.createElement('canvas'); RB.width = tcv.width; RB.height = tcv.height; var g = RB.getContext('2d'), r = rnd(77), sea = y0 + rh * 0.86, s = Math.min(w, rh);
     g.scale(dpr, dpr);

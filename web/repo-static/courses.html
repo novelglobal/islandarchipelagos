@@ -55,7 +55,6 @@ body:has(.board:not([hidden])) [data-home-back]{display:none !important}
 .art:not([href]){pointer-events:none}
 .week{overflow:auto;justify-content:safe center;padding:clamp(8px,3vw,40px) max(20px,4vw) 24px clamp(20px,5vw,72px);display:flex;flex-direction:column;gap:22px}
 .wn{margin:0 0 -6px;display:flex;gap:12px;align-items:baseline;font:500 12px/1 Plex,ui-monospace,monospace;letter-spacing:.18em;color:var(--ink2)}
-.wn b{font-weight:500;color:var(--c3,var(--ink));font-size:13px}
 .wn:empty{display:none}
 .q{margin:0;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;font-weight:600;font-size:clamp(30px,4.6vw,54px);line-height:1.08;letter-spacing:-.02em;text-wrap:balance}
 .ask{display:flex;flex-wrap:wrap;gap:4px 22px;margin:0;padding:0;list-style:none}
@@ -101,6 +100,7 @@ body:has(.board:not([hidden])) [data-home-back]{display:none !important}
 .mkside{display:flex;flex-direction:column;justify-content:center;gap:24px;padding:8px max(20px,4vw) max(24px,env(safe-area-inset-bottom))}
 .mkf{display:grid;gap:14px;max-width:26em}
 .lab{font-weight:600;font-size:clamp(20px,2.4vw,26px);line-height:1.2}
+.lab.ask{font-weight:500;font-size:clamp(19px,2.1vw,23px);line-height:1.3;letter-spacing:-.005em;text-wrap:pretty}
 .in{width:100%;padding:10px 0;border:0;border-bottom:1.5px solid var(--ink);background:none;font:500 18px/1.4 Plex,ui-monospace,monospace;color:var(--ink);border-radius:0;resize:vertical}
 .in:focus{outline:none;border-color:var(--c3,var(--ink))}
 .pick{display:inline-flex;align-self:flex-start}
@@ -168,6 +168,16 @@ body:has(.board:not([hidden])) [data-home-back]{display:none !important}
  .foot{grid-column:2;grid-row:3;padding-left:clamp(28px,4vw,64px);padding-right:max(28px,6vw)}
  .q{font-size:clamp(32px,3.9vw,56px)}
  .print{position:static;margin-top:6px;padding:14px 22px 18px;box-shadow:none;-webkit-mask:linear-gradient(#000 0 0) top/100% calc(100% - 4px) no-repeat,conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) bottom/8px 8px repeat-x;mask:linear-gradient(#000 0 0) top/100% calc(100% - 4px) no-repeat,conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) bottom/8px 8px repeat-x}
+ /* the layout turns week to week: the plate left, then right, then a band across the top with the words under it */
+ .board.v1{grid-template-columns:minmax(0,1fr) minmax(0,1.08fr)}
+ .board.v1 .art{grid-column:2;-webkit-mask:linear-gradient(270deg,#000 78%,#0000);mask:linear-gradient(270deg,#000 78%,#0000)}
+ .board.v1 .week,.board.v1 .foot{grid-column:1;padding-left:max(28px,6vw);padding-right:clamp(28px,4vw,64px)}
+ .board.v2{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,44vh) minmax(0,1fr) auto}
+ .board.v2 .art{grid-column:1;grid-row:1/3;-webkit-mask:linear-gradient(180deg,#000 72%,#0000);mask:linear-gradient(180deg,#000 72%,#0000)}
+ .board.v2 .week{grid-column:1;grid-row:3;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);grid-auto-rows:min-content;column-gap:clamp(32px,5vw,72px);row-gap:14px;align-content:center;padding:8px max(28px,6vw) 12px}
+ .board.v2 .wn{grid-column:1;grid-row:1}.board.v2 .q{grid-column:1;grid-row:2/5;align-self:start}
+ .board.v2 .open{grid-column:2;grid-row:1/3}.board.v2 .print{grid-column:2;grid-row:3;justify-self:start}.board.v2 .more,.board.v2 .game{grid-column:2}
+ .board.v2 .foot{grid-column:1;grid-row:4;padding-left:max(28px,6vw);padding-right:max(28px,6vw)}
  .mk{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
  .paper{justify-content:flex-end;padding:6px clamp(32px,5vw,80px) 64px max(20px,4vw)}
  .roll{width:min(100%,384px)}

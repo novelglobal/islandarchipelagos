@@ -227,7 +227,7 @@
     var nm = String(ISL.name || '').toUpperCase(), e = D.createElement('b'); e.textContent = nm;
     if (ISL.ghost) say('<span class="say mono">● ' + e.innerHTML + '</span><button type="button" class="act mono" data-gopen>OPEN</button>');
     else say('<span class="say mono">' + e.innerHTML + '</span><a class="act mono" href="/#keeper" target="_top" title="A ghost beside this island, for testing: on its home">TEST</a>'); }
-  function ghostDraw() { H.classList.toggle('ghost', GHOST); $('#gsw').setAttribute('aria-checked', String(GHOST)); $('#gbox').hidden = !GHOST;
+  function ghostDraw() { H.classList.toggle('ghost', GHOST); $('#gsw').setAttribute('aria-checked', String(GHOST)); $('#gbox').hidden = !GHOST; $('#gsw .gw').textContent = GHOST ? 'GHOST ISLAND' : 'ISLAND';
     $$('.way').forEach(function (w) { if (w.dataset.r == null) w.dataset.r = w.title; w.title = GHOST ? GW[w.dataset.go] : w.dataset.r; });
     $$('.hd > div[title]').forEach(function (p) { var s = p.closest('section'); if (p.dataset.r == null) p.dataset.r = p.title; p.title = GHOST && s ? GW[s.id] : p.dataset.r; });
     tray(); if (GHOST) gkey(); if (!$('#hardware').hidden) plates(($('.tabs [aria-selected="true"]') || { dataset: { tab: 'printers' } }).dataset.tab); }
@@ -237,7 +237,7 @@
       if (t === 'power') { var a = Array.isArray(GB.power) ? GB.power.slice() : [], i = a.indexOf(n); if (i >= 0) a.splice(i, 1); else a.push(n); GB.power = a.slice(0, 6); }
       else GB[t] = GB[t] === n ? null : n;
       gs.set('da.ghost.build', GB); p.classList.toggle('took', took(t, n)); p.setAttribute('aria-pressed', String(took(t, n))); tray(); return; }
-    if (e.target.closest('[data-gup]')) { scrollTo({ top: 0, behavior: 'smooth' }); var i0 = $('[data-gkey] input'); if (i0) i0.focus({ preventScroll: true }); return; }
+    if (e.target.closest('[data-gup]')) { $('.ghost').scrollIntoView({ behavior: 'smooth', block: 'center' }); var i0 = $('[data-gkey] input'); if (i0) i0.focus({ preventScroll: true }); return; }
     if (e.target.closest('[data-gopen]')) { twinGo(); return; }
     var st = e.target.closest('[data-gstart]'); if (st) { var box = st.closest('[data-gkey]'), nm = ($('input', box).value || '').trim(), sy = $('[data-gsay]', box);
       st.disabled = true; sy.textContent = '· · ·';

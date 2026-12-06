@@ -159,9 +159,9 @@ function mkStep() {
   const guide = i === 0 && w.d ? '<p class="guide">' + esc(w.d) + "</p>" : "";
   if (i < n) { const fd = st[i]; let h = guide;
     if (fd.ctx || fd.ctxQ) { const t = fd.ctxQ ? w.q : val(MK.f.find(g => g.id === fd.ctx)); if (t) h += '<p class="ctx">' + esc(t) + "</p>"; }
-    if (fd.k === "own") { h += '<label class="lab" for="mki">' + esc(say("YOUR WORDS")) + '</label><textarea id="mki" class="in" rows="3">' + esc(MK.v.own || "") + "</textarea>"; }
-    else if (fd.k === "pics") { h += '<span class="lab">' + esc(say("YOUR PHOTOS")) + '</span><div class="thumbs">' + MK.pics.map((im, k) => '<span class="th"><img src="' + esc(im.src) + '" alt=""><button data-del="' + k + '" aria-label="Remove">&times;</button></span>').join("") + '<label class="pick"><input id="mki" type="file" accept="image/*" multiple><span>' + esc(say("ADD PHOTO")) + "</span></label></div>"; }
-    else { h += '<label class="lab" for="mki">' + esc(fd.lab) + "</label>" + (fd.hint && fd.k === "txt" ? '<p class="eg">' + esc(fd.hint) + "</p>" : "");
+    if (fd.k === "own") { h += '<label class="lab' + (w.o ? " ask" : "") + '" for="mki">' + esc(w.o || say("YOUR WORDS")) + '</label><textarea id="mki" class="in" rows="3">' + esc(MK.v.own || "") + "</textarea>"; }
+    else if (fd.k === "pics") { h += '<span class="lab' + (w.ph ? " ask" : "") + '">' + esc(w.ph || say("YOUR PHOTOS")) + '</span><div class="thumbs">' + MK.pics.map((im, k) => '<span class="th"><img src="' + esc(im.src) + '" alt=""><button data-del="' + k + '" aria-label="Remove">&times;</button></span>').join("") + '<label class="pick"><input id="mki" type="file" accept="image/*" multiple><span>' + esc(say("ADD PHOTO")) + "</span></label></div>"; }
+    else { h += '<label class="lab' + (fd.ask ? " ask" : "") + '" for="mki">' + esc(fd.ask || fd.lab) + "</label>" + (fd.hint && fd.k === "txt" && !(fd.ask && fd.ask.toLowerCase().includes(fd.hint.toLowerCase().replace(/[?.!]+$/, ""))) ? '<p class="eg">' + esc(fd.hint) + "</p>" : "");
       if (fd.k === "img") h += '<div class="thumbs">' + (MK.img[fd.id] ? '<span class="th"><img src="' + esc(MK.img[fd.id].src) + '" alt=""><button data-del="slot" aria-label="Remove">&times;</button></span>' : "") + '<label class="pick"><input id="mki" type="file" accept="image/*"><span>' + esc(say(MK.img[fd.id] ? "ANOTHER PHOTO" : "PHOTO")) + "</span></label></div>";
       else if (fd.k === "qr") h += '<input id="mki" class="in" type="url" inputmode="url" value="' + esc(val(fd) || fd.pre) + '">';
       else if (fd.multi) h += '<textarea id="mki" class="in" rows="4">' + esc(MK.v[fd.id] || "") + "</textarea>";
@@ -180,7 +180,7 @@ function mkStep() {
     const tog = k => '<button data-t="' + k + '" aria-pressed="' + !!MK.on[k] + '">' + esc(say({ words: "WORDS", qr: "QR", meta: "TIME & PLACE" }[k])) + "</button>";
     const devs = got(), mk1 = n => '<button data-d="' + n + '" aria-pressed="' + (MK.dev === n) + '" aria-label="' + n + '">' + mark(COURSES[state.c], n).replace(/stroke="#000"/g, 'stroke="currentColor"').replace(/fill="#000"/g, 'fill="currentColor"') + '</button>';
     /* the paper is ready: PRINT first; keeping it or pinning it beside; everything that tunes it folded under ADJUST until asked for */
-    box.innerHTML = '<div class="go"><button class="solid" id="mkp">' + esc(say("PRINT")) + '</button><button class="ghost" id="mksave">' + esc(say("SAVE")) + '</button><button class="ghost" id="mkb2">' + esc(say("BOARD")) + '</button></div>' +
+    box.innerHTML = (w.k ? '<p class="guide">' + esc(w.k) + "</p>" : "") + '<div class="go"><button class="solid" id="mkp">' + esc(say("PRINT")) + '</button><button class="ghost" id="mksave">' + esc(say("SAVE")) + '</button><button class="ghost" id="mkb2">' + esc(say("BOARD")) + '</button></div>' +
       '<button class="adj" id="mkadj" aria-expanded="' + !!MK.adj + '">' + esc(say("ADJUST")) + '</button><div class="adjs"' + (MK.adj ? "" : " hidden") + '><div class="togs">' + tog("words") + (MK.f.some(f => f.k === "qr") ? tog("qr") : "") + tog("meta") + "</div>" + seg("tone", ["LIGHT", "NORMAL", "DARK"], ["light", "normal", "dark"].indexOf(MK.tone)) + seg("size", ["S", "M", "L"], MK.size) + (devs.length > 1 ? '<div class="devs">' + devs.map(mk1).join("") + "</div>" : "") + "</div>";
     $("mkadj").addEventListener("click", () => { MK.adj = !MK.adj; mkStep(); });
     box.querySelectorAll("[data-d]").forEach(b => b.addEventListener("click", () => { keepUndo(); const n = +b.dataset.d; MK.dev = MK.dev === n ? 0 : n; redraw(); mkStep(); }));
@@ -202,6 +202,8 @@ function mkStep() {
 function mkGo(d) { if (MK.ask) { MK.ask = false; mkStep(); return; } MK.step = Math.max(0, Math.min(steps().length, MK.step + d)); mkStep(); }
 function make() {
   const c = COURSES[state.c], w = c && c.weeks[state.w - 1]; if (!w || !T) return; const p = parse(w.s || [], c, state.w);
+  /* each step asked as the owner wrote it for this week (WORDS > COURSES, one question a step, in order); the field's name stands in where none is written */
+  const ask = Array.isArray(w.a) ? w.a : []; p.f.filter(f => f.k !== "blank" && !(f.k === "qr" && f.auto)).forEach((f, i) => { f.ask = String(ask[i] || "").trim(); });
   Object.assign(MK, { f: p.f, rows: p.rows, v: {}, img: {}, pics: [], on: { words: true, qr: true, meta: false }, step: 0, ask: false, adj: false, hist: [], asPrint: false, dev: state.w }); markOf(state.w);
   $("mk").hidden = false; board.inert = true; mkStep();
   (document.fonts && document.fonts.load ? Promise.all(["500 19px Plex", "600 19px Plex", "600 40px Pop"].map(f => document.fonts.load(f).catch(() => {}))) : Promise.resolve()).then(redraw);
@@ -226,10 +228,9 @@ const drawGrid = () => { grid.innerHTML = Object.values(COURSES).map(card).join(
 const ROWS = ["d", "l", "k"];
 /* the week's colours on the board and the paper's table: each week its own world, the plate running into the page */
 function paint(c, wk) { const t = tone(c, wk); [board, $("mk")].forEach(el => { [["--bg", t.bg], ["--ink", t.ink], ["--ink2", t.ink2], ["--rule", t.rule], ["--c3", t.c], ["--wa", t.a], ["--card", t.bg]].forEach(([k, v]) => el.style.setProperty(k, v)); el.style.colorScheme = "only light"; }); }
-const two = n => (n < 10 ? "0" : "") + n;
 function renderWeek() {
   const c = COURSES[state.c], w = c.weeks[state.w - 1];
-  paint(c, state.w); $("wn").innerHTML = "<b>" + two(state.w) + "</b><span>" + esc(w.n || "") + "</span>";
+  paint(c, state.w); $("wn").textContent = say("WEEK") + " " + state.w; board.classList.remove("v0", "v1", "v2"); board.classList.add("v" + (state.w - 1) % 3);
   $("blogo").innerHTML = logo(); const a = $("art"); if (w.deck) a.href = DECK(w.deck); else a.removeAttribute("href");
   a.innerHTML = plate(c, state.w) + (w.deck ? '<span class="to" aria-hidden="true">&#8599;</span>' : "");
   $("q").textContent = w.q; $("print").textContent = say("START YOUR PRINT"); $("print").hidden = !(w.s && w.s.length);

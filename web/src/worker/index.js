@@ -1625,7 +1625,7 @@ const crsTxt = (v, n) => typeof v === 'string' ? v.replace(/[\u0000-\u0008\u000B
 function coursesOf(j) { const l = Array.isArray(j) ? j : j && typeof j === 'object' ? Object.values(j) : [];
   return l.slice(0, 6).map(c => { if (!c || typeof c !== 'object' || !/^[a-z0-9-]{1,20}$/.test(c.id || '')) return null;
     const weeks = (Array.isArray(c.weeks) ? c.weeks : []).slice(0, 16).map(w => w && typeof w === 'object' ? { n: crsTxt(w.n, 40), q: crsTxt(w.q, 200), d: crsTxt(w.d, 400), p: crsTxt(w.p, 400), l: crsTxt(w.l, 400), k: crsTxt(w.k, 400),
-      s: (Array.isArray(w.s) ? w.s : []).slice(0, 40).map(x => crsTxt(x, 120)), deck: /^[\w-]{10,80}$/.test(w.deck || '') ? w.deck : '' } : null).filter(Boolean);
+      s: (Array.isArray(w.s) ? w.s : []).slice(0, 40).map(x => crsTxt(x, 120)), a: (Array.isArray(w.a) ? w.a : []).slice(0, 40).map(x => crsTxt(x, 200)), o: crsTxt(w.o, 200), ph: crsTxt(w.ph, 200), deck: /^[\w-]{10,80}$/.test(w.deck || '') ? w.deck : '' } : null).filter(Boolean);
     return weeks.length ? { id: c.id, name: crsTxt(c.name, 80), look: c.look === 'fai' ? 'fai' : 'sis', weeks } : null; }).filter(Boolean); }
 /* the Wild Axis: its cards as the owner keeps them in admin (WORDS > WILD AXIS), cleaned to known fields and sizes */
 function wildOf(j) { const o = j && typeof j === 'object' ? j : {}, l = Array.isArray(o) ? o : Array.isArray(o.cards) ? o.cards : [];

@@ -1906,22 +1906,25 @@ if (run('bookclub')) try {
 // ───────── the course cards: each week its own colours and scene; the example under a field shown whole; the paper beside it on a desk (ONLY=courses) ─────────
 if (run('courses')) try {
   const ctx = await newCtx({ viewport: { width: 1280, height: 800 } }); await wire(ctx); const page = await ctx.newPage(); watch(page, 'courses');
-  const wk = (n, x) => ({ n: 'N' + n, q: 'Question ' + n + '?', d: 'Do ' + n + '.', l: 'Holds ' + n + '.', k: 'Leaves ' + n + '.', s: ['question ' + n, 'WHO  [one group of people | e.g. night-shift cleaners at Southern Cross, on the long walk home' + x + ']', 'PLACE [where you stood]'] });
+  const wk = (n, x) => ({ n: 'N' + n, q: 'Question ' + n + '?', d: 'Do ' + n + '.', l: 'Holds ' + n + '.', k: 'Leaves ' + n + '.', s: ['question ' + n, 'WHO  [one group of people | e.g. night-shift cleaners at Southern Cross, on the long walk home' + x + ']', 'PLACE [where you stood]'], a: n === 1 ? ['Which group of people will you work for?'] : [], o: n === 1 ? 'Why do you think it happens?' : '' });
   await admin('settings', { courses: JSON.stringify([{ id: 'sis', name: 'Course A', look: 'sis', weeks: Array.from({ length: 12 }, (_, i) => wk(i + 1, '')) }, { id: 'fai', name: 'Course B', look: 'fai', weeks: Array.from({ length: 12 }, (_, i) => wk(i + 1, '')) }]) });
   await page.goto('https://oan.test/courses#sis-1'); await page.waitForFunction(() => document.getElementById('q').textContent === 'Question 1?', null, { timeout: 8000 });
   const look = () => page.evaluate(() => { const b = document.getElementById('board'), cs = getComputedStyle(b); return { bg: cs.backgroundColor, wn: document.getElementById('wn').textContent, plate: document.querySelector('#art svg').innerHTML.length, lines: [...document.querySelectorAll('#open p')].map(p => p.className).join(), pr: document.getElementById('print').getBoundingClientRect(), last: document.querySelector('#open p:last-child').getBoundingClientRect().bottom }; });
   const a = await look(); await page.evaluate(() => { location.hash = '#sis-6'; }); await page.waitForFunction(() => document.getElementById('q').textContent === 'Question 6?'); await sleep(800); const b = await look();
-  await page.evaluate(() => { location.hash = '#fai-6'; }); await page.waitForFunction(() => document.getElementById('q').textContent === 'Question 6?' && /^06/.test(document.getElementById('wn').textContent)); await sleep(800); const c = await look();
-  check('each week its own colours and scene: week one, week six and the other course\'s week six all differ; the week\'s number and name above its question; what to do, what holds it and what it leaves told apart', new Set([a.bg, b.bg, c.bg]).size === 3 && a.wn === '01N1' && b.wn === '06N6' && a.plate > 2000 && a.lines === 'd,l,k', JSON.stringify({ a: [a.bg, a.wn, a.lines], b: b.bg, c: c.bg }));
+  await page.evaluate(() => { location.hash = '#fai-6'; }); await page.waitForFunction(() => document.getElementById('q').textContent === 'Question 6?' && /6$/.test(document.getElementById('wn').textContent) && getComputedStyle(document.getElementById('board')).backgroundColor !== ''); await sleep(800); const c = await look();
+  check('each week its own colours and scene: week one, week six and the other course\'s week six all differ; the week said plainly above its question (WEEK 1), no name made up for it; what to do, what holds it and what it leaves told apart', new Set([a.bg, b.bg, c.bg]).size === 3 && a.wn === 'WEEK 1' && b.wn === 'WEEK 6' && a.plate > 2000 && a.lines === 'd,l,k', JSON.stringify({ a: [a.bg, a.wn, a.lines], b: b.bg, c: c.bg }));
   check('on a desk, START YOUR PRINT sits just under the lines, not at the foot of the page', a.pr.top - a.last < 80 && a.pr.bottom < 700, JSON.stringify({ gap: Math.round(a.pr.top - a.last), bottom: Math.round(a.pr.bottom) }));
   await page.evaluate(() => { location.hash = '#sis-1'; }); await page.waitForFunction(() => document.getElementById('q').textContent === 'Question 1?');
   await page.click('#print'); await page.waitForSelector('#mk:not([hidden]) #mki');
   const m = await page.evaluate(() => { const eg = document.querySelector('#mkf .eg'), cv = document.getElementById('mkc').getBoundingClientRect(), f = document.getElementById('mkf').getBoundingClientRect(), i = document.getElementById('mki');
-    return { eg: eg && eg.textContent, egFits: eg && eg.scrollWidth <= eg.clientWidth + 1, ph: i.getAttribute('placeholder') || '', cvW: cv.width, cvL: cv.left, cvR: cv.right, fL: f.left, fT: f.top, cvT: cv.top }; });
-  check('the field\'s example shows whole under its name, never cut short inside the box', m.eg === 'e.g. night-shift cleaners at Southern Cross, on the long walk home' && m.egFits && !m.ph, JSON.stringify(m));
+    return { lab: document.querySelector('#mkf .lab').textContent, eg: eg && eg.textContent, egFits: eg && eg.scrollWidth <= eg.clientWidth + 1, ph: i.getAttribute('placeholder') || '', cvW: cv.width, cvL: cv.left, cvR: cv.right, fL: f.left, fT: f.top, cvT: cv.top }; });
+  check('each step asked in the week\'s own plain question, its example shown whole under it, never cut short inside the box', m.lab === 'Which group of people will you work for?' && m.eg === 'e.g. night-shift cleaners at Southern Cross, on the long walk home' && m.egFits && !m.ph, JSON.stringify(m));
   check('on a desk, the paper is large and stands beside the field near the middle, both from the top', m.cvW >= 360 && m.cvR < 640 && m.cvR > 520 && m.fL > 640 && m.fT < 260 && m.cvT < 140, JSON.stringify(m));
   await page.type('#mki', 'night cleaners'); await page.keyboard.press('Enter'); await page.waitForFunction(() => /PLACE|where you stood/.test(document.querySelector('#mkf .lab').textContent));
   check('Enter in a one-line field goes to the next field', true);
+  await page.click('#mkn'); await sleep(200); const own = await page.evaluate(() => document.querySelector('#mkf .lab').textContent); await page.click('#mkn'); await sleep(150); await page.click('#mkn'); await sleep(200);
+  const end = await page.evaluate(() => ({ g: (document.querySelector('#mkf .guide') || {}).textContent, p: !!document.getElementById('mkp') }));
+  check('their own words asked for in the week\'s own question; at the end, what the paper is for, above PRINT', own === 'Why do you think it happens?' && end.g === 'Leaves 1.' && end.p, JSON.stringify({ own, end }));
   await page.setViewportSize({ width: 390, height: 844 }); await sleep(400); const ph = await page.evaluate(() => ({ sx: document.documentElement.scrollWidth, cv: document.getElementById('mkc').getBoundingClientRect().width }));
   check('on a phone the paper and field still fit', ph.sx <= 390 && ph.cv > 200 && ph.cv <= 390, JSON.stringify(ph));
   await shot(page, 'courses-phone.png'); await admin('settings', { courses: '' }); await ctx.close();
@@ -2698,7 +2701,9 @@ for (const HD of [false, true]) if (run('home')) try {
   /* the reef's six tools stay; a use rests one (dimmed, its ring filling back) and it cannot be picked till full; a newcomer settles where let go;
      the net sweeps litter; a water test lights the tools with work to do */
   const rf = await page.evaluate(async () => { const z = ms => new Promise(r => setTimeout(r, ms)), q = s => document.querySelector(s), top = q('#hm-top'), cv = top.querySelector('canvas');
-    HOME.reef(true); await z(900); const C = HOME.care(), c = C.c; c.cool = {}; c.life = c.life.slice(0, 3); c.trash = []; c.algae.fan0 = 0.5;
+    const x0 = q('#hm-mine').getBoundingClientRect().left, s0 = q('#hm-snd').getBoundingClientRect().left; localStorage.removeItem('da.reef.up.v1');
+    HOME.reef(true); await z(900); const vis = s => getComputedStyle(q(s)).display !== 'none', bar = { mine: vis('#hm-mine'), snd: vis('#hm-snd'), snork: q('#hm-snork').getBoundingClientRect().left - x0, sndAt: q('#hm-snd').getBoundingClientRect().left - s0, first: q('#hm-snork').classList.contains('first') };
+    q('#hm-snork').click(); await z(300); bar.up = !document.getElementById('hm').classList.contains('reef'); HOME.reef(true); await z(400); bar.once = !q('#hm-snork').classList.contains('first'); const C = HOME.care(), c = C.c; c.cool = {}; c.life = c.life.slice(0, 3); c.trash = []; c.algae.fan0 = 0.5;
     const tray = () => [...document.querySelectorAll('#hm-care [data-tool]')], btn = k => q('#hm-care [data-tool="' + k + '"]'), at = (x, y, t) => (HOME.J.x = -999, HOME.J.y = -999, top.dispatchEvent(new PointerEvent(t, { clientX: x, clientY: y, bubbles: true, pointerId: 7 })));
     const r = cv.getBoundingClientRect(), out = { n: tray().length }; btn('seed').click(); await z(100); out.pick = btn('seed').getAttribute('aria-pressed');
     const n0 = c.life.length; at(r.left + r.width * 0.5, r.top + C.sea * 0.6, 'pointerdown'); at(r.left + r.width * 0.5, r.top + C.sea * 0.6, 'pointerup'); await z(300);
@@ -2708,7 +2713,9 @@ for (const HD of [false, true]) if (run('home')) try {
     out.swept = c.trash.length === 0 && btn('net').classList.contains('rest');
     btn('vial').click(); await z(100); at(r.left + r.width * 0.3, r.top + C.sea * 0.4, 'pointerdown'); at(r.left + r.width * 0.3, r.top + C.sea * 0.4, 'pointerup'); await z(1300);
     out.want = tray().filter(b => b.classList.contains('want')).map(b => b.dataset.tool).join(); out.words = tray().every(b => !b.querySelector('b') && b.querySelector('.ct').textContent.length > 4);
-    c.cool = {}; HOME.reef(false); await z(300); return out; });
+    c.cool = {}; HOME.reef(false); await z(300); out.bar = bar; return out; });
+  check(`home (${tag}): with the reef open the banner hides HOME and keeps the radio; the snorkel stands where HOME stood and nothing else moves; the first time down it breathes and lets bubbles up, and once used it stops`,
+    !rf.bar.mine && rf.bar.snd && Math.abs(rf.bar.snork) < 2 && Math.abs(rf.bar.sndAt) < 2 && rf.bar.first && rf.bar.up && rf.bar.once, JSON.stringify(rf.bar));
   check(`home (${tag}): the reef's six tools stay after a use, the used one resting (dimmed, its ring filling back) and not to be picked till full; a newcomer settles where let go, the net sweeps litter, a water test lights the tools with work to do, and no counts anywhere`,
     rf.n === 6 && rf.pick === 'true' && rf.grew === 1 && rf.rest && rf.cd < 0.05 && rf.still === 'false' && rf.swept && /urchin/.test(rf.want) && rf.words, JSON.stringify(rf));
   await page.screenshot({ path: path.join(SHOTS, `home-${tag}.png`) });

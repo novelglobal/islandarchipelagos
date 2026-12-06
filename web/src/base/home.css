@@ -855,8 +855,16 @@ html.hm-sheet:not(.hm-nosea) #hm-x .hm-back { top: calc(var(--hm-top) / -2 - 14p
 html.hm-away #hm-sounds { display: none; }
 @media (prefers-reduced-motion: reduce) { #hm-sounds.playing .sn-vu i { animation: none; height: 9px; } }
 
-/* the reef open: the banner keeps only the way back up and night or day */
-#hm.reef #hm-snd, #hm.reef #hm-sounds, #hm.reef #hm-talk, #hm.reef #hm-tk { display: none !important; }
+/* the reef open: the banner keeps the way back up (where HOME stood, so nothing else moves), the radio and night or day */
+#hm.reef #hm-mine, #hm.reef #hm-talk, #hm.reef #hm-tk { display: none !important; }
+/* the first time down: the snorkel breathes a ring and lets bubbles up, till it is used once */
+#hm-snork { position: relative; }
+#hm-snork.first { background: rgba(244, 241, 232, .3) !important; opacity: 1; animation: snork-ring 2.4s ease-out infinite; }
+#hm-snork.first::before, #hm-snork.first::after { content: ''; position: absolute; left: 19px; top: 8px; width: 4px; height: 4px; border: 1.2px solid currentColor; border-radius: 50%; opacity: 0; animation: snork-bub 2.4s ease-out infinite; pointer-events: none; }
+#hm-snork.first::after { left: 21px; width: 3px; height: 3px; animation-delay: 1.2s; }
+@keyframes snork-ring { 0% { box-shadow: 0 0 0 0 rgba(244, 241, 232, .6); } 70%, 100% { box-shadow: 0 0 0 11px rgba(244, 241, 232, 0); } }
+@keyframes snork-bub { 0% { transform: translate(0, 0); opacity: 0; } 15% { opacity: .95; } 100% { transform: translate(3px, -15px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #hm-snork.first, #hm-snork.first::before, #hm-snork.first::after { animation: none; } #hm-snork.first { box-shadow: 0 0 0 2px rgba(244, 241, 232, .7); } }
 
 /* DESIGN PRINT: its name in a modern blackletter, acid lime on the street, after a night poster: a sparkle rule over it in lime and slate,
    small suns at its ends, and a swatch bar at the edge */
@@ -2126,7 +2134,7 @@ html.hm-night #hm .hm-note { background: #3B3736; color: #F4F2EE; }
 #hm .hm-card:is([data-id="species"], [data-id="bookclub"], [data-id="class"], [data-id^="crs-"], [data-id="wild"], [data-id="tape"], [data-id="dev-mk-a"]) .hm-pic { object-fit: cover; }
 #hm .hm-card:is([data-id="species"], [data-id="class"], [data-id^="crs-"]) { --c-bg: #F4F1E8; --c-ink: #17191B; }
 #hm .hm-card:is([data-id="bookclub"], [data-id="wild"], [data-id="tape"]) { --c-bg: #0B0B0B; --c-ink: #F4F1E8; }
-#hm .hm-card[data-id="species"] { --c-ink: #1F3A2A; background: #DDE8CF; } #hm .hm-card[data-id="class"] { background: #F2D262; } #hm .hm-card[data-id^="crs-"] { background: #F6F5F0; } #hm .hm-card[data-id="dev-mk-a"] { background: #E7DEF4; }
-#hm .hm-card[data-id="crs-sis"] { --c-bg: #0B0B0B; --c-ink: #F4F1E8; background: #103E41; } #hm .hm-card[data-id="bookclub"] { background: #2B1D4B; } #hm .hm-card[data-id="tape"] { background: #0F2B31; }
-#hm .hm-card[data-id="crs-fai"] { --c-bg: #0B0B0B; --c-ink: #F4F1E8; background: #33192F; }
+#hm .hm-card[data-id="species"] { --c-bg: #0B0B0B; --c-ink: #F4F1E8; background: #1F3A2B; } #hm .hm-card[data-id="class"] { background: #F2D262; } #hm .hm-card[data-id^="crs-"] { background: #F6F5F0; } #hm .hm-card[data-id="dev-mk-a"] { --c-bg: #0B0B0B; --c-ink: #F1F4EE; background: #2F6B52; }
+#hm .hm-card[data-id="crs-sis"] { --c-bg: #0B0B0B; --c-ink: #F4F1E8; background: #0F3A3D; } #hm .hm-card[data-id="bookclub"] { --c-bg: #F4F1E8; --c-ink: #2A1650; background: #F1B3C8; } #hm .hm-card[data-id="tape"] { background: #0A1E1C; }
+#hm .hm-card[data-id="crs-fai"] { --c-bg: #0B0B0B; --c-ink: #F4F1E8; background: #2E1A2C; }
 #hm .hm-card[data-id="wild"] .hm-art::after { content: ''; position: absolute; inset: 55% 0 0; z-index: 1; background: linear-gradient(transparent, rgba(0, 0, 0, .72)); pointer-events: none; }
