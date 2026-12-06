@@ -251,16 +251,18 @@
 
   /* ───────── the three ways ───────── */
   var WAYS = ['hardware', 'software', 'stories'];
-  function show(id) { if (WAYS.indexOf(id) < 0) id = '';
-    $$('main > section').forEach(function (s) { s.hidden = s.id !== (id || 'pick'); });
-    var on = $('#' + (id || 'pick')); $$('[data-sk]', on).forEach(function (h, i) { seed = 3 + i; sketch(h); }); $$('[data-base]', on).forEach(baseSketch);
-    if (id === 'hardware') plates('printers');
-    if (id === 'stories') projs();
-    history.replaceState(null, '', location.pathname + location.search + '#' + (id || 'a')); scrollTo(0, 0); }
+  /* one page: every way is there at once, each sketched by hand as it comes into view; a way's card scrolls down to it */
+  function drawIn(h) { if (h.dataset.drawn) return; h.dataset.drawn = '1'; if (h.dataset.base != null) { baseSketch(h); return; } var sec = h.closest('section') || D.body; seed = 3 + $$('[data-sk]', sec).indexOf(h); sketch(h); }
+  var seen = 'IntersectionObserver' in window ? new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { seen.unobserve(e.target); drawIn(e.target); } }); }, { rootMargin: '0px 0px -8% 0px' }) : null;
+  $$('[data-sk], [data-base]').forEach(function (h) { if (seen) seen.observe(h); else drawIn(h); });
+  plates('printers'); projs();
+  function show(id, still) { if (WAYS.indexOf(id) < 0) id = '';
+    history.replaceState(null, '', location.pathname + location.search + '#' + (id || 'a'));
+    var on = id && $('#' + id); if (on && !still) { $$('[data-sk], [data-base]', on).forEach(drawIn); on.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); } else if (!id && !still) scrollTo({ top: 0, behavior: 'smooth' }); }
   $$('[data-go]').forEach(function (b) { b.addEventListener('click', function () { show(b.dataset.go); }); });
-  show(location.hash.slice(1)); ghostDraw();
+  (function () { var h = location.hash.slice(1); if (WAYS.indexOf(h) >= 0) { var on = $('#' + h); $$('[data-sk], [data-base]', on).forEach(drawIn); requestAnimationFrame(function () { on.scrollIntoView({ block: 'start' }); }); } })(); ghostDraw();
   /* opened again from the front page: back to the start */
-  addEventListener('hashchange', function () { var g = !!gs.get('da.ghost.on', false); if (g !== GHOST) { GHOST = g; ghostDraw(); } show(location.hash.slice(1)); });
+  addEventListener('hashchange', function () { var g = !!gs.get('da.ghost.on', false); if (g !== GHOST) { GHOST = g; ghostDraw(); } show(location.hash.slice(1), !location.hash || location.hash === '#a'); });
   addEventListener('pageshow', function (e) { if (e.persisted) projs(); });
 })();
 /* the plate: the archipelagos card's face, painted again when the page's width changes */

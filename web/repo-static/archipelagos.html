@@ -8,8 +8,8 @@
   @font-face { font-family: 'Poppins'; src: url('vendor/fonts/poppins-latin-600-normal.woff2') format('woff2'); font-weight: 600; font-display: swap; }
   @font-face { font-family: 'Poppins'; src: url('vendor/fonts/poppins-latin-400-normal.woff2') format('woff2'); font-weight: 400; font-display: swap; }
   @font-face { font-family: 'IBM Plex Mono'; src: url('vendor/fonts/ibm-plex-mono-latin-500-normal.woff2') format('woff2'); font-weight: 500; font-display: swap; }
-  :root { --bg: #EFEEEA; --card: #FBFAF7; --ink: #2B2A28; --mid: #6E6B66; --low: #A19D96; --rule: rgba(43, 42, 40, .14); --acc: #E07A57; color-scheme: light; }
-  html.night { --bg: #1C1B1A; --card: #252423; --ink: #ECE9E2; --mid: #A9A59D; --low: #6F6B65; --rule: rgba(236, 233, 226, .14); --acc: #F59878; color-scheme: dark; }
+  :root { --bg: #EFEEEA; --card: #FBFAF7; --ink: #2B2A28; --mid: #6E6B66; --low: #A19D96; --rule: rgba(43, 42, 40, .14); --acc: #2F8F8A; color-scheme: light; }
+  html.night { --bg: #1C1B1A; --card: #252423; --ink: #ECE9E2; --mid: #A9A59D; --low: #6F6B65; --rule: rgba(236, 233, 226, .14); --acc: #6CC9C1; color-scheme: dark; }
   * { box-sizing: border-box; }
   html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--ink); -webkit-tap-highlight-color: transparent; }
   body { font: 400 13px/1.45 'Helvetica Neue', Helvetica, Arial, sans-serif; }
@@ -167,11 +167,44 @@
   .face { position: relative; margin: 0 0 16px; min-height: 150px; border-radius: 3px; overflow: hidden; background: #EEEAE0; display: flex; align-items: flex-end; }
   .face canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
   #pick .face h1 { position: relative; margin: 0 0 14px 14px; padding: 6px 10px 7px; text-align: left; font: 600 28px/.95 Poppins, sans-serif; letter-spacing: -.04em; text-transform: none; color: #241B45; background: #F6F3EA; box-shadow: 0 1px 0 rgba(36, 27, 69, .18); transform: rotate(-.6deg); }
+
+  /* ONE PAGE: the three ways in one scroll, each a band of its own, joined by a rope; the cards above jump to them */
+  section:not(#pick) { position: relative; margin-top: 44px; padding-top: 34px; scroll-margin-top: 12px; }
+  section:not(#pick)::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 5px; border-radius: 3px; opacity: .55; background: repeating-linear-gradient(-62deg, var(--ink) 0 1.6px, transparent 1.6px 5px); }
+  section:not(#pick) .top { display: none; }
+  .hd { grid-template-columns: auto 92px 1fr; gap: 16px; }
+  .hd .no { font: 600 clamp(40px, 11vw, 76px)/.9 'Poppins', 'Helvetica Neue', Arial, sans-serif; letter-spacing: -.04em; color: var(--acc); }
+  .way .go { font-size: 14px; }
+  @media (min-width: 760px) {
+    .hd { grid-template-columns: auto 150px 1fr; margin-bottom: 26px; } .hd .pic { height: 120px; } .hd h2 { font-size: 40px; }
+    #software { display: grid; grid-template-columns: 1fr 1fr; column-gap: 40px; align-content: start; } #software > .top, #software > .hd, #software > .row { grid-column: 1 / -1; }
+    #software .steps { grid-template-columns: 1fr; align-content: start; } #software .lab, #software .files { grid-column: 2; } #software .lab { grid-row: 3; } #software .files { grid-row: 3; margin-top: 22px; }
+    .bases { grid-template-columns: repeat(4, 1fr); } .starts { grid-template-columns: repeat(9, 1fr); }
+  }
+  /* the ghost switch, as large as the thing it turns: the island's basket one side, the ghost's bell the other, a rope between */
+  .gbar { margin: 14px 0 18px; }
+  .gsw { width: 100%; display: grid; grid-template-columns: 64px 1fr 64px auto; align-items: center; gap: 14px; min-height: 84px; padding: 10px 22px 10px 14px; border: 1.5px solid var(--ink); border-radius: 16px; background: var(--card); color: var(--ink); transition: background .5s ease, border-color .4s ease, color .4s ease; }
+  .gsw .gi { display: block; height: 56px; transition: opacity .4s ease, transform .6s cubic-bezier(.2, .7, .2, 1); }
+  .gsw .gi .pic { height: 100%; }
+  .gsw .gg svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.1; stroke-linecap: round; stroke-linejoin: round; }
+  .gsw .gt { position: relative; width: auto; height: 6px; border: 0; border-radius: 3px; opacity: .8; background: repeating-linear-gradient(-62deg, currentColor 0 1.4px, transparent 1.4px 5px); }
+  .gsw .gt i { position: absolute; top: 50%; left: 0; width: 30px; height: 30px; margin: -15px 0 0; border-radius: 50%; border: 1.5px solid currentColor; background: var(--card); transition: left .55s cubic-bezier(.2, .7, .2, 1), background .4s ease; }
+  .gsw .gw { font-size: 13px; letter-spacing: .24em; }
+  .gsw .gg { opacity: .35; } .gsw .gr { opacity: 1; }
+  .gsw[aria-checked="true"] { background: #1E1B2E; border-color: #1E1B2E; border-style: dashed; color: #E9E4F7; }
+  .gsw[aria-checked="true"] .gt { background: repeating-linear-gradient(-62deg, currentColor 0 1.4px, transparent 1.4px 5px); }
+  .gsw[aria-checked="true"] .gt i { transform: none; left: calc(100% - 30px); background: #E9E4F7; box-shadow: 0 0 18px rgba(200, 186, 255, .55); }
+  .gsw[aria-checked="true"] .gg { opacity: 1; animation: drift 6s ease-in-out infinite alternate; } .gsw[aria-checked="true"] .gr { opacity: .3; }
+  .gsw[aria-checked="true"] .sk path { stroke: #E9E4F7; }
+  .gsw:hover, .gsw:focus-visible { border-color: var(--acc); outline: none; } .gsw[aria-checked="true"]:hover { border-color: #B7A9F0; }
+  @keyframes drift { from { transform: translateY(2px); } to { transform: translateY(-4px); } }
+  @media (max-width: 420px) { .gsw { grid-template-columns: 44px 1fr 44px; padding: 10px 14px; min-height: 72px; } .gsw .gi { height: 40px; } .gsw .gw { grid-column: 1 / -1; justify-self: center; margin-top: -2px; } }
+  @media (prefers-reduced-motion: reduce) { .gsw[aria-checked="true"] .gg { animation: none; } .gsw .gt i { transition: none; } }
 </style>
 </head>
 <body>
 <main>
-  <div class="gbar"><button type="button" class="gsw mono" id="gsw" role="switch" aria-checked="false" title="Ghost island"><span class="gt" aria-hidden="true"><i></i></span>GHOST</button></div>
+  <div class="gbar"><button type="button" class="gsw" id="gsw" role="switch" aria-checked="false" title="Ghost island"><span class="gi gr" aria-hidden="true"><span class="pic" data-sk="basket"></span></span><span class="gt" aria-hidden="true"><i></i></span><span class="gi gg" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6.6 12.4V9.9C6.6 6.4 9 4 12 4s5.4 2.4 5.4 5.9v2.5z"/><path d="M7.6 12.4c0 2.9-.9 5.2-.5 7.9M10.6 12.4c0 3 .3 5.4-.2 8.1M13.4 12.4c0 3-.3 5.4.2 8.1M16.4 12.4c0 2.9.9 5.2.5 7.9"/></svg></span><span class="gw mono">GHOST</span></button></div>
   <div class="gbox" id="gbox" hidden>
     <p class="gline">A ghost island lets you build, design and print with a fantasy island. Ghost islands can be made real when parts are found.</p>
     <div class="gkey" data-gkey></div>
@@ -179,15 +212,15 @@
   <section id="pick" aria-label="Island Archipelagos">
     <figure class="face" id="face"><canvas aria-hidden="true"></canvas><h1>island archipelagos</h1></figure>
     <div class="ways">
-      <button type="button" class="way" data-go="hardware" title="Unearth a thermal printer island. Get a parts list."><span class="im"><span class="pic" data-sk="basket"></span></span><span><h2>ISLAND</h2><span class="sub">your thermal printer</span></span><span class="go mono">→</span></button>
-      <button type="button" class="way" data-go="software" title="Download Island Archipelagos OS."><span class="im"><span class="pic" data-sk="rope"></span></span><span><h2>ARCHIPELAGOS</h2><span class="sub">networked operating system</span></span><span class="go mono">→</span></button>
-      <button type="button" class="way" data-go="stories" title="Build your own card and deploy it on novel.global."><span class="im"><span class="pic" data-sk="web"></span></span><span><h2>STORIES</h2><span class="sub">direct action</span></span><span class="go mono">→</span></button>
+      <button type="button" class="way" data-go="hardware" title="Unearth a thermal printer island. Get a parts list."><span class="im"><span class="pic" data-sk="basket"></span></span><span><h2>ISLAND</h2><span class="sub">your thermal printer</span></span><span class="go mono">↓</span></button>
+      <button type="button" class="way" data-go="software" title="Download Island Archipelagos OS."><span class="im"><span class="pic" data-sk="rope"></span></span><span><h2>ARCHIPELAGOS</h2><span class="sub">networked operating system</span></span><span class="go mono">↓</span></button>
+      <button type="button" class="way" data-go="stories" title="Build your own card and deploy it on novel.global."><span class="im"><span class="pic" data-sk="web"></span></span><span><h2>STORIES</h2><span class="sub">direct action</span></span><span class="go mono">↓</span></button>
     </div>
   </section>
 
-  <section id="hardware" hidden aria-label="Hardware">
+  <section id="hardware" aria-label="Hardware">
     <div class="top"><button type="button" class="back mono" data-go="">← BACK</button></div>
-    <div class="hd"><span class="pic" data-sk="basket"></span><div title="Unearth a thermal printer island. Get a parts list."><h2>ISLAND</h2></div></div>
+    <div class="hd"><b class="no">01</b><span class="pic" data-sk="basket"></span><div title="Unearth a thermal printer island. Get a parts list."><h2>ISLAND</h2></div></div>
     <div class="waste" title="No new hardware from the last 5–10 years"><b class="mono">E-WASTE ONLY</b></div>
     <div class="tabs mono" role="tablist">
       <button type="button" role="tab" data-tab="printers" aria-selected="true">PRINTERS</button>
@@ -203,9 +236,9 @@
     </div>
   </section>
 
-  <section id="software" hidden aria-label="Software">
+  <section id="software" aria-label="Software">
     <div class="top"><button type="button" class="back mono" data-go="">← BACK</button></div>
-    <div class="hd"><span class="pic" data-sk="rope"></span><div title="Download Island Archipelagos OS."><h2>ARCHIPELAGOS</h2></div></div>
+    <div class="hd"><b class="no">02</b><span class="pic" data-sk="rope"></span><div title="Download Island Archipelagos OS."><h2>ARCHIPELAGOS</h2></div></div>
     <div class="row">
       <a class="act mono r-only" href="https://github.com/novelglobal/islandarchipelagos/releases/latest" target="_blank" rel="noopener">DOWNLOAD OS ↓</a>
       <button type="button" class="act mono g-only" data-gopen title="The imager, mimicked, on the twin">FLASH</button>
@@ -221,9 +254,9 @@
     <ul class="files mono" id="files"></ul>
   </section>
 
-  <section id="stories" hidden aria-label="Developer">
+  <section id="stories" aria-label="Developer">
     <div class="top"><button type="button" class="back mono" data-go="">← BACK</button></div>
-    <div class="hd"><span class="pic" data-sk="web"></span><div title="Build your own card and deploy it on novel.global."><h2>STORIES</h2></div></div>
+    <div class="hd"><b class="no">03</b><span class="pic" data-sk="web"></span><div title="Build your own card and deploy it on novel.global."><h2>STORIES</h2></div></div>
     <p class="lab mono">PROJECTS</p>
     <div class="projs" id="projs"></div>
     <div class="bases">

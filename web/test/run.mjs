@@ -1926,6 +1926,18 @@ if (run('courses')) try {
   check('on a phone the paper and field still fit', ph.sx <= 390 && ph.cv > 200 && ph.cv <= 390, JSON.stringify(ph));
   await shot(page, 'courses-phone.png'); await admin('settings', { courses: '' }); await ctx.close();
 } catch (e) { results.push(`FAIL  section courses: ${e.message.split('\n')[0]}`); }
+// ───────── island archipelagos as one page: the three ways down one scroll, a card jumps to its way; the ghost switch as wide as the page (ONLY=archi) ─────────
+if (run('archi')) try {
+  for (const vp of [{ width: 1280, height: 800 }, { width: 390, height: 844, isMobile: true, hasTouch: true }]) {
+    const ctx = await newCtx({ viewport: { width: vp.width, height: vp.height }, ...vp }); await wire(ctx); const page = await ctx.newPage(); watch(page, 'archi');
+    await page.goto('https://oan.test/archipelagos.html'); await sleep(900);
+    const a = await page.evaluate(() => ({ shown: ['pick', 'hardware', 'software', 'stories'].filter(id => { const r = document.getElementById(id).getBoundingClientRect(); return !document.getElementById(id).hidden && r.height > 100; }).join(), plates: document.querySelectorAll('#plates .plate').length, sw: (r => [Math.round(r.width), Math.round(r.height)])(document.getElementById('gsw').getBoundingClientRect()), main: Math.round(document.querySelector('main').getBoundingClientRect().width), sx: document.documentElement.scrollWidth }));
+    await page.click('[data-go="software"]'); await sleep(1200); const at = await page.evaluate(() => ({ top: Math.round(document.getElementById('software').getBoundingClientRect().top), y: Math.round(scrollY), drawn: document.querySelectorAll('#software .pic svg').length }));
+    await page.click('#gsw'); await sleep(300); const g = await page.evaluate(() => ({ on: document.documentElement.classList.contains('ghost'), checked: document.getElementById('gsw').getAttribute('aria-checked'), box: !document.getElementById('gbox').hidden }));
+    check(`archipelagos (${vp.width}): one page, ISLAND, ARCHIPELAGOS and STORIES down one scroll with the parts already laid out; a card scrolls to its way and draws it; the ghost switch spans the page, tall, and turns the page ghost`,
+      a.shown === 'pick,hardware,software,stories' && a.plates > 3 && a.sw[0] >= a.main - 40 && a.sw[1] >= 64 && a.sx <= vp.width && at.y > 200 && Math.abs(at.top) < 40 && at.drawn >= 1 && g.on && g.checked === 'true' && g.box, JSON.stringify({ a, at, g }));
+    await page.click('#gsw'); await ctx.close(); }
+} catch (e) { results.push(`FAIL  section archi: ${e.message.split('\n')[0]}`); }
 // ───────── the made cards: SPECIES LIST as a paper to tap, and a mixtape whose every sound leads back to where it was heard (ONLY=cards) ─────────
 if (run('cards')) try {
   const ctx = await newCtx(); await wire(ctx); const page = await ctx.newPage(); watch(page, 'cards');
