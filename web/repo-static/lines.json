@@ -252,7 +252,8 @@
   "PORTFOLIO",
   "DELETE",
   "KEPT",
-  "FULL"
+  "FULL",
+  "EDIT"
  ],
  "CONIFER LIST": [
   "FIND",
@@ -260,7 +261,8 @@
   "TO FIND",
   "FOUND",
   "ADD",
-  "PHOTO"
+  "PHOTO",
+  "DELETE"
  ],
  "WILD AXIS": [
   "MAKE YOURS",

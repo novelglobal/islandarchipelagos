@@ -953,7 +953,7 @@
     else if (sk === 'research') inner = '<h2 class="hm-t">' + t.split(' ').map(function (w) { return '<span>' + w + '</span>'; }).join('') + '</h2><span class="hm-lamps"></span>';
     else if (sk === 'kit') inner = (c.tag ? '<p class="hm-tag"><i></i>' + esc(c.tag) + '</p>' : '') + '<h2 class="hm-t">' + esc(c.line || c.title) + '</h2><p class="kt-fz">build a solar thermal<br>printer from e-waste</p><span class="hm-sp"></span><span class="hm-lamps"></span>';
     else if (sk === 'space') inner = (OPT.one ? '<div class="sp-prn">' + PRN_HTML + '<a class="hm-tag sp-inst" data-gh href="https://github.com/novelglobal/islandarchipelagos/tree/main/kit" target="_blank" rel="noopener" title="The island OS"><i></i>ONE CLICK INSTALL</a><button type="button" class="hm-tag sp-inst sp-parts" data-kitopen title="Every part, to tick off"><i></i>PARTS LIST</button><button type="button" class="hm-tag sp-inst sp-ghost' + (store.get('da.ghost.on', false) ? ' on' : '') + '" data-ghostopen title="Build, design and print with a fantasy island"><i></i>GHOST ISLAND</button></div><p class="kt-fz sp-fz">build a solar thermal<br>printer from e-waste</p>' : '') + '<span class="hm-sp"></span>' + MARK + '<h2 class="hm-t">' + esc(c.title.toLowerCase()) + '</h2><span class="hm-lamps"></span>';
-    else if (sk === 'play') inner = '<span class="hm-sp"></span>' + (c.star ? '<i class="pl-star" title="Starred by novel.global" aria-label="Starred">★</i>' : '') + '<h2 class="hm-t pl-t">' + t + '</h2><b class="sl-un pl-go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg></b>';
+    else if (sk === 'play') inner = '<span class="hm-sp"></span>' + (c.star ? '<i class="pl-star" title="Starred by novel.global" aria-label="Starred">★</i>' : '') + '<h2 class="hm-t pl-t' + (c.ctr ? ' pl-c' : '') + '">' + t + '</h2>';
     else if (sk === 'wx') { var nm = (t.charAt(0) + t.slice(1).toLowerCase()).replace(/\blan\b/gi, 'LAN');
       inner = '<h2 class="hm-t vh">' + t + '</h2><div class="wx-f"><i class="wx-a" aria-hidden="true"></i><i class="wx-b" aria-hidden="true"></i>' + (c.g === 'week' ? '<span class="wx-wk" aria-hidden="true"></span>' : '') + '<b class="wx-k">' + nm + '</b>' +
         (c.g === 'read' ? '<div class="wx-bk" aria-hidden="true"><i></i><i></i><p><b class="wx-h"></b><span class="wx-s"></span></p></div>' :
@@ -1110,11 +1110,11 @@
   /* the showcase: what people made, nine at a time in one 3x3 under the unmade nine; its order LIKED, FRESH or ARCHIVE, NEXT swaps the nine in place.
      However many are made, it stays one nine: FIND looks through them all by name or code, the shelves novel.global curates and the islands' own picks
      group them, BACK and NEXT page through with how far along; a starred play stands first, a hero with the big cards */
-  var DEV = { o: /^(liked|fresh|archive)$/.test(store.get('da.hm.dev', 'fresh')) ? store.get('da.hm.dev', 'fresh') : 'fresh', pg: 0, more: false, keep: null, q: '', sh: '', isle: '', total: 0, L: 0, shelves: [], isles: [], find: false, t: 0 };
+  var DEV = { o: /^(liked|fresh|archive)$/.test(store.get('da.hm.dev', 'fresh')) ? store.get('da.hm.dev', 'fresh') : 'fresh', pg: (function () { try { return sessionStorage.getItem('da.hm.back') ? Math.max(0, +sessionStorage.getItem('da.hm.dvpg') || 0) : 0; } catch (e) { return 0; } })(), more: false, keep: null, q: '', sh: '', isle: '', total: 0, L: 0, shelves: [], isles: [], find: false, t: 0 };
   /* the cards made here and kept on this phone stand beside BUSINESS on the first nine: SPECIES LIST, the mixtapes */
   function tapeArt(t) { var L = window.NGAWAY && NGAWAY.lib; if (!L) return ''; var ls = store.get('da.loops.v1', []) || [];
     return L.cover((t.ids || []).map(function (id) { var l = ls.filter(function (q) { return q && q.id === id; })[0]; return l && l.where ? l.where : null; }).filter(Boolean)); }
-  function devLocals() { var l = [{ id: 'species', g: 'dev', size: 'small', title: 'SPECIES LIST', opens: 'stack:species', skin: 'play', art: 'slot', pal: 6, pic: 'cards/species.svg', motion: 'shadow', where: [-37.77, 144.96] },
+  function devLocals() { var l = [{ id: 'species', g: 'dev', ctr: 1, size: 'small', title: 'SPECIES LIST', opens: 'stack:species', skin: 'play', art: 'slot', pal: 6, pic: 'cards/species.svg', motion: 'shadow', where: [-37.77, 144.96] },
       /* another island's hero card, as any island could build one on the archipelagos (bookclub.html) */
       { id: 'bookclub', g: 'dev', size: 'small', title: 'EFTPOS BOOK CLUB', opens: 'bookclub', skin: 'play', art: 'slot', pal: 1, pic: 'bookclub-card.svg', motion: 'shadow', where: [-37.8136, 144.9631] },
       /* a teacher's card: a class's students, its weeks, what is due (class.html) */
@@ -1122,32 +1122,37 @@
       /* the course cards: each opens its board on /courses (its weeks kept in admin, WORDS > COURSES) */
       { id: 'crs-sis', g: 'dev', size: 'small', title: 'SUSTAINABLE INNOVATION STRATEGIES', opens: 'course:sis', skin: 'play', art: 'slot', pal: 1, pic: 'cards/sis.svg', motion: 'shadow', where: [-37.8136, 144.9631] },
       { id: 'crs-fai', g: 'dev', size: 'small', title: 'FASHION AI', opens: 'course:fai', skin: 'play', art: 'slot', pal: 1, pic: 'cards/fai.svg', motion: 'shadow', where: [-37.8136, 144.9631] },
-      { id: 'wild', g: 'dev', size: 'small', title: 'THE WILD AXIS', opens: 'page:/wild', skin: 'play', art: 'slot', pal: 1, pic: '/wild/cover.webp', motion: 'shadow', where: [-37.8136, 144.9631] },
+      { id: 'wild', g: 'dev', ctr: 1, size: 'small', title: 'THE WILD AXIS', opens: 'page:/wild', skin: 'play', art: 'slot', pal: 1, pic: '/wild/cover.webp', motion: 'shadow', where: [-37.8136, 144.9631] },
       /* what is noticed away from a printer, kept here to send on (noticings.html); a pinetum's conifers to walk and tick off (conifers.html) */
       { id: 'noticings', g: 'dev', size: 'small', title: 'NOTICINGS', opens: 'page:/noticings', skin: 'play', art: 'slot', pal: 1, pic: 'cards/noticings.svg', motion: 'shadow', where: [-37.8136, 144.9631] },
-      { id: 'conifers', g: 'dev', size: 'small', title: 'CONIFER LIST', opens: 'page:/conifers', skin: 'play', art: 'slot', pal: 1, pic: 'cards/conifers.svg', motion: 'shadow', where: [-39.9, 175.78] },
-      { id: 'tape', g: 'dev', size: 'small', title: 'NIGHT FIELD', opens: 'stack:tape', skin: 'play', art: 'slot', pal: 6, pic: 'tapes/night-field.svg', motion: 'shadow', where: [-37.8136, 144.9631] }];
+      { id: 'conifers', g: 'dev', ctr: 1, size: 'small', title: 'CONIFER LIST', opens: 'page:/conifers', skin: 'play', art: 'slot', pal: 1, pic: 'cards/conifers.svg', motion: 'shadow', where: [-39.9, 175.78] },
+      { id: 'tape', g: 'dev', ctr: 1, size: 'small', title: 'NIGHT FIELD', opens: 'stack:tape', skin: 'play', art: 'slot', pal: 6, pic: 'tapes/night-field.svg', motion: 'shadow', where: [-37.8136, 144.9631] }];
     (store.get('da.tapes.v1', []) || []).slice(0, 3).forEach(function (t) { if (!t || !/^[\w-]{1,40}$/.test(t.id || '')) return; var ph = String((t.sp || {}).ph || ''); l.push({ id: 'tp-' + t.id.toLowerCase().replace(/[^a-z0-9-]/g, ''), g: 'dev', size: 'small', title: String(t.name || 'MIXTAPE').toUpperCase().slice(0, 24), opens: 'stack:tape', tp: t.id, skin: 'play', art: 'slot', pal: 6, pic: /^(https:\/\/|\/[^/])/.test(ph) ? ph : tapeArt(t), motion: 'shadow', where: [-37.8136, 144.9631] }); });
     if (DEV.sh || DEV.isle) return []; var q = DEV.q.toUpperCase(); return l.filter(function (o) { return !q || o.title.indexOf(q) >= 0; }); }
-  function playCards(j, loc) { j = j || {}; loc = loc || []; DEV.more = !!j.more; DEV.total = +j.total || 0; if (Array.isArray(j.shelves)) DEV.shelves = j.shelves; if (Array.isArray(j.isles)) DEV.isles = j.isles;
+  /* one nine, paged in place: the first made card, then the cards of this phone, then the makers' own, nine at a time; MAKE leads the last nine.
+     NEXT, BACK or a swipe across the nine turns it, and the bar over it (LIKED, FRESH, FIND, the shelves) works on every page */
+  function playCards(j, loc, F) { j = j || {}; loc = loc || []; DEV.total = +j.total || 0; if (Array.isArray(j.shelves)) DEV.shelves = j.shelves; if (Array.isArray(j.isles)) DEV.isles = j.isles;
     for (var q = CARDS.length - 1; q >= 0; q--) if (CARDS[q].g === 'dev' || CARDS[q].dvBig) CARDS.splice(q, 1); var bigs = [];
-    var last = -1; CARDS.forEach(function (c, i) { if (c.g === 'soon') last = i; }); var at = last < 0 ? CARDS.length : last + 1, add = [];
+    var last = -1; CARDS.forEach(function (c, i) { if (c.g === 'soon') last = i; }); var at = last < 0 ? CARDS.length : last + 1, add = [], head = [];
     var card = function (p) { var id = 'pl-' + String(p.c).toLowerCase(); if (!/^PL-[A-Z2-9]{4}$/.test(p.c) || byId(id)) return null;
       return { id: id, g: 'dev', size: 'small', title: String(p.n || '').toUpperCase().slice(0, 24), opens: 'play', play: p.c, info: Array.isArray(p.info) && p.info.length ? p.info : null, skin: 'play', art: 'slot', pal: PLAY_TH.indexOf(p.th) + 1 || 6, fr: /^(dots|steps|stripe|coral|lunch|print)$/.test(p.fr || '') ? p.fr : '', pic: p.pic ? '/api/plays/' + p.c + '/art?v=' + encodeURIComponent(p.pic) : '', star: !!p.star, motion: 'shadow', where: [-37.8136, 144.9631] }; };
     (j.plays || []).slice(0, 10).forEach(function (p) { var o = card(p); if (!o) return;
       /* a play novel.global made big stands with the big cards, before the nine */
-      if (p.big) { o.g = ''; o.dvBig = 1; o.size = 'full'; bigs.push(o); } else add.push(o); });
+      if (p.big) { o.g = ''; o.dvBig = 1; o.size = 'full'; bigs.push(o); } else (p.first ? head : add).push(o); });
     (j.heroes || []).forEach(function (p) { var o = card(p); if (!o || bigs.some(function (b) { return b.id === o.id; })) return; o.g = ''; o.dvBig = 1; o.size = 'full'; bigs.push(o); });
-    if (!DEV.pg && loc.length) { var bz = -1; add.forEach(function (o, i) { if (bz < 0 && /BUSINESS|CARD/.test(o.title)) bz = i; }); add.splice.apply(add, [bz < 0 ? add.length : bz + 1, 0].concat(loc.filter(function (o) { return !byId(o.id); }))); }
-    /* a full nine grows a second: MAKE always has a place, leading the next nine when this one is full */
-    if (add.length > 17) add.length = 17; var nines = Math.max(9, Math.ceil((add.length + 1) / 9) * 9);
-    for (var k = 0; add.length < nines; k++) add.push({ id: 'dev-mk-' + (k ? k : 'a'), g: 'dev', size: 'small', title: 'MAKE', skin: 'slot', opens: 'bench', mode: 'live', island: '', art: 'slot', pic: k ? '' : 'cards/make.svg', motion: 'shadow', where: [-37.8136, 144.9631] });
+    /* the first made card stands first only where it is not already a card of its own: learnt from the first page, and the pages counted again */
+    if (F != null && !DEV.pg && head.length !== F) { DEV.F0 = head.length; devLoad(); return; }
+    add = head.concat(loc.filter(function (o) { return !byId(o.id); }), add).slice(0, 9);
+    DEV.more = DEV.pg + 1 < devPages();
+    if (add.length < 9) for (var k = 0; add.length < 9; k++) add.push({ id: 'dev-mk-' + (k ? k : 'a'), g: 'dev', size: 'small', title: 'MAKE', skin: 'slot', opens: 'bench', mode: 'live', island: '', art: 'slot', pic: k ? '' : 'cards/make.svg', motion: 'shadow', where: [-37.8136, 144.9631] });
     CARDS.splice.apply(CARDS, [at, 0].concat(add)); if (bigs.length) { var s0 = -1; CARDS.forEach(function (c, i) { if (s0 < 0 && c.g === 'soon') s0 = i; }); CARDS.splice.apply(CARDS, [s0 < 0 ? at : s0, 0].concat(bigs)); } applyCards(''); }
-  /* a page asked for from where it starts: the first nine leaves room for the cards of this phone, every later nine is nine */
-  function devLoad() { var loc = devLocals(), L = Math.min(8, loc.length), my = ++DEV.t; DEV.L = L;
-    var u = '/api/plays?o=' + DEV.o + '&pg=' + DEV.pg + '&n=' + (DEV.pg ? 9 : 9 - L) + '&off=' + (DEV.pg ? 9 - L + (DEV.pg - 1) * 9 : 0) + (DEV.q ? '&q=' + encodeURIComponent(DEV.q) : '') + (DEV.sh ? '&sh=' + encodeURIComponent(DEV.sh) : '') + (DEV.isle ? '&isle=' + encodeURIComponent(DEV.isle) : '') + (store.get('da.who', '') ? '&who=' + encodeURIComponent(store.get('da.who', '')) : '');
-    fetch(u).then(function (r) { return r.ok ? r.json() : { plays: [] }; }).then(function (j) { if (my === DEV.t) playCards(j, loc); }).catch(function () { if (my === DEV.t) playCards({}, loc); }); }
-  var devPages = function () { return 1 + Math.ceil(Math.max(0, DEV.total - (9 - DEV.L)) / 9); };
+  /* the page asked for: what of the first made card and this phone's cards falls on it, the makers' own after them */
+  function devLoad() { var loc = devLocals(), all = !DEV.q && !DEV.sh && !DEV.isle, F = all ? DEV.F0 || 0 : 0, HL = F + loc.length, st = DEV.pg * 9, my = ++DEV.t; DEV.HL = HL;
+    var mine = loc.slice(Math.max(0, st - F), Math.max(0, st + 9 - F)), hn = Math.max(0, Math.min(HL, st + 9) - st), r = 9 - hn, off = Math.max(0, st - HL);
+    var u = '/api/plays?o=' + DEV.o + '&pg=' + DEV.pg + '&n=' + Math.max(1, r) + '&off=' + off + (DEV.q ? '&q=' + encodeURIComponent(DEV.q) : '') + (DEV.sh ? '&sh=' + encodeURIComponent(DEV.sh) : '') + (DEV.isle ? '&isle=' + encodeURIComponent(DEV.isle) : '') + (store.get('da.who', '') ? '&who=' + encodeURIComponent(store.get('da.who', '')) : '');
+    var fit = function (j) { j = j || {}; var pl = (j.plays || []).filter(function (p) { return !p.first || st === 0; }), fr = pl.filter(function (p) { return p.first; }), rest = pl.filter(function (p) { return !p.first; }).slice(0, r); j.plays = fr.concat(rest); return j; };
+    fetch(u).then(function (r0) { return r0.ok ? r0.json() : { plays: [] }; }).then(function (j) { if (my === DEV.t) playCards(fit(j), mine, all ? F : null); }).catch(function () { if (my === DEV.t) playCards({}, mine); }); }
+  var devPages = function () { return Math.max(1, Math.ceil(((DEV.HL || 0) + DEV.total + 1) / 9)); };
   function devBar() { var d0 = CARDS.filter(function (c) { return c.g === 'dev'; })[0], f = d0 && col.querySelector('.hm-card[data-id="' + d0.id + '"]'), sec = f && f.closest('.hm-trio'); if (!sec) return;
     var nv = D.createElement('nav'); nv.className = 'dv-bar'; nv.setAttribute('aria-label', 'Showcase'); var pgs = devPages(), grp = DEV.shelves.length || DEV.isles.length;
     nv.innerHTML = [['liked', 'LIKED'], ['fresh', 'FRESH'], ['archive', 'ARCHIVE']].map(function (o) { return '<button type="button" data-dv="' + o[0] + '" aria-pressed="' + (DEV.o === o[0]) + '">' + o[1] + '</button>'; }).join('') +
@@ -1160,6 +1165,9 @@
         DEV.shelves.map(function (x) { return '<button type="button" data-sh="' + esc(x.sh) + '" aria-pressed="' + (DEV.sh === x.sh) + '" title="' + x.n + '">' + esc(x.sh) + '</button>'; }).join('') +
         DEV.isles.map(function (x) { return '<button type="button" class="dv-is" data-isle="' + esc(x.id) + '" aria-pressed="' + (DEV.isle === x.id) + '" title="' + x.n + ' picked by ' + esc(x.name) + '">' + esc(String(x.name).toUpperCase().slice(0, 16)) + '</button>'; }).join('') + '</div>' : '');
     sec.insertBefore(nv, sec.firstChild); sec.classList.add('dv-nine');
+    var sx = null; sec.addEventListener('touchstart', function (e) { var t = e.touches[0]; sx = e.touches.length === 1 && !e.target.closest('.dv-bar') ? [t.clientX, t.clientY] : null; }, { passive: true });
+    sec.addEventListener('touchend', function (e) { if (!sx) return; var t = e.changedTouches[0], dx = t.clientX - sx[0], dy = t.clientY - sx[1]; sx = null; if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.6) return;
+      if (dx < 0 && DEV.more) DEV.pg++; else if (dx > 0 && DEV.pg) DEV.pg--; else return; go(); }, { passive: true });
     var go = function () { beep(600, 0.04); DEV.keep = nv.getBoundingClientRect().top; devLoad(); };
     nv.addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return;
       if (b.dataset.sh != null) { if (DEV.sh === b.dataset.sh && !DEV.isle) return; DEV.sh = b.dataset.sh; DEV.isle = ''; DEV.pg = 0; go(); return; }
@@ -1301,7 +1309,7 @@
     if (c.opens === 'radio' && AIR.fr && AIR.kept) return sheet(c.title, function (b) { b.hidden = true; AIR.kept = false; AIR.fr.classList.remove('hm-air'); });
     if (c.opens === 'radio') return sheet(c.title, inFrame('studio?from=aura&only=radio' + (wired('radio', 'wish') ? '' : '&solo=1') + '#radio'));
     /* a card that leaves for a page of its own: coming back, the home opens where it was, at that card's nine */
-    if (/^(paper|bookclub|class)$/.test(c.opens || '') || /^(page|course):/.test(c.opens || '')) try { sessionStorage.setItem('da.hm.back', id); } catch (e) { /* none */ }
+    if (/^(paper|bookclub|class)$/.test(c.opens || '') || /^(page|course):/.test(c.opens || '')) try { sessionStorage.setItem('da.hm.back', id); sessionStorage.setItem('da.hm.dvpg', String(c.g === 'dev' ? DEV.pg : 0)); } catch (e) { /* none */ }
     if (c.opens === 'paper') { location.href = '/paper'; return; }
     if (c.opens === 'bookclub') { location.href = '/bookclub'; return; }
     if (c.opens === 'class') { location.href = '/class'; return; }
@@ -2287,8 +2295,9 @@
      dead skeleton (Diaz-Pulido & McCook 2002, doi:10.3354/meps232115), and what moves in, not coral again but sponges, soft corals,
      seaweeds, anemones (Norström et al. 2009, doi:10.3354/meps07815; Bell et al. 2013, doi:10.1111/gcb.12212) and corals bred for heat
      (van Oppen et al. 2015, doi:10.1073/pnas.1422301112). Left alone, one kind takes over and holds; tending keeps many kinds. Slow needs
-     on a real clock (litter settling, crown-of-thorns, turf, the water clouding) and six tools always to hand, each resting a few minutes
-     after a use while a ring round it fills back. A card opened, a word said or a print readies its tool at once, once a day. Kept on this phone ───────── */
+     on a real clock (litter settling, crown-of-thorns, turf, the water clouding). A tool shows only while there is work for it, each resting
+     a few minutes after a use while a ring round it fills back. Clouded water is tested first; the test shows the silt, and the oyster that eats it.
+     The more kinds the reef holds, the more comes: fish at home, schools passing, a turtle, and by night the reef spawning. A card opened, a word said or a print readies its tool at once, once a day. Kept on this phone ───────── */
   var TOOLS = [['net', 'A litter net', '<path d="M5 3l7 7M12 10c3-1 6 0 7 3s-1 7-5 7-6-3-5-6"/><path d="M10 13l6 5M13 11l3 7M9.5 16l7-2"/>'],
     ['pick', 'Crown-of-thorns tongs', '<path d="M6 21l7-9M10 21l5-9"/><path d="M13 12l3-7M15 12l4-6"/><circle cx="17" cy="5" r="1.5"/>'],
     ['urchin', 'An urchin to graze the algae', '<circle cx="12" cy="13" r="4"/><path d="M12 9V4M12 17v4M8 13H3M16 13h5M9 10L5.5 6.5M15 10l3.5-3.5M9 16l-3.5 3.5M15 16l3.5 3.5"/>'],
@@ -2305,7 +2314,7 @@
     if (KINDS.indexOf(c.wild) < 0) c.wild = KINDS[1 + Math.floor(Math.random() * (KINDS.length - 1))];
     if (!c.life) c.life = [[0.3, 0.7, 1 + Math.floor(Math.random() * 9998), c.wild], [0.71, 0.45, 1 + Math.floor(Math.random() * 9998), c.wild]];
     c.sel = null; return c; })();
-  var NIB = [], VIAL = null, SW = null, LIFT = [], MOTE = [], PLD = [], SEEN = { t: 0 }, SCH = null, SCHN = 0, CARE_TMP = { sel: 1, tk: 1, tt: 1 };
+  var NIB = [], OYF = [], SILT = [], CLR = [], TURT = null, TURTN = 0, SPWN = 0, VIAL = null, SW = null, LIFT = [], MOTE = [], PLD = [], SEEN = { t: 0 }, SCH = null, SCHN = 0, CARE_TMP = { sel: 1, tk: 1, tt: 1 };
   function careSave() { var o = {}; for (var k in CARE) if (!CARE_TMP[k]) o[k] = CARE[k]; store.set('da.reef.care.v1', o); }
   function seed9() { return 1 + Math.floor(Math.random() * 9998); }
   function counts() { var n = {}; CARE.life.forEach(function (p) { n[p[3]] = (n[p[3]] || 0) + 1; }); return n; }
@@ -2325,12 +2334,13 @@
   /* what each tool does, said in a few pixel words under it while a pointer rests there (each line editable in admin) */
   var CARE_SAY = { net: 'PICKS UP LITTER', pick: 'LIFTS CROWN-OF-THORNS', urchin: 'GRAZES THE ALGAE', vial: 'TESTS THE WATER', oyster: 'FILTERS THE WATER', seed: 'BRINGS A NEWCOMER' };
   function needs(k) { if (k === 'net') return CARE.trash.length > 0; if (k === 'pick') return CARE.cots.length > 0 || !!takeover(); if (k === 'urchin') return FDEF.some(function (d) { return (CARE.algae[d[0]] || 0) > 0.15; });
-    if (k === 'oyster') return CARE.murk > 0.12 && CARE.oys.length < 6; if (k === 'seed') return CARE.life.length < LIFE_MAX && Object.keys(counts()).length < KINDS.length; return false; }
+    if (k === 'vial') return CARE.murk > 0.12 && !CARE.wt; if (k === 'oyster') return CARE.murk > 0.12 && !!CARE.wt && CARE.oys.length < 6; if (k === 'seed') return CARE.life.length < LIFE_MAX && Object.keys(counts()).length < KINDS.length; return false; }
   function coolLeft(k) { var r = (CARE.cool[k] || 0) - Date.now(); return r > 0 ? Math.min(1, r / (CD_MIN[k] * 6e4)) : 0; }
-  function trayDraw(got) { var el = $('#hm-care'); if (!el) return;
-    el.innerHTML = TOOLS.map(function (q) { return '<button type="button" data-tool="' + q[0] + '" aria-label="' + q[1] + '" aria-pressed="' + (CARE.sel === q[0]) + '"' + (got === q[0] ? ' class="got"' : '') + '><svg class="cd" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="16" pathLength="100"/></svg><svg viewBox="0 0 24 24">' + q[2] + '</svg><i class="ct" aria-hidden="true">' + (CARE_SAY[q[0]] || '') + '</i></button>'; }).join(''); trayTick(); }
+  var shown = function () { return TOOLS.filter(function (q) { return needs(q[0]); }); };
+  function trayDraw(got) { var el = $('#hm-care'); if (!el) return; var S = shown(); if (CARE.sel && !needs(CARE.sel)) CARE.sel = null; trayDraw.k = S.map(function (q) { return q[0]; }).join();
+    el.innerHTML = S.map(function (q) { return '<button type="button" data-tool="' + q[0] + '" aria-label="' + q[1] + '" aria-pressed="' + (CARE.sel === q[0]) + '"' + (got === q[0] ? ' class="got"' : '') + '><svg class="cd" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="16" pathLength="100"/></svg><svg viewBox="0 0 24 24">' + q[2] + '</svg><i class="ct" aria-hidden="true">' + (CARE_SAY[q[0]] || '') + '</i></button>'; }).join(''); trayTick(); }
   /* the rest after a use: the tool dimmed, a ring round it filling back; full again, it swells once. After a water test the tools with work to do glow */
-  function trayTick() { var el = $('#hm-care'); if (!el || el.hidden) return; $$('[data-tool]', el).forEach(function (b) { var k = b.dataset.tool, l = coolLeft(k), was = b.classList.contains('rest');
+  function trayTick() { var el = $('#hm-care'); if (!el || el.hidden) return; var nk = shown().map(function (q) { return q[0]; }).join(); if (nk !== trayDraw.k) { var was = (trayDraw.k || '').split(','), nw = nk.split(',').filter(function (k) { return was.indexOf(k) < 0; })[0]; trayDraw(nw); return; } $$('[data-tool]', el).forEach(function (b) { var k = b.dataset.tool, l = coolLeft(k), was = b.classList.contains('rest');
       b.style.setProperty('--cd', (1 - l).toFixed(3)); b.classList.toggle('rest', l > 0); b.setAttribute('aria-disabled', String(l > 0));
       if (was && !l) { b.classList.remove('got'); void b.offsetWidth; b.classList.add('got'); }
       b.classList.toggle('want', SEEN.t > 0 && !l && needs(k)); }); }
@@ -2349,11 +2359,11 @@
       /* the tongs also thin a kind that has taken the reef, one at a time, and only that kind */
       var tk = !done && takeover(), li = tk ? lifeHit(x, y, tk) : -1; if (li >= 0) { var lp = CARE.life.splice(li, 1)[0]; LIFT.push({ k: 'life', p: lp, x: lp[0] * REEF.w, y: lifeBase(lp), t: 1.6, r: 0 }); done = true; } }
     else if (tool === 'urchin') { var f = pieceAt(x, y); if (f && f !== STAR && (CARE.algae[f.d[0]] || 0) > 0.08 && !NIB.some(function (n) { return n.f === f; })) { NIB.push({ f: f, t: 8 }); done = true; } }
-    else if (tool === 'oyster') { if (y > REEF.sea - 30 && CARE.oys.length < 6) { CARE.oys.push(+(x / REEF.w).toFixed(3)); for (i = 0; i < 8; i++) BUB.push({ x: x + (Math.random() - 0.5) * 10, y: REEF.sea + 2, vy: -(14 + Math.random() * 16), a: 0.8, r: 0.6 + Math.random() }); done = true; } }
+    else if (tool === 'oyster') { if (y > TOPH && CARE.oys.length < 6) { CARE.oys.push(+(x / REEF.w).toFixed(3)); OYF[CARE.oys.length - 1] = Math.min(y, REEF.sea + 7); done = true; } }
     /* a newcomer: whichever kind the reef has least of settles where it is let go, and drifts down to the sand */
     else if (tool === 'seed') { if (CARE.life.length < LIFE_MAX && y > TOPH) { var n = counts(), low = KINDS.filter(function (k) { return k !== CARE.wild || KINDS.every(function (o) { return (n[o] || 0) >= (n[k] || 0); }); }), m = Math.min.apply(null, low.map(function (k) { return n[k] || 0; })), pool = low.filter(function (k) { return (n[k] || 0) === m; }), kd = pool[Math.floor(Math.random() * pool.length)], np = [+Math.max(0.03, Math.min(0.97, x / REEF.w)).toFixed(3), 0.15, seed9(), kd];
       CARE.life.push(np); PLD[CARE.life.length - 1] = Math.min(y, lifeBase(np)); done = true; } }
-    else if (tool === 'vial') { if (y < REEF.sea) { VIAL = { x: x, y: y, t: 6, m: CARE.murk }; SEEN.t = 8; done = true; } }
+    else if (tool === 'vial') { if (y > TOPH) { VIAL = { x: x, y: Math.min(y, REEF.sea - 20), t: 6, m: CARE.murk }; SEEN.t = 8; CARE.wt = 1; done = true; } }
     if (!done) return false; rest(tool, x, y); return true; }
   function rest(tool, x, y) { CARE.cool[tool] = Date.now() + CD_MIN[tool] * 6e4; CARE.sel = null; careSave(); trayDraw(); RIP.push({ x: x, y: y, r: 3, a: 0.9 }); beep(740, 0.05); setTimeout(function () { beep(988, 0.06); }, 90); if (tool !== 'vial') cheer(x, y); if (BIO.live) bio(x, y, 20); }
   /* the net: a press sweeps where it lands and a drag keeps sweeping; it rests once it has caught something */
@@ -2400,6 +2410,12 @@
       n = 15; g.lineWidth = Math.max(1.4, Hf * 0.03); g.strokeStyle = c; for (i = 0; i < n; i++) { var a5 = (i / (n - 1) - 0.5) * 2.4, L5 = H * 0.55 * (0.7 + 0.3 * Math.abs(Math.cos(i))), w5 = Math.sin(t * 1.5 + i * 0.9 + sd) * 0.3, ex = Math.sin(a5 + w5) * L5, ey = -ch - Math.cos(a5) * L5 * 0.9;
         g.beginPath(); g.moveTo(Math.sin(a5) * cw * 0.8, -ch); g.quadraticCurveTo(Math.sin(a5) * L5 * 0.5, -ch - L5 * 0.6, ex, ey); g.stroke(); g.fillStyle = shade(c, 0.35); g.beginPath(); g.arc(ex, ey, 1.3, 0, 7); g.fill(); } } }
   function fishDraw(g, x, y, a, s, t, w) { g.save(); g.translate(x, y); g.rotate(a); g.scale(s, s); var wag = Math.sin(t * 9 + w) * 2.5; g.beginPath(); g.moveTo(9, 0); g.quadraticCurveTo(0, -5, -8, 0); g.quadraticCurveTo(0, 5, 9, 0); g.moveTo(-8, 0); g.lineTo(-14, -4 + wag); g.lineTo(-13, 4 + wag); g.lineTo(-8, 0); g.stroke(); g.beginPath(); g.arc(5, -1, NIGHT ? 1.4 : 0.9, 0, 7); g.fillStyle = NIGHT ? '#FFE15A' : INK; g.fill(); g.restore(); }
+  function turtle(g, x, y, d, t, ink) { var f = Math.sin(t * 1.6); g.save(); g.translate(x, y); g.scale(d, 1); g.strokeStyle = ink; g.lineWidth = 1.2; g.lineJoin = 'round'; g.lineCap = 'round';
+    g.beginPath(); g.ellipse(0, 0, 22, 14, 0, 0, 7); g.stroke(); g.globalAlpha = 0.6; g.beginPath(); g.moveTo(-14, -6); g.lineTo(-4, -9); g.lineTo(6, -9); g.lineTo(15, -5); g.moveTo(-15, 5); g.lineTo(-4, 9); g.lineTo(6, 9); g.lineTo(15, 4);
+    g.moveTo(-4, -9); g.lineTo(-6, 0); g.lineTo(-4, 9); g.moveTo(6, -9); g.lineTo(8, 0); g.lineTo(6, 9); g.moveTo(-6, 0); g.lineTo(8, 0); g.stroke(); g.globalAlpha = 1;
+    g.beginPath(); g.ellipse(28, -1, 7, 5, 0.1, 0, 7); g.stroke(); g.beginPath(); g.arc(31, -2.5, 0.9, 0, 7); g.fillStyle = ink; g.fill();
+    g.beginPath(); g.moveTo(10, -12); g.quadraticCurveTo(20, -26 - f * 8, 30, -30 - f * 10); g.quadraticCurveTo(22, -18, 14, -10); g.moveTo(10, 12); g.quadraticCurveTo(20, 26 + f * 8, 30, 30 + f * 10); g.quadraticCurveTo(22, 18, 14, 10);
+    g.moveTo(-16, -9); g.quadraticCurveTo(-26, -16 + f * 3, -30, -12 + f * 3); g.quadraticCurveTo(-24, -8, -18, -6); g.moveTo(-16, 9); g.quadraticCurveTo(-26, 16 - f * 3, -30, 12 - f * 3); g.quadraticCurveTo(-24, 8, -18, 6); g.stroke(); g.restore(); }
   function cotsDraw(g, x, y, rot) { g.save(); g.translate(x, y); g.rotate(rot); g.fillStyle = NIGHT ? 'rgba(120,70,140,.9)' : 'rgba(92,52,104,.92)'; g.beginPath(); for (var k = 0; k <= 26; k++) { var an = k / 26 * 6.283, rr = k % 2 ? 6.5 : 13; g[k ? 'lineTo' : 'moveTo'](Math.cos(an) * rr, Math.sin(an) * rr * 0.7); } g.closePath(); g.fill();
     g.fillStyle = 'rgba(244,241,232,.7)'; for (var m = 0; m < 13; m++) { var a2 = m / 13 * 6.283; g.beginPath(); g.arc(Math.cos(a2) * 10, Math.sin(a2) * 7, 0.8, 0, 7); g.fill(); } g.restore(); }
   function careDraw(g, dt, t, w, h, y0) {
@@ -2424,9 +2440,17 @@
       var x = cur[0], y = cur[1]; g.save(); g.translate(x, y); g.rotate(q[2] ? Math.sin(t + i) * 0.6 : ((q[1] % 4) - 1.5) * 0.3); litter(g, q[1] % 10, 1.1); g.restore(); });
     TR.length = CARE.trash.length;
     g.strokeStyle = ink; g.lineWidth = 1.1;
-    CARE.oys.forEach(function (u, i) { var x = u * w, y = REEF.sea + 7; g.beginPath(); g.ellipse(x, y, 7, 3.6, -0.15, 0, 7); g.moveTo(x - 5, y); g.quadraticCurveTo(x, y - 3, x + 5, y + 0.5); g.stroke(); if (Math.sin(t * 0.7 + i * 2) > 0.97) BUB.push({ x: x + 3, y: y - 4, vy: -18, a: 0.7, r: 0.8 }); });
+    /* the silt, seen once the water is tested: fine specks hanging in the water, as many as it is cloudy. An oyster draws in what is near it */
+    var sn = CARE.wt ? Math.round(CARE.murk * 90) : 0; while (SILT.length < sn) SILT.push({ x: Math.random() * w, y: y0 + 20 + Math.random() * (REEF.sea - y0 - 30), p: Math.random() * 6, to: -1 }); if (SILT.length > sn) SILT.length = sn;
+    if (SILT.length) { g.save(); SILT.forEach(function (o) { if (o.to >= 0 && CARE.oys[o.to] != null) { var tx = CARE.oys[o.to] * w, ty = REEF.sea + 5, ex = tx - o.x, ey = ty - o.y, ed = Math.hypot(ex, ey); if (ed < 6) { o.x = Math.random() * w; o.y = y0 + 20; o.to = -1; return; } o.x += ex / ed * 70 * dt; o.y += ey / ed * 70 * dt; }
+      else { o.x += Math.sin(t * 0.3 + o.p) * 4 * dt; o.y += Math.cos(t * 0.25 + o.p) * 3 * dt; } g.fillStyle = NIGHT ? 'rgba(200,210,160,.7)' : 'rgba(150,140,86,.8)'; g.beginPath(); g.arc(o.x, o.y, 1.7, 0, 7); g.fill(); }); g.restore(); }
+    CLR = CLR.filter(function (c) { c.t -= dt; CARE.murk = Math.max(0, CARE.murk - dt * 0.04); var cx = CARE.oys[c.i] * w, cr = 30 + (4 - c.t) * 40, cg = g.createRadialGradient(cx, REEF.sea, 0, cx, REEF.sea, cr); cg.addColorStop(0, 'rgba(210,240,255,0)'); cg.addColorStop(0.8, 'rgba(210,240,255,' + (0.1 * Math.min(1, c.t)).toFixed(3) + ')'); cg.addColorStop(1, 'rgba(210,240,255,0)'); g.fillStyle = cg; g.beginPath(); g.arc(cx, REEF.sea, cr, Math.PI, 0); g.fill(); SILT.forEach(function (o) { if (o.to < 0 && Math.abs(o.x - CARE.oys[c.i] * w) < 120 && Math.random() < dt * 0.8) o.to = c.i; });
+      if (c.t > 0) return true; if (CARE.murk < 0.08) CARE.wt = 0; careSave(); return false; });
+    CARE.oys.forEach(function (u, i) { var x = u * w, y = REEF.sea + 7;
+      if (OYF[i] != null) { OYF[i] += dt * 90; if (OYF[i] < y) { y = OYF[i]; x += Math.sin(t * 3 + i) * 3; } else { OYF[i] = null; land(x, y, 0.3, 200); for (var b2 = 0; b2 < 8; b2++) BUB.push({ x: x + (Math.random() - 0.5) * 10, y: y - 2, vy: -(14 + Math.random() * 16), a: 0.8, r: 0.6 + Math.random() }); CLR.push({ i: i, t: 4 }); cheer(x, y - 10, true); } }
+      g.beginPath(); g.ellipse(x, y, 7, 3.6, -0.15, 0, 7); g.moveTo(x - 5, y); g.quadraticCurveTo(x, y - 3, x + 5, y + 0.5); g.stroke(); if (Math.sin(t * 0.7 + i * 2) > 0.97) BUB.push({ x: x + 3, y: y - 4, vy: -18, a: 0.7, r: 0.8 }); });
     /* a fish at home round each grown newcomer, four at most */
-    var homes = 0; CARE.life.forEach(function (p) { if (p[1] < 1 || homes >= 4 || p[3] === tk) return; homes++; var Hf = KH[p[3]] * REEF.s, oa = t * 0.7 + p[2], cx = p[0] * w, cy = lifeBase(p) - Hf * 0.8, rx = Math.max(16, Hf * 0.5), ry = rx * 0.3;
+    var kn0 = Object.keys(counts()).length, hmax = kn0 >= 5 ? 8 : kn0 >= 4 ? 6 : 4, homes = 0; CARE.life.forEach(function (p) { if (p[1] < 1 || homes >= hmax || p[3] === tk) return; homes++; var Hf = KH[p[3]] * REEF.s, oa = t * 0.7 + p[2], cx = p[0] * w, cy = lifeBase(p) - Hf * 0.8, rx = Math.max(16, Hf * 0.5), ry = rx * 0.3;
       g.strokeStyle = ink; g.lineWidth = 1.1; fishDraw(g, cx + Math.cos(oa) * rx, cy + Math.sin(oa) * ry, Math.atan2(Math.cos(oa) * ry, -Math.sin(oa) * rx), 0.5, t, p[2]); });
     /* lifted out: litter in the net, a crown-of-thorns, one of a kind that took over; each rises and fades */
     LIFT = LIFT.filter(function (l) { l.t -= dt; if (l.t <= 0) return false; var k = l.t / (l.k === -1 ? 1.4 : l.k === 'life' ? 1.6 : 1.2), up = (1 - k) * 46; g.save(); g.globalAlpha = Math.min(1, k * 1.6);
@@ -2450,7 +2474,12 @@
     if (well > 0.7 && kn >= 3 && !tk) { if (!SCH && t > SCHN) { var L = Math.random() < 0.5; SCH = { x: L ? -80 : w + 80, d: L ? 1 : -1, y: y0 + (h - y0) * (0.2 + Math.random() * 0.3), n: 4 + kn * 2 }; }
       if (Math.random() < dt * 0.12) { var fg = FORMS[Math.floor(Math.random() * FORMS.length)]; if (fg && !(fg.glint > 0)) fg.glint = 0.9; } }
     if (SCH) { SCH.x += SCH.d * 52 * dt; g.strokeStyle = ink; g.lineWidth = 1.1; for (var si = 0; si < SCH.n; si++) { var row = si % 3, cl = Math.floor(si / 3); fishDraw(g, SCH.x - SCH.d * (cl * 16 + row * 6), SCH.y + (row - 1) * 9 + Math.sin(t * 2 + si) * 2, SCH.d > 0 ? 0 : Math.PI, 0.42, t, si); } if (SCH.x < -160 || SCH.x > w + 160) { SCH = null; SCHN = t + 35 + Math.random() * 40; } }
-    if (MOTE.length) { g.save(); g.fillStyle = NIGHT ? '#FFF2B8' : '#FFFBEA'; MOTE = MOTE.filter(function (o) { o.y += o.vy * dt; o.x += Math.sin(t * 2 + o.p) * 8 * dt; o.a -= dt * 0.5; if (o.a <= 0) return false; g.globalAlpha = o.a * (0.6 + 0.4 * Math.sin(t * 7 + o.p)); g.beginPath(); g.arc(o.x, o.y, o.r, 0, 7); g.fill(); return true; }); g.restore(); }
+    /* four kinds or more, and well: a green turtle comes through now and then (Chelonia mydas) */
+    if (well > 0.6 && kn >= 4 && !TURT && t > TURTN) { var L2 = Math.random() < 0.5; TURT = { x: L2 ? -60 : w + 60, d: L2 ? 1 : -1, y: y0 + (h - y0) * (0.25 + Math.random() * 0.3) }; }
+    if (TURT) { TURT.x += TURT.d * 22 * dt; turtle(g, TURT.x, TURT.y + Math.sin(t * 0.6) * 6, TURT.d, t, ink); if (TURT.x < -90 || TURT.x > w + 90) { TURT = null; TURTN = t + 50 + Math.random() * 50; } }
+    /* five kinds or more, by night: the reef spawns, bundles rising slow from everything grown, a few minutes apart */
+    if (NIGHT && kn >= 5 && t > SPWN) { SPWN = t + 150 + Math.random() * 90; CARE.life.forEach(function (p) { if (p[1] < 1) return; var bx = p[0] * w, by = lifeBase(p) - KH[p[3]] * REEF.s * 0.6; for (var sp = 0; sp < 9; sp++) MOTE.push({ x: bx + (Math.random() - 0.5) * 20, y: by - Math.random() * 10, vy: -(6 + Math.random() * 10), a: 1, r: 1 + Math.random(), p: Math.random() * 6, c: '#FFC6D6' }); }); }
+    if (MOTE.length) { g.save(); MOTE = MOTE.filter(function (o) { g.fillStyle = o.c || (NIGHT ? '#FFF2B8' : '#FFFBEA'); o.y += o.vy * dt; o.x += Math.sin(t * 2 + o.p) * 8 * dt; o.a -= dt * 0.5; if (o.a <= 0) return false; g.globalAlpha = o.a * (0.6 + 0.4 * Math.sin(t * 7 + o.p)); g.beginPath(); g.arc(o.x, o.y, o.r, 0, 7); g.fill(); return true; }); g.restore(); }
   }
 
   function reef(on) { root.classList.toggle('reef', on); if (on && SND.el && !SND.el.hidden) sndOpen(false); top.setAttribute('aria-expanded', String(on)); $('#hm-snork').hidden = !on; $('#hm-snork').classList.toggle('first', on && !store.get('da.reef.up.v1', 0)); $('#hm-care').hidden = !on; if (on) { beep(220, 0.12); J.until = 0; careTick(); trayDraw(); } else { beep(330, 0.08); sweepEnd(); CARE.sel = null; SEEN.t = 0; J.goal = null; } }

@@ -34,22 +34,27 @@
   function draw() {
     var cols = []; ALL.forEach(function (x) { if (x.c && cols.indexOf(x.c) < 0) cols.push(x.c); }); if (COL && cols.indexOf(COL) < 0) cols.unshift(COL);
     $('#cols').innerHTML = '<button data-c="" aria-pressed="' + !COL + '">' + esc(say('ALL')) + '</button>' + cols.map(function (c) { return '<button data-c="' + esc(c) + '" aria-pressed="' + (c === COL) + '">' + esc(c) + '</button>'; }).join('') + '<button data-c="+" aria-label="A new collection">+</button>';
-    $('#list').innerHTML = seen().map(function (x, i) { return '<li><button class="it ' + x.k + '" data-i="' + i + '">' + (x.k === 'pic' ? '<img src="' + x.src + '" alt="" loading="lazy">' : '<p>' + esc(x.t) + '</p>') + '<small>' + esc(day(x.at).toUpperCase()) + (x.c && !COL ? ' · ' + esc(x.c) : '') + '</small></button></li>'; }).join('');
+    $('#list').innerHTML = seen().map(function (x, i) { return '<li><button class="it ' + x.k + '" data-i="' + i + '">' + (x.k === 'pic' ? '<img src="' + x.src + '" alt="" loading="lazy">' + (x.t ? '<p class="cap">' + esc(x.t) + '</p>' : '') : '<p>' + esc(x.t) + '</p>') + '<small>' + esc(day(x.at).toUpperCase()) + (x.c && !COL ? ' · ' + esc(x.c) : '') + '</small></button></li>'; }).join('');
   }
   /* one looked at whole: swipe or the arrow keys for the next; under it where it can go */
-  function look(i) { var L = seen(); if (i < 0 || i >= L.length) return; AT = i; var x = L[i], v = $('#view');
-    v.querySelector('.st').innerHTML = x.k === 'pic' ? '<img src="' + x.src + '" alt="">' : '<p>' + esc(x.t) + '</p>';
+  var ED = false;
+  function look(i) { var L = seen(); if (i < 0 || i >= L.length) return; AT = i; ED = false; var x = L[i], v = $('#view');
+    v.querySelector('.st').innerHTML = x.k === 'pic' ? '<figure><img src="' + x.src + '" alt="">' + (x.t ? '<figcaption>' + esc(x.t) + '</figcaption>' : '') + '</figure>' : '<p>' + esc(x.t) + '</p>';
     v.querySelector('.dt').textContent = day(x.at).toUpperCase() + (x.c ? ' · ' + x.c : '') + '   ' + (i + 1) + '/' + L.length;
     [].forEach.call(v.querySelectorAll('[data-go]'), function (b) { b.textContent = say(b.dataset.w); b.disabled = false; }); v.hidden = false; }
   function shut() { $('#view').hidden = true; AT = -1; }
   $('#list').addEventListener('click', function (e) { var b = e.target.closest('.it'); if (b) look(+b.dataset.i); });
   $('#view .x').addEventListener('click', shut);
-  addEventListener('keydown', function (e) { if ($('#view').hidden) return; if (e.key === 'Escape') shut(); if (e.key === 'ArrowRight') look(AT + 1); if (e.key === 'ArrowLeft') look(AT - 1); });
+  addEventListener('keydown', function (e) { if ($('#view').hidden || ED) return; if (e.key === 'Escape') shut(); if (e.key === 'ArrowRight') look(AT + 1); if (e.key === 'ArrowLeft') look(AT - 1); });
   (function () { var x0 = null, st = $('#view .st'); st.addEventListener('pointerdown', function (e) { x0 = e.clientX; });
-    st.addEventListener('pointerup', function (e) { if (x0 == null) return; var dx = e.clientX - x0; x0 = null; if (Math.abs(dx) > 50) look(AT + (dx < 0 ? 1 : -1)); }); })();
+    st.addEventListener('pointerup', function (e) { if (x0 == null || ED) return; var dx = e.clientX - x0; x0 = null; if (Math.abs(dx) > 50) look(AT + (dx < 0 ? 1 : -1)); }); })();
   /* sent on: the research board takes a picture or a note; design print and the portfolio take a picture */
   $('#view .go').addEventListener('click', function (e) { var b = e.target.closest('[data-go]'); if (!b) return; var x = seen()[AT]; if (!x) return; var to = b.dataset.go;
     if (to === 'del') { if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = say('DELETE') + '?'; return; } b.dataset.sure = ''; drop(x.id); var n = seen().length; if (!n) shut(); else look(Math.min(AT, n - 1)); return; }
+    /* EDIT: the words in place (a note's, or a photo's own line under it); pressed again, kept */
+    if (to === 'ed') { var st = $('#view .st');
+      if (!ED) { ED = true; st.innerHTML = (x.k === 'pic' ? '<figure><img src="' + x.src + '" alt="" style="max-height:30vh"></figure>' : '') + '<textarea maxlength="2000" aria-label="Words"></textarea>'; var ta = st.querySelector('textarea'); ta.value = x.t || ''; ta.focus(); b.textContent = say('SAVE'); return; }
+      var v = st.querySelector('textarea').value.trim().slice(0, 2000); if (x.k === 'txt' && !v) { look(AT); return; } x.t = v; open().then(function (d) { if (d) try { d.transaction('n', 'readwrite').objectStore('n').put(x); } catch (e2) { /* this visit */ } }); draw(); look(AT); return; }
     b.disabled = true;
     if (to === 'rb') { var q = get('da.rb.in', []); if (!Array.isArray(q)) q = []; (x.k === 'pic' ? asImg(x, 900).then(function (u) { return { id: 'nt:' + x.id, img: u, tall: 1 }; }) : Promise.resolve({ id: 'nt:' + x.id, n: x.t, place: x.c || '' })).then(function (o) {
         q.push(o); if (!put('da.rb.in', q.slice(-12))) { b.textContent = say('FULL'); return; } location.href = '/research#b'; }); return; }

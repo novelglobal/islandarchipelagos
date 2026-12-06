@@ -1945,9 +1945,11 @@ if (run('archi')) try {
 if (run('notice')) try {
   const ctx = await newCtx({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }); await wire(ctx); const page = await ctx.newPage(); watch(page, 'notice');
   await page.goto('https://oan.test/'); await page.waitForSelector('.hm-card[data-id="conifers"]', { timeout: 15000 }); await sleep(600);
-  const g = await page.evaluate(() => { const t = id => { const c = document.querySelector('.hm-card[data-id="' + id + '"]'); return c && c.closest('.hm-trio'); }, mk = document.querySelector('.hm-card[data-id="dev-mk-a"]'), tr = mk && mk.closest('.hm-trio');
-    return { both: !!t('noticings') && !!t('conifers'), sameNine: t('noticings') === t('species'), mkApart: !!tr && tr !== t('species'), mkFirst: !!tr && tr.querySelector('.hm-card') === mk }; });
-  check('the custom nine full: NOTICINGS and CONIFER LIST in it, and MAKE leads a second nine of its own', g.both && g.sameNine && g.mkApart && g.mkFirst, JSON.stringify(g));
+  const nine = () => page.evaluate(() => { const t = id => { const c = document.querySelector('.hm-card[data-id="' + id + '"]'); return c && c.closest('.hm-trio'); }, mk = document.querySelector('.hm-card[data-id="dev-mk-a"]'), sec = document.querySelector('.hm-trio.dv-nine');
+    return { both: !!t('noticings') && !!t('conifers'), sameNine: !!sec && t('noticings') === sec && t('species') === sec, mk: !!mk && mk.closest('.hm-trio') === sec, cards: sec ? sec.querySelectorAll('.hm-card').length : 0, nines: document.querySelectorAll('.hm-trio.dv-nine').length, next: !!(sec && sec.querySelector('.dv-nx:not([hidden])')), n: sec ? (sec.querySelector('.dv-n') || {}).textContent : '' }; });
+  const g = await nine(); await page.click('.dv-nine .dv-nx'); await page.waitForSelector('.dv-nine .hm-card[data-id="dev-mk-a"]', { timeout: 8000 }); const g2 = await nine();
+  check('the custom nine full: NOTICINGS and CONIFER LIST in it, and NEXT turns the same nine to the next, MAKE leading it', g.both && g.sameNine && !g.mk && g.cards === 9 && g.next && g.nines === 1 && g2.mk && g2.nines === 1 && /^2\//.test(g2.n), JSON.stringify({ g, g2 }));
+  await page.click('.dv-nine .dv-bk'); await page.waitForSelector('.dv-nine .hm-card[data-id="conifers"]', { timeout: 8000 });
   const backAt = async () => { await page.waitForURL(u => new URL(u).pathname === '/', { timeout: 8000 }); await page.waitForSelector('.hm-card[data-id="conifers"]', { timeout: 15000 }); await sleep(700);
     return page.evaluate(() => ({ y: Math.round(scrollY + (document.scrollingElement || document.documentElement).scrollTop * 0), top: Math.round(document.querySelector('.hm-card[data-id="species"]').closest('.hm-trio').getBoundingClientRect().top) })); };
   await page.evaluate(() => HOME.open('conifers')); await page.waitForURL(/\/conifers/, { timeout: 8000 }); await page.click('.back'); const b1 = await backAt();
@@ -2729,26 +2731,27 @@ for (const HD of [false, true]) if (run('home')) try {
       go.click(); await z(500); const on1 = !!w.__da.S.radio, g1 = go.textContent, held = q('#hm-sounds .sn-air').classList.contains('held');
       go.click(); await z(700); const on2 = !!w.__da.S.radio, g2 = go.textContent; q('#hm-sounds .sn-air').click(); await z(300); return { fr: true, on0, on1, on2, g0, g1, g2, held, gone: !document.querySelector('iframe.hm-air') }; });
     check(`home (${tag}): the radio on air pauses from the banner's SOUNDS and plays on again; ON AIR still lets it go`, ra.fr && ra.on0 && !ra.on1 && ra.on2 && ra.g0 === '❚❚' && ra.g1 === '▶' && ra.held && ra.g2 === '❚❚' && ra.gone, JSON.stringify(ra)); }
-  /* the reef's six tools stay; a use rests one (dimmed, its ring filling back) and it cannot be picked till full; a newcomer settles where let go;
-     the net sweeps litter; a water test lights the tools with work to do */
+  /* the reef's tools show only while there is work for them; a use rests one (dimmed, its ring filling back) and it cannot be picked till full; a newcomer settles where let go;
+     the net comes with litter and goes when it is swept; the water test comes with cloudy water and brings the oyster, which sinks and clears it */
   const rf = await page.evaluate(async () => { const z = ms => new Promise(r => setTimeout(r, ms)), q = s => document.querySelector(s), top = q('#hm-top'), cv = top.querySelector('canvas');
     const x0 = q('#hm-mine').getBoundingClientRect().left, s0 = q('#hm-snd').getBoundingClientRect().left; localStorage.removeItem('da.reef.up.v1');
     HOME.reef(true); await z(900); const vis = s => getComputedStyle(q(s)).display !== 'none', bar = { mine: vis('#hm-mine'), snd: vis('#hm-snd'), snork: q('#hm-snork').getBoundingClientRect().left - x0, sndAt: q('#hm-snd').getBoundingClientRect().left - s0, first: q('#hm-snork').classList.contains('first') };
-    q('#hm-snork').click(); await z(300); bar.up = !document.getElementById('hm').classList.contains('reef'); HOME.reef(true); await z(400); bar.once = !q('#hm-snork').classList.contains('first'); const C = HOME.care(), c = C.c; c.cool = {}; c.life = c.life.slice(0, 3); c.trash = []; c.algae.fan0 = 0.5;
+    q('#hm-snork').click(); await z(300); bar.up = !document.getElementById('hm').classList.contains('reef'); HOME.reef(true); await z(400); bar.once = !q('#hm-snork').classList.contains('first'); const C = HOME.care(), c = C.c; c.cool = {}; c.life = c.life.slice(0, 3); c.trash = []; c.cots = []; c.algae.fan0 = 0.5; c.murk = 0.5; c.wt = 0; c.oys = []; await z(1300);
     const tray = () => [...document.querySelectorAll('#hm-care [data-tool]')], btn = k => q('#hm-care [data-tool="' + k + '"]'), at = (x, y, t) => (HOME.J.x = -999, HOME.J.y = -999, top.dispatchEvent(new PointerEvent(t, { clientX: x, clientY: y, bubbles: true, pointerId: 7 })));
-    const r = cv.getBoundingClientRect(), out = { n: tray().length }; btn('seed').click(); await z(100); out.pick = btn('seed').getAttribute('aria-pressed');
+    const r = cv.getBoundingClientRect(), has = k => !!btn(k), out = { n: tray().map(b => b.dataset.tool).join() }; out.first = !has('net') && !has('oyster') && has('vial') && has('urchin') && has('seed'); btn('seed').click(); await z(100); out.pick = btn('seed').getAttribute('aria-pressed');
     const n0 = c.life.length; at(r.left + r.width * 0.5, r.top + C.sea * 0.6, 'pointerdown'); at(r.left + r.width * 0.5, r.top + C.sea * 0.6, 'pointerup'); await z(300);
     out.grew = c.life.length - n0; out.rest = btn('seed').classList.contains('rest') && btn('seed').getAttribute('aria-disabled') === 'true'; out.cd = +getComputedStyle(btn('seed')).getPropertyValue('--cd');
     btn('seed').click(); await z(100); out.still = btn('seed').getAttribute('aria-pressed');
-    c.trash.push([0.5, 1, 0]); await z(400); btn('net').click(); await z(100); const tp = C.tr[0] || [0, 0]; at(r.left + tp[0], r.top + tp[1], 'pointerdown'); at(r.left + tp[0], r.top + tp[1], 'pointerup'); await z(300);
-    out.swept = c.trash.length === 0 && btn('net').classList.contains('rest');
+    c.trash.push([0.5, 1, 0]); await z(1300); out.netIn = has('net'); btn('net').click(); await z(100); const tp = C.tr[0] || [0, 0]; at(r.left + tp[0], r.top + tp[1], 'pointerdown'); at(r.left + tp[0], r.top + tp[1], 'pointerup'); await z(300);
+    out.swept = c.trash.length === 0 && !has('net');
     btn('vial').click(); await z(100); at(r.left + r.width * 0.3, r.top + C.sea * 0.4, 'pointerdown'); at(r.left + r.width * 0.3, r.top + C.sea * 0.4, 'pointerup'); await z(1300);
-    out.want = tray().filter(b => b.classList.contains('want')).map(b => b.dataset.tool).join(); out.words = tray().every(b => !b.querySelector('b') && b.querySelector('.ct').textContent.length > 4);
+    out.want = tray().filter(b => b.classList.contains('want')).map(b => b.dataset.tool).join(); out.words = tray().every(b => !b.querySelector('b') && b.querySelector('.ct').textContent.length > 4); out.oyIn = has('oyster') && !has('vial');
+    const m0 = c.murk; btn('oyster').click(); await z(100); at(r.left + r.width * 0.6, r.top + C.sea * 0.7, 'pointerdown'); at(r.left + r.width * 0.6, r.top + C.sea * 0.7, 'pointerup'); await z(4500); out.oys = c.oys.length; out.clear = +(m0 - c.murk).toFixed(3);
     c.cool = {}; HOME.reef(false); await z(300); out.bar = bar; return out; });
   check(`home (${tag}): with the reef open the banner hides HOME and keeps the radio; the snorkel stands where HOME stood and nothing else moves; the first time down it breathes and lets bubbles up, and once used it stops`,
     !rf.bar.mine && rf.bar.snd && Math.abs(rf.bar.snork) < 2 && Math.abs(rf.bar.sndAt) < 2 && rf.bar.first && rf.bar.up && rf.bar.once, JSON.stringify(rf.bar));
-  check(`home (${tag}): the reef's six tools stay after a use, the used one resting (dimmed, its ring filling back) and not to be picked till full; a newcomer settles where let go, the net sweeps litter, a water test lights the tools with work to do, and no counts anywhere`,
-    rf.n === 6 && rf.pick === 'true' && rf.grew === 1 && rf.rest && rf.cd < 0.05 && rf.still === 'false' && rf.swept && /urchin/.test(rf.want) && rf.words, JSON.stringify(rf));
+  check(`home (${tag}): the reef shows a tool only while there is work for it, the used one resting (dimmed, its ring filling back) and not to be picked till full; a newcomer settles where let go; the net comes with litter and goes once it is swept; the water test comes with cloudy water, lights the tools with work to do and brings the oyster, which sinks and clears the water; no counts anywhere`,
+    rf.first && rf.pick === 'true' && rf.grew === 1 && rf.rest && rf.cd < 0.05 && rf.still === 'false' && rf.netIn && rf.swept && /urchin/.test(rf.want) && rf.words && rf.oyIn && rf.oys === 1 && rf.clear >= 0.03, JSON.stringify(rf));
   await page.screenshot({ path: path.join(SHOTS, `home-${tag}.png`) });
   await ctx.close();
 } catch (e) { results.push(`FAIL  section home: ${e.message.split('\n')[0]}`); }

@@ -181,22 +181,27 @@
   }
   /* the ghost switch, as large as the thing it turns: the island's basket one side, the ghost's bell the other, a rope between */
   .gbar { margin: 14px 0 18px; }
-  .gsw { width: 100%; display: grid; grid-template-columns: 64px 1fr 64px auto; align-items: center; gap: 14px; min-height: 84px; padding: 10px 22px 10px 14px; border: 1.5px solid var(--ink); border-radius: 16px; background: var(--card); color: var(--ink); transition: background .5s ease, border-color .4s ease, color .4s ease; }
+  .gsw { width: 100%; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 14px; min-height: 84px; padding: 10px 22px 10px 14px; border: 1.5px solid var(--ink); border-radius: 16px; background: var(--card); color: var(--ink); transition: background .5s ease, border-color .4s ease, color .4s ease; }
   .gsw .gi { display: block; height: 56px; transition: opacity .4s ease, transform .6s cubic-bezier(.2, .7, .2, 1); }
   .gsw .gi .pic { height: 100%; }
   .gsw .gg svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.1; stroke-linecap: round; stroke-linejoin: round; }
   .gsw .gt { position: relative; width: auto; height: 6px; border: 0; border-radius: 3px; opacity: .8; background: repeating-linear-gradient(-62deg, currentColor 0 1.4px, transparent 1.4px 5px); }
   .gsw .gt i { position: absolute; top: 50%; left: 0; width: 30px; height: 30px; margin: -15px 0 0; border-radius: 50%; border: 1.5px solid currentColor; background: var(--card); transition: left .55s cubic-bezier(.2, .7, .2, 1), background .4s ease; }
-  .gsw .gw { font-size: 13px; letter-spacing: .24em; }
-  .gsw .gg { opacity: .35; } .gsw .gr { opacity: 1; }
+  .gsw .gs { display: grid; justify-items: center; gap: 5px; min-width: 64px; transition: opacity .4s ease; }
+  .gsw .gw { font-size: 11px; letter-spacing: .22em; font-weight: 500; }
+  .gsw .gs-g, .gsw[aria-checked="true"] .gs-r { opacity: .4; } .gsw[aria-checked="true"] .gs-g { opacity: 1; }
+  /* the ghost: the island's bell drawn twice, a second faint and a little off, the strands dashed and fading out */
+  .gsw .gg .g2 path { stroke-dasharray: 1.4 1.6; opacity: .55; } .gsw .gg .gl { stroke-dasharray: 1.6 1.8; opacity: .7; }
+  .gsw .gg .g1:not(.gl) { fill: currentColor; fill-opacity: .08; }
+  .gline { margin: 8px 0 0; text-align: center; color: var(--mid); }
   .gsw[aria-checked="true"] { background: #1E1B2E; border-color: #1E1B2E; border-style: dashed; color: #E9E4F7; }
   .gsw[aria-checked="true"] .gt { background: repeating-linear-gradient(-62deg, currentColor 0 1.4px, transparent 1.4px 5px); }
   .gsw[aria-checked="true"] .gt i { transform: none; left: calc(100% - 30px); background: #E9E4F7; box-shadow: 0 0 18px rgba(200, 186, 255, .55); }
-  .gsw[aria-checked="true"] .gg { opacity: 1; animation: drift 6s ease-in-out infinite alternate; } .gsw[aria-checked="true"] .gr { opacity: .3; }
+  .gsw[aria-checked="true"] .gg { animation: drift 6s ease-in-out infinite alternate; }
   .gsw[aria-checked="true"] .sk path { stroke: #E9E4F7; }
   .gsw:hover, .gsw:focus-visible { border-color: var(--acc); outline: none; } .gsw[aria-checked="true"]:hover { border-color: #B7A9F0; }
   @keyframes drift { from { transform: translateY(2px); } to { transform: translateY(-4px); } }
-  @media (max-width: 420px) { .gsw { grid-template-columns: 44px 1fr 44px; padding: 10px 14px; min-height: 72px; } .gsw .gi { height: 40px; } .gsw .gw { grid-column: 1 / -1; justify-self: center; margin-top: -2px; } }
+  @media (max-width: 420px) { .gsw { padding: 10px 14px; min-height: 72px; gap: 10px; } .gsw .gs { min-width: 48px; } .gsw .gi { height: 40px; } }
   @media (prefers-reduced-motion: reduce) { .gsw[aria-checked="true"] .gg { animation: none; } .gsw .gt i { transition: none; } }
   .ghost { margin: 30px auto 0; max-width: 1040px; text-align: center; }
   .ghost .gline { max-width: 34em; margin: 0 auto 14px; }
@@ -215,8 +220,8 @@
   </section>
 
   <div class="ghost">
-    <p class="gline">A ghost island lets you build, design and print with a fantasy island. Ghost islands can be made real when parts are found.</p>
-    <div class="gbar"><button type="button" class="gsw" id="gsw" role="switch" aria-checked="false" title="Ghost island"><span class="gi gr" aria-hidden="true"><span class="pic" data-sk="basket"></span></span><span class="gt" aria-hidden="true"><i></i></span><span class="gi gg" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6.6 12.4V9.9C6.6 6.4 9 4 12 4s5.4 2.4 5.4 5.9v2.5z"/><path d="M7.6 12.4c0 2.9-.9 5.2-.5 7.9M10.6 12.4c0 3 .3 5.4-.2 8.1M13.4 12.4c0 3-.3 5.4.2 8.1M16.4 12.4c0 2.9.9 5.2.5 7.9"/></svg></span><span class="gw mono">ISLAND</span></button></div>
+    <div class="gbar"><button type="button" class="gsw" id="gsw" role="switch" aria-checked="false" aria-label="Ghost island"><span class="gs gs-r"><span class="gi gr" aria-hidden="true"><span class="pic" data-sk="basket"></span></span><b class="gw mono">ISLAND</b></span><span class="gt" aria-hidden="true"><i></i></span><span class="gs gs-g"><span class="gi gg" aria-hidden="true"><svg viewBox="0 0 24 24"><g class="g2"><path d="M7.6 12.9V10.4C7.6 6.9 10 4.5 13 4.5s5.4 2.4 5.4 5.9v2.5z"/></g><path class="g1" d="M6.6 12.4V9.9C6.6 6.4 9 4 12 4s5.4 2.4 5.4 5.9v2.5z"/><path class="g1 gl" d="M7.6 12.4c0 2.9-.9 5.2-.5 7.9M10.6 12.4c0 3 .3 5.4-.2 8.1M13.4 12.4c0 3-.3 5.4.2 8.1M16.4 12.4c0 2.9.9 5.2.5 7.9"/></svg></span><b class="gw mono">GHOST</b></span></button></div>
+    <p class="gline">No parts yet? A ghost island builds, designs and prints like a real one. Find the parts and make it real.</p>
     <div class="gbox" id="gbox" hidden>
       <div class="gkey" data-gkey></div>
     </div>

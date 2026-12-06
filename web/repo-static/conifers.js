@@ -191,6 +191,7 @@
   function shrink(im, n, q) { var s = Math.min(1, n / Math.max(im.naturalWidth, im.naturalHeight)), c = D.createElement('canvas'), w = Math.round(im.naturalWidth * s), h = Math.round(im.naturalHeight * s); c.width = w; c.height = h; c.getContext('2d').drawImage(im, 0, 0, w, h); return c.toDataURL('image/jpeg', q); }
   function addPhoto(l, f) { var u = URL.createObjectURL(f), im = new Image(); im.onload = function () { URL.revokeObjectURL(u); var src = shrink(im, 1400, 0.82), th = shrink(im, 160, 0.72); TH[l] = th; if (!GOT[l]) { GOT[l] = Date.now(); put('da.conifers.v1', GOT); }
       store().then(function (d) { if (d) try { var t = d.transaction(['t', 'p'], 'readwrite'); t.objectStore('t').put({ l: l, th: th }); t.objectStore('p').put({ l: l, src: src, at: Date.now() }); } catch (e) { /* this visit */ } }); draw(); }; im.src = u; }
+  function dropPhoto(l) { delete TH[l]; store().then(function (d) { if (d) try { var t = d.transaction(['t', 'p'], 'readwrite'); t.objectStore('t').delete(l); t.objectStore('p').delete(l); } catch (e) { /* gone for this visit */ } }); draw(); }
   var all = function () { return T.concat(MINE.filter(function (m) { return m && m[0]; }).map(function (m) { return [m[0], m[1] || '', '', '', '', 1]; })); };
   var day = function (t) { return new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }); };
   var wiki = function (l) { return 'https://en.wikipedia.org/wiki/' + encodeURIComponent(l.replace(/ /g, '_')); };
@@ -202,11 +203,12 @@
     $('#list').innerHTML = rows.map(function (t) { var g = GOT[t[0]], o = OPEN === t[0];
       return '<li class="tr' + (g ? ' got' : '') + (o ? ' open' : '') + '" data-l="' + esc(t[0]) + '"><button class="tick" aria-pressed="' + !!g + '" aria-label="' + esc(t[1] || t[0]) + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12.5l4 4 8-9"/></svg></button>' +
         '<button class="nm" aria-expanded="' + o + '"><b>' + esc(t[1] || t[0]) + '</b><i>' + esc(t[5] ? '' : t[0]) + '</i>' + (TH[t[0]] ? '<img class="th" src="' + TH[t[0]] + '" alt="">' : '<span>' + esc(t[3]) + '</span>') + '</button>' +
-        (o ? '<div class="more">' + (TH[t[0]] ? '<img class="ph" alt="" src="' + TH[t[0]] + '">' : '') + (t[4] ? '<p>' + esc(t[4]) + '</p>' : '') + '<small>' + [t[2], g ? day(g) : ''].filter(Boolean).map(esc).join(' · ') + '</small>' + (t[5] ? '' : '<a href="' + wiki(t[0]) + '" target="_blank" rel="noopener">WIKIPEDIA ↗</a>') + '<label class="pk">' + esc(say('PHOTO')) + '<input type="file" accept="image/*" hidden></label></div>' : '') + '</li>'; }).join('');
+        (o ? '<div class="more">' + (TH[t[0]] ? '<img class="ph" alt="" src="' + TH[t[0]] + '">' : '') + (t[4] ? '<p>' + esc(t[4]) + '</p>' : '') + '<small>' + [t[2], g ? day(g) : ''].filter(Boolean).map(esc).join(' · ') + '</small>' + (t[5] ? '' : '<a href="' + wiki(t[0]) + '" target="_blank" rel="noopener">WIKIPEDIA ↗</a>') + '<div class="acts"><label class="pk">' + esc(say('PHOTO')) + '<input type="file" accept="image/*" hidden></label>' + (TH[t[0]] ? '<button class="dl" type="button">' + esc(say('DELETE')) + '</button>' : '') + '</div></div>' : '') + '</li>'; }).join('');
   }
   $('#list').addEventListener('change', function (e) { var i = e.target.closest('.pk input'), li = i && i.closest('.tr'); if (li && i.files && i.files[0]) addPhoto(li.dataset.l, i.files[0]); });
   var drawn = draw; draw = function () { drawn(); var ph = OPEN && TH[OPEN] && D.querySelector('.open .ph'); if (ph) full(OPEN).then(function (u) { if (u && ph.isConnected) ph.src = u; }); };
   $('#list').addEventListener('click', function (e) { var li = e.target.closest('.tr'); if (!li) return; var l = li.dataset.l;
+    var dl = e.target.closest('.dl'); if (dl) { if (dl.dataset.sure !== '1') { dl.dataset.sure = '1'; dl.textContent = say('DELETE') + '?'; return; } dropPhoto(l); return; }
     if (e.target.closest('.tick')) { if (GOT[l]) delete GOT[l]; else { GOT[l] = Date.now(); if (navigator.vibrate) navigator.vibrate(8); } put('da.conifers.v1', GOT); draw(); return; }
     if (e.target.closest('.nm')) { OPEN = OPEN === l ? null : l; draw(); } });
   $('.seg').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; SHOW = b.dataset.s; draw(); });

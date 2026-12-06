@@ -227,7 +227,7 @@
     var nm = String(ISL.name || '').toUpperCase(), e = D.createElement('b'); e.textContent = nm;
     if (ISL.ghost) say('<span class="say mono">● ' + e.innerHTML + '</span><button type="button" class="act mono" data-gopen>OPEN</button>');
     else say('<span class="say mono">' + e.innerHTML + '</span><a class="act mono" href="/#keeper" target="_top" title="A ghost beside this island, for testing: on its home">TEST</a>'); }
-  function ghostDraw() { H.classList.toggle('ghost', GHOST); $('#gsw').setAttribute('aria-checked', String(GHOST)); $('#gbox').hidden = !GHOST; $('#gsw .gw').textContent = GHOST ? 'GHOST ISLAND' : 'ISLAND';
+  function ghostDraw() { H.classList.toggle('ghost', GHOST); $('#gsw').setAttribute('aria-checked', String(GHOST)); $('#gbox').hidden = !GHOST;
     $$('.way').forEach(function (w) { if (w.dataset.r == null) w.dataset.r = w.title; w.title = GHOST ? GW[w.dataset.go] : w.dataset.r; });
     $$('.hd > div[title]').forEach(function (p) { var s = p.closest('section'); if (p.dataset.r == null) p.dataset.r = p.title; p.title = GHOST && s ? GW[s.id] : p.dataset.r; });
     tray(); if (GHOST) gkey(); if (!$('#hardware').hidden) plates(($('.tabs [aria-selected="true"]') || { dataset: { tab: 'printers' } }).dataset.tab); }

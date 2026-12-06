@@ -556,9 +556,8 @@ html.hm-up #hm #hm-tk { display: inline-flex; }
 .sk-play .hm-in { flex-direction: row; align-items: flex-end; gap: 8px; padding: 5cqw; }
 .sk-play .hm-in > .hm-sp { flex: 0 0 0; }
 .sk-play .pl-t { flex: 1; margin: 0; font: 700 clamp(14px, 9cqw, 30px)/.95 'Poppins', Arial, sans-serif; letter-spacing: -.03em; color: var(--c-ink); text-wrap: balance; }
-.sk-play .pl-go { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--c-ink); color: var(--c-bg); }
-.sk-play .pl-go svg { width: 13px; height: 13px; fill: currentColor; stroke: none; }
-.sk-play:hover .pl-go { transform: scale(1.08); }
+/* the card itself is the button: no mark to press on it. Where the art stands centred, so does its name */
+.sk-play .pl-t.pl-c { text-align: center; }
 
 /* ISLAND: its own print, amber letters with a black offset, readable on any ground */
 .sk-kit .hm-t { color: #FFB000; -webkit-text-stroke: .018em #0A0A0A; text-shadow: .035em .035em 0 #0A0A0A; }
@@ -2131,11 +2130,11 @@ html.hm-night #hm .hm-note { background: #3B3736; color: #F4F2EE; }
 #hm .hm-i::before { content: ''; position: absolute; inset: -11px; border-radius: 50%; }
 #hm .hm-i.hm-i-nine::before { inset: -13px; }
 /* the nine's own cards: each its picture edge to edge, its name over it in the card's own ink */
-#hm .hm-card:is([data-id="species"], [data-id="bookclub"], [data-id="class"], [data-id^="crs-"], [data-id="wild"], [data-id="tape"], [data-id="dev-mk-a"]) .hm-pic { object-fit: cover; }
+#hm .hm-card:is([data-id="species"], [data-id="bookclub"], [data-id="class"], [data-id^="crs-"], [data-id="wild"], [data-id="tape"], [data-id="noticings"], [data-id="conifers"], [data-id="dev-mk-a"]) .hm-pic { object-fit: cover; }
 #hm .hm-card:is([data-id="species"], [data-id="class"], [data-id^="crs-"]) { --c-bg: #F4F1E8; --c-ink: #17191B; }
 #hm .hm-card:is([data-id="bookclub"], [data-id="wild"], [data-id="tape"]) { --c-bg: #0B0B0B; --c-ink: #F4F1E8; }
 #hm .hm-card[data-id="species"] { --c-bg: #0B0B0B; --c-ink: #F4F1E8; background: #1F3A2B; } #hm .hm-card[data-id="class"] { background: #F2D262; } #hm .hm-card[data-id^="crs-"] { background: #F6F5F0; } #hm .hm-card[data-id="dev-mk-a"] { --c-bg: #0B0B0B; --c-ink: #F1F4EE; background: #2F6B52; }
-#hm .hm-card[data-id="crs-sis"] { --c-bg: #0B0B0B; --c-ink: #F4F1E8; background: #0F3A3D; } #hm .hm-card[data-id="bookclub"] { --c-bg: #F4F1E8; --c-ink: #2A1650; background: #F1B3C8; } #hm .hm-card[data-id="tape"] { background: #0A1E1C; }
+#hm .hm-card[data-id="crs-sis"] { --c-bg: #0B0B0B; --c-ink: #F4F1E8; background: #17457F; } #hm .hm-card[data-id="bookclub"] { --c-bg: #F4F1E8; --c-ink: #2A1650; background: #F1B3C8; } #hm .hm-card[data-id="tape"] { background: #0A1E1C; }
 #hm .hm-card[data-id="crs-fai"] { --c-bg: #0B0B0B; --c-ink: #F4F1E8; background: #2E1A2C; }
 #hm .hm-card[data-id="noticings"] { --c-bg: #FBF8F1; --c-ink: #1B1914; background: #C8A97A; } #hm .hm-card[data-id="conifers"] { --c-bg: #DDE3DA; --c-ink: #14211A; background: #DDE3DA; }
 #hm .hm-card[data-id="wild"] .hm-art::after { content: ''; position: absolute; inset: 55% 0 0; z-index: 1; background: linear-gradient(transparent, rgba(0, 0, 0, .72)); pointer-events: none; }

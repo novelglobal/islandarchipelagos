@@ -47,6 +47,10 @@ ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; }
 #view .go button { height: 36px; padding: 0 14px; border-radius: 18px; border: 1px solid #F2EDE2; background: none; font: 500 11px Plex, ui-monospace, monospace; letter-spacing: .1em; cursor: pointer; }
 #view .go button[data-go="del"] { border-color: transparent; color: #A89F8E; }
 #view .go button:disabled { opacity: .5; }
+#view .st textarea { width: min(34em, 100%); height: min(60vh, 340px); padding: 18px 20px; border: 0; border-radius: 2px; background: var(--card); color: var(--ink); font: 500 16px/1.6 Plex, ui-monospace, monospace; resize: none; }
+#view .st figure { margin: 0; display: grid; gap: 10px; justify-items: center; max-height: 100%; }
+#view .st figcaption, .it .cap { font: 500 13px/1.5 Plex, ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.it .cap { margin: 0; color: var(--ink); }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 </style>
 </head>
@@ -65,7 +69,7 @@ ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; }
 <section id="view" role="dialog" aria-modal="true" aria-label="Noticing" hidden>
   <button class="x" type="button" aria-label="Close">×</button>
   <div class="st"></div>
-  <div><p class="dt"></p><div class="go"><button data-go="rb" data-w="RESEARCH">RESEARCH</button><button data-go="dp" data-w="DESIGN PRINT">DESIGN PRINT</button><button data-go="pf" data-w="PORTFOLIO">PORTFOLIO</button><button data-go="del" data-w="DELETE">DELETE</button></div></div>
+  <div><p class="dt"></p><div class="go"><button data-go="rb" data-w="RESEARCH">RESEARCH</button><button data-go="dp" data-w="DESIGN PRINT">DESIGN PRINT</button><button data-go="pf" data-w="PORTFOLIO">PORTFOLIO</button><button data-go="ed" data-w="EDIT">EDIT</button><button data-go="del" data-w="DELETE">DELETE</button></div></div>
 </section>
 <script src="noticings.js"></script>
 </body>
