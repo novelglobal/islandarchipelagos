@@ -321,7 +321,7 @@
      which the TM-T88V never took) is let go; grey: true lets rows with greys go as greys (only a slip made for them: elsewhere a
      soft edge is not a grey, and every row goes one-bit). steps: [{ y, speed, parts, order }] a change from row y down.
      Rows of black and paper alone go as one-bit raster (GS v 0, 255 rows a time); rows with a grey in them as multi-tone graphics (GS ( L:
-     four one-bit layers, together the sixteen greys, up to 400 rows a time, then printed) */
+     four one-bit layers, together the sixteen greys, as many rows as one command carries, then printed) */
   T.raster = function (cv, o, steps) { o = o && typeof o === 'object' ? o : {};
     var W = cv.width, H = cv.height, bw = W >> 3, d = cv.getContext('2d').getImageData(0, 0, W, H).data, out = [0x1B, 0x40], y, x, p, v, xb, bit;
     var spd = function (s) { s = Math.round(+s || 0); return s >= 1 && s <= 13 ? s : 0; }, prt = function (s) { s = +s; return s === 1 || s === 2 || s === 4 ? s : 0; }, now = { speed: 0, parts: 0 };
@@ -332,7 +332,11 @@
     /* which rows hold a grey; a short run of black-and-paper rows between greys goes with them */
     var g = new Uint8Array(H); if (o.grey) for (y = 0; y < H; y++) for (x = 0, p = y * W * 4; x < W; x++, p += 4) { v = d[p]; if (v > 8 && v < 247) { g[y] = 1; break; } }
     for (y = 0; y < H;) { if (g[y]) { y++; continue; } var e = y; while (e < H && !g[e]) e++; if (y > 0 && e < H && e - y < 24) for (var q = y; q < e; q++) g[q] = 1; y = e; }
-    for (var a = 0; a < H;) { var grey = g[a], lim = grey ? 400 : 255, b = a + 1; while (b < H && g[b] === grey && !cut[b] && b - a < lim) b++;
+    /* a grey band is printed only once all of it is in, so the paper stops between bands and a faint line can show there: bands are
+       made as tall as one command carries, and one that must end ends on a row of bare paper (the gap between pictures) where it can */
+    var white = function (yy) { for (var xx = 0, pp = yy * W * 4; xx < W; xx++, pp += 4) if (d[pp] < 247) return false; return true; }, glim = Math.max(255, Math.min(1000, Math.floor(65500 / Math.max(1, bw))));
+    for (var a = 0; a < H;) { var grey = g[a], lim = grey ? glim : 255, b = a + 1; while (b < H && g[b] === grey && !cut[b] && b - a < lim) b++;
+      if (grey && b < H && g[b] === grey && !cut[b]) for (var wy = b - 1; wy > a + 60; wy--) if (white(wy)) { b = wy + 1; break; }
       var s = at(a), h = b - a; tell(s);
       if (!grey) { out.push(0x1D, 0x76, 0x30, 0x00, bw & 0xFF, bw >> 8, h & 0xFF, h >> 8);
         for (y = a; y < b; y++) for (xb = 0; xb < bw; xb++) { v = 0; for (bit = 0; bit < 8; bit++) if (d[(y * W + xb * 8 + bit) * 4] < 128) v |= 0x80 >> bit; out.push(v); } }
