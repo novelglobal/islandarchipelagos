@@ -621,7 +621,7 @@
     tr.addEventListener('touchend', function (e) { if (e.touches.length < 2) d0 = 0; }, { passive: true });
     wall.querySelector('.wl-op').addEventListener('click', function (e) { var b = e.target.closest('[data-wl]'); if (!b) return; var k = b.dataset.wl, a = wallArt()[+((wlFig() || {}).dataset || {}).k || 0] || {}, msg = wall.querySelector('.wl-msg');
       if (k === 'save') return; e.preventDefault();
-      if (k === 'print') { msg.textContent = 'Sending'; ((NG && NG.printAgain) ? NG.printAgain(a.src, a.name) : Promise.reject(new Error('none'))).then(function (st) { msg.textContent = st === 'queued' ? 'Printing' : 'Waiting for a printer'; }, function (e) { msg.textContent = e && e.wait ? 'Wait ' + e.wait + 's' : 'No printer nearby'; }); }
+      if (k === 'print') { if (WL.busy) return; WL.busy = 1; setTimeout(function () { WL.busy = 0; }, 4000); msg.textContent = 'Sending'; ((NG && NG.printAgain) ? NG.printAgain(a.src, a.name) : Promise.reject(new Error('none'))).then(function (st) { msg.textContent = st === 'queued' ? 'Printing' : 'Waiting for a printer'; }, function (e) { msg.textContent = e && e.wait ? 'Wait ' + e.wait + 's' : 'No printer nearby'; }); }
       if (k === 'play' && a.play) { if (WL.au) { wlStop(); return; } WL.au = new Audio(a.play); WL.au.play().catch(function () { wlStop(); }); WL.au.onended = wlStop; b.textContent = 'STOP'; } });
   }
   function logosOf(c) { var l = c.logos || []; if (!l.length) return '';
