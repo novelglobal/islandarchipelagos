@@ -1142,16 +1142,21 @@
     (j.heroes || []).forEach(function (p) { var o = card(p); if (!o || bigs.some(function (b) { return b.id === o.id; })) return; o.g = ''; o.dvBig = 1; o.size = 'full'; bigs.push(o); });
     /* the first made card stands first only where it is not already a card of its own: learnt from the first page, and the pages counted again */
     if (F != null && !DEV.pg && head.length !== F) { DEV.F0 = head.length; devLoad(); return; }
+    /* with nothing made yet, this phone's cards fill the first nine */
+    if (!DEV.pg && (DEV.total > 0) !== (DEV.np !== false)) { DEV.np = DEV.total > 0; devLoad(); return; }
     add = head.concat(loc.filter(function (o) { return !byId(o.id); }), add).slice(0, 9);
     DEV.more = DEV.pg + 1 < devPages();
     if (add.length < 9) for (var k = 0; add.length < 9; k++) add.push({ id: 'dev-mk-' + (k ? k : 'a'), g: 'dev', size: 'small', title: 'MAKE', skin: 'slot', opens: 'bench', mode: 'live', island: '', art: 'slot', pic: k ? '' : 'cards/make.svg', motion: 'shadow', where: [-37.8136, 144.9631] });
     CARDS.splice.apply(CARDS, [at, 0].concat(add)); if (bigs.length) { var s0 = -1; CARDS.forEach(function (c, i) { if (s0 < 0 && c.g === 'soon') s0 = i; }); CARDS.splice.apply(CARDS, [s0 < 0 ? at : s0, 0].concat(bigs)); } applyCards(''); }
   /* the page asked for: what of the first made card and this phone's cards falls on it, the makers' own after them */
-  function devLoad() { var loc = devLocals(), all = !DEV.q && !DEV.sh && !DEV.isle, F = all ? DEV.F0 || 0 : 0, HL = F + loc.length, st = DEV.pg * 9, my = ++DEV.t; DEV.HL = HL;
-    var mine = loc.slice(Math.max(0, st - F), Math.max(0, st + 9 - F)), hn = Math.max(0, Math.min(HL, st + 9) - st), r = 9 - hn, off = Math.max(0, st - HL);
+  /* the page asked for. The first nine keeps one place for a made card while there are any (the first made, or the first starred), so the
+     showcase shows from the start; this phone's cards past that lead the next nine, and the makers' own follow them, nine at a time */
+  function devLoad() { var loc = devLocals(), L = loc.length, all = !DEV.q && !DEV.sh && !DEV.isle, F = all ? DEV.F0 || 0 : 0, my = ++DEV.t; DEV.HL = F + L;
+    var K = Math.min(L, DEV.np === false ? 9 - F : 8), r0 = Math.max(0, 9 - F - K), st = (DEV.pg - 1) * 9, mine, r, off;
+    if (!DEV.pg) { mine = loc.slice(0, K); r = r0; off = 0; } else { mine = loc.slice(K + st, K + st + 9); r = 9 - mine.length; off = r0 + Math.max(0, st - (L - K)); }
     var u = '/api/plays?o=' + DEV.o + '&pg=' + DEV.pg + '&n=' + Math.max(1, r) + '&off=' + off + (DEV.q ? '&q=' + encodeURIComponent(DEV.q) : '') + (DEV.sh ? '&sh=' + encodeURIComponent(DEV.sh) : '') + (DEV.isle ? '&isle=' + encodeURIComponent(DEV.isle) : '') + (store.get('da.who', '') ? '&who=' + encodeURIComponent(store.get('da.who', '')) : '');
-    var fit = function (j) { j = j || {}; var pl = (j.plays || []).filter(function (p) { return !p.first || st === 0; }), fr = pl.filter(function (p) { return p.first; }), rest = pl.filter(function (p) { return !p.first; }).slice(0, r); j.plays = fr.concat(rest); return j; };
-    fetch(u).then(function (r0) { return r0.ok ? r0.json() : { plays: [] }; }).then(function (j) { if (my === DEV.t) playCards(fit(j), mine, all ? F : null); }).catch(function () { if (my === DEV.t) playCards({}, mine); }); }
+    var fit = function (j) { j = j || {}; var pl = (j.plays || []).filter(function (p) { return !p.first || !DEV.pg; }), fr = pl.filter(function (p) { return p.first; }), rest = pl.filter(function (p) { return !p.first; }).slice(0, r); j.plays = fr.concat(rest); return j; };
+    fetch(u).then(function (r1) { return r1.ok ? r1.json() : { plays: [] }; }).then(function (j) { if (my === DEV.t) playCards(fit(j), mine, all ? F : null); }).catch(function () { if (my === DEV.t) playCards({}, mine); }); }
   var devPages = function () { return Math.max(1, Math.ceil(((DEV.HL || 0) + DEV.total + 1) / 9)); };
   function devBar() { var d0 = CARDS.filter(function (c) { return c.g === 'dev'; })[0], f = d0 && col.querySelector('.hm-card[data-id="' + d0.id + '"]'), sec = f && f.closest('.hm-trio'); if (!sec) return;
     var nv = D.createElement('nav'); nv.className = 'dv-bar'; nv.setAttribute('aria-label', 'Showcase'); var pgs = devPages(), grp = DEV.shelves.length || DEV.isles.length;
