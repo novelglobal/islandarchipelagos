@@ -110,7 +110,8 @@
   /* the toggle's word, as the approval page changed it (EVERY LINE) */
   var SAY_GHOST = 'GHOST';
   function envDraw() { var g = D.getElementById('hm-env'); if (!g) return; g.hidden = !ENVI; if (!ENVI) return; var b = g.querySelectorAll('button');
-    b[1].textContent = ENVI.ghost === false ? String(ENVI.name || ENVI.id).toUpperCase() : SAY_GHOST; b[0].setAttribute('aria-pressed', String(ENV !== 'isle')); b[1].setAttribute('aria-pressed', String(ENV === 'isle')); }
+    var nm = ENVI.ghost === false ? String(ENVI.name || ENVI.id).toUpperCase() : SAY_GHOST; b[1].setAttribute('aria-label', nm); b[1].title = nm; b[1].classList.toggle('ghost', ENVI.ghost !== false);
+    b[0].setAttribute('aria-pressed', String(ENV !== 'isle')); b[1].setAttribute('aria-pressed', String(ENV === 'isle')); }
   function envGo(e) { ENV = e === 'isle' && ENVI ? 'isle' : 'ng'; store.set('da.hm.env', ENV); MINE = store.get(mineKey(), null); IH = ENV === 'isle' ? ENVI.home || null : null; applyCards(null); envDraw(); }
   function envKeep(o) { if (!o) { store.set('da.hm.isle', null); ENVI = store.get('da.hm.visit', null); if (ENV === 'isle' && !ENVI) envGo('ng'); envDraw(); return; }
     if (store.get('da.hm.visit', null)) store.set('da.hm.visit', null);
@@ -562,11 +563,14 @@
     grain(g, w, h, Math.round(w * h / 70), n === 0 || n === 5 ? 'rgba(255,255,255,.07)' : 'rgba(0,0,0,.09)', 210 + n); };
 
   /* ───────── the page ───────── */
+  /* an island's home: the Irukandji's bell and its four lines, nothing more */
+  var BELL = '<svg class="hm-bell" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 12.4V9.9C6.6 6.4 9 4 12 4s5.4 2.4 5.4 5.9v2.5z"/><path d="M7.6 12.4c0 2.9-.9 5.2-.5 7.9M10.6 12.4c0 3 .3 5.4-.2 8.1M13.4 12.4c0 3-.3 5.4.2 8.1M16.4 12.4c0 2.9.9 5.2.5 7.9"/></svg>';
   var SNORKEL = '<svg viewBox="0 0 24 24"><path d="M3 10.5c0-1.4 1.1-2.5 2.5-2.5h7c1.4 0 2.5 1.1 2.5 2.5v1c0 1.4-1.1 2.5-2.5 2.5H11l-1.5-1.6L8 14H5.5C4.1 14 3 12.9 3 11.5z"/><path d="M18.5 3v11.5a4.5 4.5 0 0 1-4.5 4.5h-3"/></svg>';
   var root = D.createElement('div'); root.id = 'hm';
-  root.innerHTML = '<header id="hm-top" aria-label="The sea" aria-expanded="false"><canvas aria-hidden="true"></canvas><nav>' +
+  root.innerHTML = '<header id="hm-top" aria-label="The sea" aria-expanded="false"><canvas aria-hidden="true"></canvas>' +
+    /* which home: novel.global's mark or the island's bell (a ghost's in pencil), small in the middle of the bar; their words only for a reader */
+    '<div id="hm-env" role="group" aria-label="Which home" hidden><button type="button" data-env="ng" aria-label="NOVEL.GLOBAL" title="novel.global">' + MARK + '</button><button type="button" data-env="isle" aria-label="GHOST">' + BELL + '</button></div><nav>' +
     '<button id="hm-snork" aria-label="Back up to the surface" hidden>' + SNORKEL + '</button>' +
-    '<div id="hm-env" role="group" aria-label="Which home" hidden><button type="button" data-env="ng" title="novel.global as everyone sees it">NOVEL.GLOBAL</button><button type="button" data-env="isle" title="Your island’s own home"></button></div>' +
     '<button id="hm-mine" aria-label="Home" aria-pressed="false" title="Your home: your code, your pass, your cards"><svg viewBox="0 0 24 24"><path d="M5 7h9M5 12h14M5 17h6"/><circle cx="17" cy="7" r="1.6"/><circle cx="14" cy="17" r="1.6"/></svg></button>' + '<button id="hm-snd" aria-label="Sounds" title="Sounds" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M5 6v12M9.5 9v6M14 4v16M18.5 8v8"/></svg><i class="led"></i></button>' + '<button id="hm-theme" aria-label="Light or dark" title="Light or dark"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" class="f"/></svg></button></nav><div id="hm-care" role="toolbar" aria-label="Care for the reef" hidden></div></header><canvas id="hm-jf" aria-hidden="true"></canvas>' +
     '<main id="hm-col">' + colHTML() + '</main><nav class="hm-dots" aria-hidden="true"></nav>' +
     '<section id="hm-x" role="dialog" aria-modal="true" aria-label=""><header><button class="hm-back" aria-label="Back"></button></header><div class="hm-body"></div></section>' +
@@ -687,7 +691,7 @@
   function idleWatch() { if (!('IntersectionObserver' in window)) { $$('.hm-pics img[data-src]', col).forEach(function (im) { im.src = im.dataset.src; im.removeAttribute('data-src'); }); return; } if (IDLE) IDLE.disconnect(); if (WAKE) WAKE.disconnect();
     WAKE = new IntersectionObserver(function (es) { es.forEach(function (e) { if (!e.isIntersecting) return; var bx = e.target.querySelector('.hm-pics'); if (bx && bx._wake) { bx._wake.splice(0).forEach(function (f) { f(); }); } }); }, { threshold: 0.2 }); IDLE = new IntersectionObserver(function (es) { es.forEach(function (e) { e.target.classList.toggle('hm-idle', !e.isIntersecting); }); }, { rootMargin: '120px 0px' }); $$('.hm-card', col).forEach(function (c) { IDLE.observe(c); WAKE.observe(c); }); }
   idleWatch(); wxCard();
-  fetch('/api/settings').then(function (r) { return r.ok ? r.json() : {}; }).then(function (j) { try { var sy = j.say ? JSON.parse(j.say) : {}; if (sy && sy.GHOST) { SAY_GHOST = String(sy.GHOST); envDraw(); } } catch (e) { /* as built */ } if (j.noteK) ethLink(j.noteK); if (IH && IH.label && IH.label.on !== false) labelShow(JSON.stringify(isleLabel())); else if (j.label && !(ENV === 'isle' && ENVI)) labelShow(j.label); if (j.notes) noteSet(j.notes); if (j.opener) introCopy(j.opener); if (j.photos) { photoLinks(j.photos); var rr = col.querySelector('.rb-refs'); if (rr) rr.outerHTML = refs(); } CARDS_TXT = j.cards || ''; if (CARDS_TXT) applyCards(CARDS_TXT); EVT = j.events || ''; $$('.sk-wx[data-id="events"]', col).forEach(function (el) { cartFace(el, 'events'); }); RS.scrap = j.buoyScrap !== false; RS.drawn = false;
+  fetch('/api/settings').then(function (r) { return r.ok ? r.json() : {}; }).then(function (j) { try { var sy = j.say ? JSON.parse(j.say) : {}; if (sy && sy.GHOST) { SAY_GHOST = String(sy.GHOST); envDraw(); } for (var ck in CARE_SAY) if (sy && sy[CARE_SAY[ck]]) CARE_SAY[ck] = String(sy[CARE_SAY[ck]]); } catch (e) { /* as built */ } if (j.noteK) ethLink(j.noteK); if (IH && IH.label && IH.label.on !== false) labelShow(JSON.stringify(isleLabel())); else if (j.label && !(ENV === 'isle' && ENVI)) labelShow(j.label); if (j.notes) noteSet(j.notes); if (j.opener) introCopy(j.opener); if (j.photos) { photoLinks(j.photos); var rr = col.querySelector('.rb-refs'); if (rr) rr.outerHTML = refs(); } CARDS_TXT = j.cards || ''; if (CARDS_TXT) applyCards(CARDS_TXT); EVT = j.events || ''; $$('.sk-wx[data-id="events"]', col).forEach(function (el) { cartFace(el, 'events'); }); RS.scrap = j.buoyScrap !== false; RS.drawn = false;
     var o2 = { talk: j.smallTalk === true, find: j.smallFind === true, one: j.oneIsland !== false, stamp: j.jellyStamp === true, carts: j.cartridges === true }, re = o2.talk !== OPT.talk || o2.find !== OPT.find || o2.one !== OPT.one || o2.carts !== OPT.carts; OPT = o2; if (re) applyCards(null); }).catch(function () { /* the cards as they started */ });
 
   /* a label-maker strip: each letter pressed a little off its line */
@@ -1382,7 +1386,7 @@
   var sndArt = function (a) { return a && a.art ? '<img class="sn-art" alt="" src="' + esc(a.art) + '">' : '<i class="sn-art' + (a && a.v === 'wish' ? ' w' : '') + '"></i>'; };
   function sndDraw() { if (!SND.el) return; var nw = sndNow(), on = sndOn() || AIR.on, el = SND.el, nino = col.querySelector('.rd-nino'), al = LB ? LB.albums() : [], ab = sndAlb();
     $('#hm-snd').classList.toggle('on', on || AIR.on || !!RS.nino);
-    el.querySelector('.sn-air').classList.toggle('on', AIR.on); el.querySelector('.sn-air small').textContent = AIR.on ? 'ON AIR' : 'TUNE IN';
+    el.querySelector('.sn-air').classList.toggle('on', AIR.on); el.querySelector('.sn-air').classList.toggle('held', AIR.on && !!AIR.held.snd); el.querySelector('.sn-air small').textContent = AIR.on ? 'ON AIR' : 'TUNE IN';
     el.querySelector('.sn-sea').classList.toggle('on', !!RS.nino); el.querySelector('.sn-sea').hidden = !nino || away; el.querySelector('.sn-sea small').textContent = RS.nino ? 'ON' : 'OFF';
     el.querySelector('.sn-mx').classList.toggle('on', SND.mix); el.querySelector('.sn-mx small').textContent = SND.mix ? Object.keys(SND.pick).filter(function (k) { return SND.pick[k]; }).length + ' IN' : 'TAPE';
     el.classList.toggle('playing', on); el.querySelector('.sn-ttl').textContent = nw.live || nw.held ? nw.n : AW && AW.state().has ? AW.title() : on ? (AW && AW.on() && AW.title()) || (AIR.on ? 'RADIO' : 'SOUND') : al.length ? 'LISTEN' : 'EMPTY';
@@ -1390,7 +1394,7 @@
     kb.innerHTML = sndArt(ab) + '<span>' + esc(ab ? ab.n : '—') + '</span><i>' + (ab ? ab.tracks.length : 0) + '</i><b aria-hidden="true">' + (SND.ad ? '▴' : '▾') + '</b>'; kb.setAttribute('aria-expanded', String(SND.ad)); kb.hidden = !al.length;
     ad.hidden = !SND.ad; ad.innerHTML = al.map(function (a) { return '<li class="' + (ab && a.v === ab.v ? 'on' : '') + (nw.live && a.v === nw.v ? ' pl' : '') + '"><button data-sna="' + esc(a.v) + '">' + sndArt(a) + '<span>' + esc(a.n) + '</span><i>' + a.tracks.length + '</i></button>' +
       (a.tape ? '<button class="x" data-snx="' + esc(a.tape) + '" aria-label="Let this mixtape go">×</button>' : '') + '</li>'; }).join('');
-    var st0 = AW ? AW.state() : { on: false }; el.querySelector('[data-sn="go"]').textContent = st0.on || AIR.on || sndAura() ? '❚❚' : '▶'; el.classList.toggle('held', !!st0.has && !st0.on);
+    var st0 = AW ? AW.state() : { on: false }; el.querySelector('[data-sn="go"]').textContent = st0.on || (AIR.on && !AIR.held.snd) || sndAura() ? '❚❚' : '▶'; el.classList.toggle('held', !!st0.has && !st0.on);
     /* MIX lists every recording to pick from; otherwise the album's tracks */
     var mixA = SND.mix && LB ? LB.album('radio') : null, rows = SND.rows = SND.mix ? (mixA ? mixA.tracks : []) : ab ? ab.tracks : [], ol = el.querySelector('.sn-pl');
     ol.innerHTML = rows.length ? rows.map(function (r, i) { var pk = !!SND.pick[r.id], lit = (nw.live || nw.held) && ab && nw.v === ab.v && nw.id === r.id && !SND.mix;
@@ -1414,7 +1418,7 @@
         if (b.dataset.snp != null) { var i = +b.dataset.snp, r = SND.rows[i]; if (!r) return; if (SND.mix) { SND.pick[r.id] = !SND.pick[r.id]; beep(SND.pick[r.id] ? 990 : 660, 0.03); sndDraw(); return; }
           if (nw.live && ab && nw.v === ab.v && nw.id === r.id) sndStop(); else if (ab) sndPlay(ab.v, i); return; }
         var q = b.dataset.sn; if (q === 'rec') { b.closest('.none') && (sndOpen(false), xv.classList.contains('on') ? (shut(false), setTimeout(function () { open('radio'); }, 480)) : open('radio')); return; }
-        if (q === 'go') { var st = AW ? AW.state() : { has: false }; if (st.on || AIR.on || sndAura()) { if (st.on) AW.pause(); if (AIR.on) airSound(true, 'snd'); if (sndAura()) { try { AURA.hush(); } catch (e2) { /* none */ } } sndDraw(); return; } if (st.has || AIR.held.snd) { if (st.has) AW.resume(); airSound(false, 'snd'); sndDraw(); return; } } if (!ab) return; if (q === 'go') sndPlay(ab.v, nw.v === ab.v ? Math.max(0, nw.i) : 0); else if (nw.live || nw.v === ab.v) { LB.step(q === 'next' ? 1 : -1); } else sndPlay(ab.v, 0); });
+        if (q === 'go') { var st = AW ? AW.state() : { has: false }, airLive = AIR.on && !AIR.held.snd; if (st.on || airLive || sndAura()) { if (st.on) AW.pause(); if (airLive) airSound(true, 'snd'); if (sndAura()) { try { AURA.hush(); } catch (e2) { /* none */ } } sndDraw(); return; } if (st.has || AIR.held.snd) { if (st.has) AW.resume(); airSound(false, 'snd'); sndDraw(); return; } } if (!ab) return; if (q === 'go') sndPlay(ab.v, nw.v === ab.v ? Math.max(0, nw.i) : 0); else if (nw.live || nw.v === ab.v) { LB.step(q === 'next' ? 1 : -1); } else sndPlay(ab.v, 0); });
       el.querySelector('.sn-nm').addEventListener('keydown', function (e) { if (e.key === 'Enter') sndKeep(); }); }
     if (!SND.el) return; SND.el.hidden = !on; $('#hm-snd').setAttribute('aria-expanded', String(!!on)); if (on) { beep(1320, 0.03); sndDraw(); } }
   $('#hm-snd').addEventListener('click', function (e) { e.stopPropagation(); sndOpen(!SND.el || SND.el.hidden); });
@@ -2093,12 +2097,13 @@
   var hold = null, held = false;
   top.addEventListener('pointerdown', function (e) { if (e.target.closest('nav') || e.target.closest('#hm-care')) return; held = false; if (bellHit(e.clientX, e.clientY)) hold = setTimeout(function () { held = true; hold = null; J.blink = 0.4; quickPrint(); }, 650);
     else if (root.classList.contains('reef')) { var p = pt(e);
-      if (CARE.sel && careUse(p[0], p[1])) return;
+      if (CARE.sel && careUse(p[0], p[1])) { if (SW) try { top.setPointerCapture(e.pointerId); } catch (x) { /* none */ } return; }
       var pc = pieceAt(p[0], p[1]);
       if (pc) { HELD = { p: pc, x: p[0], y: p[1], sx: p[0], sy: p[1], t0: performance.now(), vx: 0, dx: pc.x - p[0], dy: (pc.fall ? pc.cy : pc.y) - p[1] }; pc.held = true; pc.fall = 0; try { top.setPointerCapture(e.pointerId); } catch (x) { /* none */ } return; }
       PT.x = p[0]; PT.y = p[1]; RIP.push({ x: p[0], y: p[1], r: 2, a: 0.8 }); beep(180 + Math.random() * 120, 0.08);
       J.goal = { x: p[0], y: p[1], t: performance.now() / 1000 }; snakeNudge(p[0], p[1]); if (BIO.live) bio(p[0], p[1], 18); } });
-  top.addEventListener('pointerup', function () { if (hold) { clearTimeout(hold); hold = null; }
+  top.addEventListener('pointercancel', function () { sweepEnd(); });
+  top.addEventListener('pointerup', function () { if (hold) { clearTimeout(hold); hold = null; } sweepEnd();
     if (!HELD) return; var pc = HELD.p, moved = Math.hypot(HELD.x - HELD.sx, HELD.y - HELD.sy), quick = performance.now() - HELD.t0 < 380; pc.held = false;
     if (moved < 8 && quick) { HELD = null; touchPiece(pc); return; }
     var nx = Math.max(12, Math.min(REEF.w - 12, HELD.x + HELD.dx)), ny = HELD.y + HELD.dy, hi = REEF.sea + REEF.s * 0.06; pc.x = nx; pc.cy = ny;
@@ -2270,42 +2275,85 @@
       var b = f.tr.slice(-6); g.strokeStyle = 'rgba(200,255,150,.95)'; g.lineWidth = 1.6; g.beginPath(); b.forEach(function (q, i) { g[i ? 'lineTo' : 'moveTo'](q[0], q[1]); }); g.lineTo(x, y); g.stroke(); });
     g.restore(); }
 
-  /* ───────── caring for the reef: slow needs on a real clock (litter settling, crown-of-thorns on the coral, algae over it, the water
-     clouding), and the tools to meet them, one earned for each card opened in a day, a word said, a print. Kept on this phone ───────── */
+  /* ───────── the reef after the heat: its coral bleached and dead (Hughes et al. 2018, doi:10.1038/s41586-018-0041-2), turf algae on every
+     dead skeleton (Diaz-Pulido & McCook 2002, doi:10.3354/meps232115), and what moves in, not coral again but sponges, soft corals,
+     seaweeds, anemones (Norström et al. 2009, doi:10.3354/meps07815; Bell et al. 2013, doi:10.1111/gcb.12212) and corals bred for heat
+     (van Oppen et al. 2015, doi:10.1073/pnas.1422301112). Left alone, one kind takes over and holds; tending keeps many kinds. Slow needs
+     on a real clock (litter settling, crown-of-thorns, turf, the water clouding) and six tools always to hand, each resting a few minutes
+     after a use while a ring round it fills back. A card opened, a word said or a print readies its tool at once, once a day. Kept on this phone ───────── */
   var TOOLS = [['net', 'A litter net', '<path d="M5 3l7 7M12 10c3-1 6 0 7 3s-1 7-5 7-6-3-5-6"/><path d="M10 13l6 5M13 11l3 7M9.5 16l7-2"/>'],
     ['pick', 'Crown-of-thorns tongs', '<path d="M6 21l7-9M10 21l5-9"/><path d="M13 12l3-7M15 12l4-6"/><circle cx="17" cy="5" r="1.5"/>'],
     ['urchin', 'An urchin to graze the algae', '<circle cx="12" cy="13" r="4"/><path d="M12 9V4M12 17v4M8 13H3M16 13h5M9 10L5.5 6.5M15 10l3.5-3.5M9 16l-3.5 3.5M15 16l3.5 3.5"/>'],
-    ['vial', 'A water test', '<path d="M9 3h6M10 3v13a2 2 0 0 0 4 0V3"/><path d="M10 11h4"/>'],
-    ['oyster', 'An oyster to filter the water', '<path d="M4 14c0-5 4-9 9-9 4 0 7 3 7 6 0 5-6 8-11 8-3 0-5-2-5-5z"/><path d="M8 13c2-3 5-4 8-3M9 16c2-1 4-1 6 0"/>']];
-  var GIVE = { radio: 'vial', research: 'vial', wish: 'pick', zine: 'net', kit: 'net', portfolio: 'oyster', space: 'urchin', talk: 'urchin', print: 'oyster' };
+    ['oyster', 'An oyster to filter the water', '<path d="M4 14c0-5 4-9 9-9 4 0 7 3 7 6 0 5-6 8-11 8-3 0-5-2-5-5z"/><path d="M8 13c2-3 5-4 8-3M9 16c2-1 4-1 6 0"/>'],
+    ['seed', 'A newcomer to settle', '<path d="M12 21v-8"/><path d="M12 13c0-3.6-2.6-6-6.5-6 0 3.6 2.6 6 6.5 6zM12 15.5c0-3 2.1-5 5.5-5 0 3-2.1 5-5.5 5z"/><path d="M8 21h8"/>'],
+    ['vial', 'A water test', '<path d="M9 3h6M10 3v13a2 2 0 0 0 4 0V3"/><path d="M10 11h4"/>']];
+  var CD_MIN = { net: 5, pick: 8, urchin: 6, oyster: 10, seed: 8, vial: 5 };
+  var GIVE = { radio: 'vial', research: 'vial', wish: 'pick', zine: 'net', kit: 'net', portfolio: 'oyster', space: 'urchin', talk: 'urchin', print: 'seed' };
+  /* the newcomers: a coral bred for heat, a sponge, a soft coral, a seaweed, a seagrass, an anemone; each its own colour by day and by night */
+  var KINDS = ['heat', 'sponge', 'soft', 'weed', 'grass', 'anem'], KC = { heat: ['#E2C46E', '#F4DC9A'], sponge: ['#B597D6', '#D6C2FF'], soft: ['#E9A4C0', '#F7BEDA'], weed: ['#98AE55', '#BCD47E'], grass: ['#79B98A', '#A3E0AE'], anem: ['#86CBBE', '#B2EDE3'] },
+    KH = { heat: 0.2, sponge: 0.15, soft: 0.16, weed: 0.3, grass: 0.11, anem: 0.1 }, LIFE_MAX = 12;
   var CARE = (function () { var c = store.get('da.reef.care.v1', null) || {}; c.at = c.at || Date.now(); c.trash = c.trash || []; c.cots = c.cots || []; c.algae = c.algae || {}; c.murk = c.murk || 0;
-    c.items = c.items || { net: 1 }; c.got = c.got || {}; c.oys = c.oys || []; c.acc = c.acc || { t: 0.6, c: 0.3 }; c.sel = null; return c; })();
-  var NIB = [], VIAL = null;
-  function careSave() { var o = {}; for (var k in CARE) if (k !== 'sel' && k !== 'tk') o[k] = CARE[k]; store.set('da.reef.care.v1', o); }
+    delete c.items; c.cool = c.cool || {}; c.got = c.got || {}; c.oys = c.oys || []; c.acc = c.acc || { t: 0.6, c: 0.3 }; c.acc.s = c.acc.s || 0;
+    if (KINDS.indexOf(c.wild) < 0) c.wild = KINDS[1 + Math.floor(Math.random() * (KINDS.length - 1))];
+    if (!c.life) c.life = [[0.3, 0.7, 1 + Math.floor(Math.random() * 9998), c.wild], [0.71, 0.45, 1 + Math.floor(Math.random() * 9998), c.wild]];
+    c.sel = null; return c; })();
+  var NIB = [], VIAL = null, SW = null, LIFT = [], MOTE = [], PLD = [], SEEN = { t: 0 }, SCH = null, SCHN = 0, CARE_TMP = { sel: 1, tk: 1, tt: 1 };
+  function careSave() { var o = {}; for (var k in CARE) if (!CARE_TMP[k]) o[k] = CARE[k]; store.set('da.reef.care.v1', o); }
+  function seed9() { return 1 + Math.floor(Math.random() * 9998); }
+  function counts() { var n = {}; CARE.life.forEach(function (p) { n[p[3]] = (n[p[3]] || 0) + 1; }); return n; }
+  /* one kind holding the reef: three or more, and two in five of all that lives on it */
+  function takeover() { var n = counts(), top = null; for (var k in n) if (!top || n[k] > n[top]) top = k; return top && n[top] >= 3 && n[top] / CARE.life.length >= 0.4 ? top : null; }
   function careTick() { var now = Date.now(), hrs = Math.min(96, Math.max(0, (now - CARE.at) / 36e5)); if (hrs < 0.001) return; CARE.at = now;
     CARE.acc.t += hrs / 0.8; while (CARE.acc.t >= 1) { CARE.acc.t -= 1; if (CARE.trash.length < 8) CARE.trash.push([+(0.06 + Math.random() * 0.88).toFixed(3), Math.floor(Math.random() * 10), 1]); }
     CARE.acc.c += hrs / 2; while (CARE.acc.c >= 1) { CARE.acc.c -= 1; if (CARE.cots.length < 4) CARE.cots.push([FDEF[Math.floor(Math.random() * FDEF.length)][0], +(Math.random() - 0.5).toFixed(2)]); }
     FDEF.forEach(function (d) { CARE.algae[d[0]] = Math.min(1, (CARE.algae[d[0]] || 0) + hrs * 0.06); });
-    CARE.murk = Math.max(0, Math.min(0.85, CARE.murk + hrs * (0.02 + CARE.trash.length * 0.008) - hrs * CARE.oys.length * 0.05)); careSave(); }
-  function careEarn(why) { var tool = GIVE[why]; if (!tool) return; var day = new Date().toDateString(), key = day + ':' + why; if (CARE.got[key]) return;
-    var g2 = {}; for (var k in CARE.got) if (k.indexOf(day) === 0) g2[k] = 1; g2[key] = 1; CARE.got = g2; CARE.items[tool] = (CARE.items[tool] || 0) + 1; careSave(); trayDraw(tool); }
-  /* what each tool does, said in a few pixel words under it while a pointer rests there */
-  var CARE_SAY = { net: 'PICKS UP LITTER', pick: 'LIFTS CROWN-OF-THORNS', urchin: 'GRAZES THE ALGAE', vial: 'TESTS THE WATER', oyster: 'FILTERS THE WATER' };
+    CARE.murk = Math.max(0, Math.min(0.85, CARE.murk + hrs * (0.02 + CARE.trash.length * 0.008) - hrs * CARE.oys.length * 0.05));
+    /* what settles by itself: mostly the one opportunist, and once it holds the reef it spreads faster */
+    CARE.acc.s += hrs / (takeover() ? 1.1 : 1.6); while (CARE.acc.s >= 1) { CARE.acc.s -= 1; if (CARE.life.length >= LIFE_MAX) break; var kd = Math.random() < 0.75 ? CARE.wild : KINDS[Math.floor(Math.random() * KINDS.length)], near = CARE.life.filter(function (p) { return p[3] === kd; })[0];
+      CARE.life.push([+Math.max(0.04, Math.min(0.96, near ? near[0] + (Math.random() - 0.5) * 0.24 : 0.06 + Math.random() * 0.88)).toFixed(3), 0.12, seed9(), kd]); }
+    CARE.life.forEach(function (p) { p[1] = Math.min(1, p[1] + hrs / 2.5 * (1 - CARE.murk * 0.8)); }); careSave(); }
+  function careEarn(why) { var tool = GIVE[why]; if (!tool || !(CARE.cool[tool] > Date.now())) return; var day = new Date().toDateString(), key = day + ':' + why; if (CARE.got[key]) return;
+    var g2 = {}; for (var k in CARE.got) if (k.indexOf(day) === 0) g2[k] = 1; g2[key] = 1; CARE.got = g2; CARE.cool[tool] = 0; careSave(); trayDraw(tool); }
+  /* what each tool does, said in a few pixel words under it while a pointer rests there (each line editable in admin) */
+  var CARE_SAY = { net: 'PICKS UP LITTER', pick: 'LIFTS CROWN-OF-THORNS', urchin: 'GRAZES THE ALGAE', vial: 'TESTS THE WATER', oyster: 'FILTERS THE WATER', seed: 'BRINGS A NEWCOMER' };
+  function needs(k) { if (k === 'net') return CARE.trash.length > 0; if (k === 'pick') return CARE.cots.length > 0 || !!takeover(); if (k === 'urchin') return FDEF.some(function (d) { return (CARE.algae[d[0]] || 0) > 0.15; });
+    if (k === 'oyster') return CARE.murk > 0.12 && CARE.oys.length < 6; if (k === 'seed') return CARE.life.length < LIFE_MAX && Object.keys(counts()).length < KINDS.length; return false; }
+  function coolLeft(k) { var r = (CARE.cool[k] || 0) - Date.now(); return r > 0 ? Math.min(1, r / (CD_MIN[k] * 6e4)) : 0; }
   function trayDraw(got) { var el = $('#hm-care'); if (!el) return;
-    el.innerHTML = TOOLS.filter(function (q) { return CARE.items[q[0]] > 0; }).map(function (q) { return '<button type="button" data-tool="' + q[0] + '" aria-label="' + q[1] + '" aria-pressed="' + (CARE.sel === q[0]) + '"' + (got === q[0] ? ' class="got"' : '') + '><svg viewBox="0 0 24 24">' + q[2] + '</svg><b>' + CARE.items[q[0]] + '</b><i class="ct" aria-hidden="true">' + (CARE_SAY[q[0]] || '') + '</i></button>'; }).join(''); }
-  D.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('#hm-care [data-tool]'); if (!b) return; e.stopPropagation(); CARE.sel = CARE.sel === b.dataset.tool ? null : b.dataset.tool; trayDraw(); beep(CARE.sel ? 620 : 420, 0.04); }, true);
+    el.innerHTML = TOOLS.map(function (q) { return '<button type="button" data-tool="' + q[0] + '" aria-label="' + q[1] + '" aria-pressed="' + (CARE.sel === q[0]) + '"' + (got === q[0] ? ' class="got"' : '') + '><svg class="cd" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="16" pathLength="100"/></svg><svg viewBox="0 0 24 24">' + q[2] + '</svg><i class="ct" aria-hidden="true">' + (CARE_SAY[q[0]] || '') + '</i></button>'; }).join(''); trayTick(); }
+  /* the rest after a use: the tool dimmed, a ring round it filling back; full again, it swells once. After a water test the tools with work to do glow */
+  function trayTick() { var el = $('#hm-care'); if (!el || el.hidden) return; $$('[data-tool]', el).forEach(function (b) { var k = b.dataset.tool, l = coolLeft(k), was = b.classList.contains('rest');
+      b.style.setProperty('--cd', (1 - l).toFixed(3)); b.classList.toggle('rest', l > 0); b.setAttribute('aria-disabled', String(l > 0));
+      if (was && !l) { b.classList.remove('got'); void b.offsetWidth; b.classList.add('got'); }
+      b.classList.toggle('want', SEEN.t > 0 && !l && needs(k)); }); }
+  D.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('#hm-care [data-tool]'); if (!b) return; e.stopPropagation(); var k = b.dataset.tool;
+    if (coolLeft(k) > 0) { b.classList.remove('no'); void b.offsetWidth; b.classList.add('no'); beep(260, 0.04); return; }
+    CARE.sel = CARE.sel === k ? null : k; trayDraw(); beep(CARE.sel ? 620 : 420, 0.04); }, true);
   /* where each need is, this frame */
   var TR = [];
   function trashAt(i) { var q = CARE.trash[i], x = q[0] * REEF.w, rest = REEF.sea + 5 + (q[1] * 3) % 7; return [x, rest]; }
   function cotsAt(q) { var f = FORMS.filter(function (o) { return o.d[0] === q[0]; })[0]; if (!f) return null; var R = radOf(f), X = f.dx0 != null ? f.dx0 : f.x, Y = f.dy0 != null ? f.dy0 : f.y; return [X + q[1] * R, Y - (f.d[1] === 'fan' ? R * 1.25 : R * 0.7)]; }
+  function lifeBase(p) { return REEF.sea + 4 + p[2] % 5; }
+  function lifeHit(x, y, kd) { var best = -1, bd = 1e9; CARE.life.forEach(function (p, i) { if (kd && p[3] !== kd) return; var px = p[0] * REEF.w, b = lifeBase(p), H = KH[p[3]] * REEF.s * Math.max(0.3, p[1]), d = Math.abs(px - x) + (y > b ? y - b : y < b - H ? b - H - y : 0); if (d < 28 && d < bd) { bd = d; best = i; } }); return best; }
   function careUse(x, y) { var tool = CARE.sel, done = false, i;
-    if (tool === 'net') { for (i = 0; i < CARE.trash.length; i++) { var tp = TR[i] || trashAt(i); if (Math.hypot(tp[0] - x, tp[1] - y) < 34) { CARE.trash.splice(i, 1); TR.splice(i, 1); done = true; break; } } }
-    else if (tool === 'pick') { for (i = 0; i < CARE.cots.length; i++) { var cp = cotsAt(CARE.cots[i]); if (cp && Math.hypot(cp[0] - x, cp[1] - y) < 30) { CARE.cots.splice(i, 1); done = true; break; } } }
+    if (tool === 'net') { SW = { got: 0, x: x, y: y }; sweep(x, y); return true; }
+    if (tool === 'pick') { for (i = 0; i < CARE.cots.length; i++) { var cp = cotsAt(CARE.cots[i]); if (cp && Math.hypot(cp[0] - x, cp[1] - y) < 30) { var q = CARE.cots.splice(i, 1)[0], on = FORMS.filter(function (o) { return o.d[0] === q[0]; })[0]; LIFT.push({ k: -1, x: cp[0], y: cp[1], t: 1.4, r: q[1] }); if (on) on.glint = 0.9; done = true; break; } }
+      /* the tongs also thin a kind that has taken the reef, one at a time, and only that kind */
+      var tk = !done && takeover(), li = tk ? lifeHit(x, y, tk) : -1; if (li >= 0) { var lp = CARE.life.splice(li, 1)[0]; LIFT.push({ k: 'life', p: lp, x: lp[0] * REEF.w, y: lifeBase(lp), t: 1.6, r: 0 }); done = true; } }
     else if (tool === 'urchin') { var f = pieceAt(x, y); if (f && f !== STAR && (CARE.algae[f.d[0]] || 0) > 0.08 && !NIB.some(function (n) { return n.f === f; })) { NIB.push({ f: f, t: 8 }); done = true; } }
-    else if (tool === 'vial') { if (y < REEF.sea) { VIAL = { x: x, y: y, t: 4.5, m: CARE.murk }; done = true; } }
-    else if (tool === 'oyster') { if (y > REEF.sea - 30 && CARE.oys.length < 6) { CARE.oys.push(+(x / REEF.w).toFixed(3)); done = true; } }
-    if (!done) return false;
-    CARE.items[tool]--; if (CARE.items[tool] <= 0) { delete CARE.items[tool]; CARE.sel = null; } careSave(); trayDraw(); RIP.push({ x: x, y: y, r: 3, a: 0.9 }); beep(740, 0.05); setTimeout(function () { beep(988, 0.06); }, 90); if (BIO.live) bio(x, y, 20); return true; }
+    else if (tool === 'oyster') { if (y > REEF.sea - 30 && CARE.oys.length < 6) { CARE.oys.push(+(x / REEF.w).toFixed(3)); for (i = 0; i < 8; i++) BUB.push({ x: x + (Math.random() - 0.5) * 10, y: REEF.sea + 2, vy: -(14 + Math.random() * 16), a: 0.8, r: 0.6 + Math.random() }); done = true; } }
+    /* a newcomer: whichever kind the reef has least of settles where it is let go, and drifts down to the sand */
+    else if (tool === 'seed') { if (CARE.life.length < LIFE_MAX && y > TOPH) { var n = counts(), low = KINDS.filter(function (k) { return k !== CARE.wild || KINDS.every(function (o) { return (n[o] || 0) >= (n[k] || 0); }); }), m = Math.min.apply(null, low.map(function (k) { return n[k] || 0; })), pool = low.filter(function (k) { return (n[k] || 0) === m; }), kd = pool[Math.floor(Math.random() * pool.length)], np = [+Math.max(0.03, Math.min(0.97, x / REEF.w)).toFixed(3), 0.15, seed9(), kd];
+      CARE.life.push(np); PLD[CARE.life.length - 1] = Math.min(y, lifeBase(np)); done = true; } }
+    else if (tool === 'vial') { if (y < REEF.sea) { VIAL = { x: x, y: y, t: 6, m: CARE.murk }; SEEN.t = 8; done = true; } }
+    if (!done) return false; rest(tool, x, y); return true; }
+  function rest(tool, x, y) { CARE.cool[tool] = Date.now() + CD_MIN[tool] * 6e4; CARE.sel = null; careSave(); trayDraw(); RIP.push({ x: x, y: y, r: 3, a: 0.9 }); beep(740, 0.05); setTimeout(function () { beep(988, 0.06); }, 90); if (tool !== 'vial') cheer(x, y); if (BIO.live) bio(x, y, 20); }
+  /* the net: a press sweeps where it lands and a drag keeps sweeping; it rests once it has caught something */
+  function sweep(x, y) { SW.x = x; SW.y = y; for (var i = CARE.trash.length - 1; i >= 0; i--) { var tp = TR[i] || trashAt(i); if (Math.hypot(tp[0] - x, tp[1] - y) < 32) { var q = CARE.trash.splice(i, 1)[0]; TR.splice(i, 1); LIFT.push({ k: q[1] % 10, x: tp[0], y: tp[1], t: 1.2, r: (q[1] % 4 - 1.5) * 0.3 }); SW.got++; beep(620 + SW.got * 90, 0.04); } } }
+  function sweepEnd() { if (!SW) return; var s = SW; SW = null; if (s.got) rest('net', s.x, s.y); }
+  /* a need met: motes of light rise, and a fish comes to look */
+  function cheer(x, y, still) { for (var i = 0; i < 12; i++) MOTE.push({ x: x + (Math.random() - 0.5) * 24, y: y + (Math.random() - 0.5) * 10, vy: -(10 + Math.random() * 22), a: 1, r: 0.6 + Math.random() * 1.2, p: Math.random() * 6 });
+    if (!still && FISH.filter(function (f) { return f.vis; }).length < 6) { var L = Math.random() < 0.5; FISH.push({ x: L ? -20 : REEF.w + 20, y: Math.max(TOPH + 20, y - 30 - Math.random() * 30), a: L ? 0 : Math.PI, v: 40, s: 0.55 + Math.random() * 0.3, w: Math.random() * 6, vis: 1, life: 24, goal: { x: x, y: Math.max(TOPH + 20, y - 18), t: 9 } }); } }
   /* ten kinds of throwaway packaging, small and in colour: a soft-drink bottle, a can, a chip packet, a chocolate wrapper, a milk bottle, a water bottle, a coffee cup, a noodle cup, a bar wrapper, a bag */
   function litter(g, k, s) { g.save(); g.scale(s, s); g.lineWidth = 0.7; g.strokeStyle = 'rgba(11,11,11,.5)'; var f = function (c) { g.fillStyle = c; g.fill(); g.stroke(); }, box = function (x, y, w, h, r) { g.beginPath(); rrect(g, x, y, w, h, r); };
     if (k === 0 || k === 5) { box(-7, -2.6, 11, 5.2, 2); f(k ? 'rgba(200,230,245,.9)' : 'rgba(150,200,225,.9)'); g.fillStyle = k ? '#2FA4E0' : '#D62A2A'; g.fillRect(-3, -2.6, 4, 5.2); box(4, -1.4, 2.4, 2.8, 0.4); f('rgba(200,230,245,.9)'); box(6.2, -1.7, 1.8, 3.4, 0.4); f(k ? '#F4F4EF' : '#D62A2A'); }
@@ -2318,32 +2366,86 @@
     else if (k === 8) { box(-5, -1.7, 10, 3.4, 0.4); f('#F07A1A'); g.fillStyle = '#F4F1E8'; g.fillRect(-2.6, -0.4, 5.2, 0.8); g.fillStyle = '#C45A0E'; g.fillRect(-6.2, -1.4, 1.2, 2.8); g.fillRect(5, -1.4, 1.2, 2.8); }
     else { g.beginPath(); g.moveTo(-4.6, -2); g.quadraticCurveTo(-5.6, 5.4, 0, 5.6); g.quadraticCurveTo(5.6, 5.4, 4.6, -2); g.lineTo(2.6, -2); g.quadraticCurveTo(2.4, -6, 1, -2); g.lineTo(-1, -2); g.quadraticCurveTo(-2.4, -6, -2.6, -2); g.closePath(); f('rgba(244,241,232,.6)'); }
     g.restore(); }
+  /* a coral bred for heat: a small branching shape, the same for one seed */
+  var PSH = {};
+  function plantShape(sd) { if (PSH[sd]) return PSH[sd]; var r = rnd(sd + 7), segs = [];
+    (function br(x, y, a, l, lv) { var x1 = x + Math.cos(a) * l, y1 = y + Math.sin(a) * l; segs.push([x, y, x1, y1, lv]); if (lv >= 4) return; var n = lv === 0 || r() < 0.55 ? 2 : 1; for (var k = 0; k < n; k++) br(x1, y1, a + (n === 1 ? (r() - 0.5) * 0.5 : (k ? 1 : -1) * (0.32 + r() * 0.36)), l * (0.66 + r() * 0.14), lv + 1); })(0, 0, -Math.PI / 2 + (r() - 0.5) * 0.3, 1, 0);
+    return (PSH[sd] = segs); }
+  /* each newcomer at its base, grown to gr of its full height Hf; in its own colour with a darker under-line, swaying in the swell */
+  function kindDraw(g, p, Hf, t) { var k = p[3], sd = p[2], gr = p[1], c = KC[k][NIGHT ? 1 : 0], dk = shade(c, -0.35), r = rnd(sd + 3), i, n, H = Hf * (0.25 + 0.75 * gr), sw = Math.sin(t * 0.8 + sd) ; g.lineCap = 'round'; g.lineJoin = 'round';
+    if (k === 'heat') { var segs = plantShape(sd), u0 = Hf / 2.9, lvl = 0.6 + gr * 4.4; g.rotate(sw * 0.03);
+      for (var ps = 0; ps < 2; ps++) { g.strokeStyle = ps ? c : dk; segs.forEach(function (s) { var f = Math.max(0, Math.min(1, lvl - s[4])); if (!f) return; g.lineWidth = Math.max(1, (5 - s[4]) * Hf * 0.013); var o = ps ? 0 : 0.8; g.beginPath(); g.moveTo(s[0] * u0 + o, s[1] * u0 + o); g.lineTo((s[0] + (s[2] - s[0]) * f) * u0 + o, (s[1] + (s[3] - s[1]) * f) * u0 + o); g.stroke(); }); }
+      if (gr >= 1) { g.fillStyle = 'rgba(255,252,240,.9)'; segs.forEach(function (s, j) { if (s[4] === 4) { g.beginPath(); g.arc(s[2] * u0, s[3] * u0, 1 + 0.35 * Math.sin(t * 1.6 + j), 0, 7); g.fill(); } }); } }
+    else if (k === 'sponge') { n = 2 + sd % 2; for (i = 0; i < n; i++) { var tx = (i - (n - 1) / 2) * Hf * 0.27, th = H * (0.62 + r() * 0.38) * (i === 1 ? 1 : 0.82), tw = Hf * (0.09 + r() * 0.03); g.save(); g.translate(tx, 0); g.rotate((i - (n - 1) / 2) * 0.12 + sw * 0.015);
+        g.beginPath(); g.moveTo(-tw * 0.8, 0); g.quadraticCurveTo(-tw * 1.15, -th * 0.5, -tw, -th); g.lineTo(tw, -th); g.quadraticCurveTo(tw * 1.15, -th * 0.5, tw * 0.8, 0); g.closePath(); g.fillStyle = c; g.fill(); g.strokeStyle = dk; g.lineWidth = 1; g.stroke();
+        g.beginPath(); g.ellipse(0, -th, tw, tw * 0.32, 0, 0, 7); g.fillStyle = dk; g.fill(); g.strokeStyle = shade(c, 0.3); g.stroke();
+        g.strokeStyle = 'rgba(255,255,255,.25)'; g.beginPath(); for (var b = 1; b < 4; b++) { g.moveTo(-tw * 0.9, -th * b / 4); g.lineTo(tw * 0.9, -th * b / 4 - 1.5); } g.stroke(); g.restore(); } }
+    else if (k === 'soft') { n = 6 + sd % 3; g.lineWidth = Math.max(3, Hf * 0.085); for (var ps2 = 0; ps2 < 2; ps2++) { g.strokeStyle = ps2 ? c : dk; for (i = 0; i < n; i++) { var a = (i / (n - 1) - 0.5) * 1.7, L = H * (0.72 + rnd(sd + i)() * 0.28), wv = Math.sin(t * 1.1 + i + sd) * 0.12, o2 = ps2 ? 0 : 1;
+        g.beginPath(); g.moveTo(o2, o2); g.quadraticCurveTo(Math.sin(a) * L * 0.25 + o2, -L * 0.5 + o2, Math.sin(a + wv) * L * 0.62 + o2, -Math.cos(a) * L + o2); g.stroke(); } }
+      if (gr > 0.6) { g.fillStyle = 'rgba(255,255,255,.55)'; for (i = 0; i < n; i++) { var a3 = (i / (n - 1) - 0.5) * 1.7, L3 = H * (0.72 + rnd(sd + i)() * 0.28), w3 = Math.sin(t * 1.1 + i + sd) * 0.12; g.beginPath(); g.arc(Math.sin(a3 + w3) * L3 * 0.62, -Math.cos(a3) * L3, 1.2, 0, 7); g.fill(); } } }
+    else if (k === 'weed') { n = 3 + sd % 2; for (i = 0; i < n; i++) { var fx = (i - (n - 1) / 2) * Hf * 0.1, L2 = H * (0.7 + r() * 0.3), pts = []; for (var j = 0; j <= 10; j++) pts.push([fx + Math.sin(t * 1.1 + j * 0.45 + i * 1.7) * j * 0.9 * (Hf / 60) + j * (i - (n - 1) / 2) * 0.6, -j / 10 * L2]);
+        g.strokeStyle = dk; g.lineWidth = 1.6; g.beginPath(); pts.forEach(function (q2, m) { g[m ? 'lineTo' : 'moveTo'](q2[0], q2[1]); }); g.stroke();
+        g.fillStyle = c; for (var m2 = 2; m2 <= 10; m2 += 1) { var q3 = pts[m2], sd2 = m2 % 2 ? 1 : -1; g.beginPath(); g.ellipse(q3[0] + sd2 * Hf * 0.035, q3[1], Hf * 0.04, Hf * 0.016, sd2 * 0.5, 0, 7); g.fill(); } } }
+    else if (k === 'grass') { n = 7 + sd % 4; g.lineWidth = Math.max(1.6, Hf * 0.03); g.strokeStyle = c; for (i = 0; i < n; i++) { var bx = (i / (n - 1) - 0.5) * Hf * 0.5, L4 = H * (0.55 + r() * 0.45), s4 = Math.sin(t * 1.3 + i * 0.7 + sd) * L4 * 0.22 + (i / (n - 1) - 0.5) * L4 * 0.3;
+        g.beginPath(); g.moveTo(bx, 0); g.quadraticCurveTo(bx + s4 * 0.2, -L4 * 0.55, bx + s4, -L4); g.stroke(); } }
+    else { var cw = Hf * 0.17, ch = H * 0.42; g.beginPath(); g.moveTo(-cw, 0); g.quadraticCurveTo(-cw * 1.2, -ch * 0.6, -cw * 0.9, -ch); g.lineTo(cw * 0.9, -ch); g.quadraticCurveTo(cw * 1.2, -ch * 0.6, cw, 0); g.closePath(); g.fillStyle = dk; g.fill();
+      n = 15; g.lineWidth = Math.max(1.4, Hf * 0.03); g.strokeStyle = c; for (i = 0; i < n; i++) { var a5 = (i / (n - 1) - 0.5) * 2.4, L5 = H * 0.55 * (0.7 + 0.3 * Math.abs(Math.cos(i))), w5 = Math.sin(t * 1.5 + i * 0.9 + sd) * 0.3, ex = Math.sin(a5 + w5) * L5, ey = -ch - Math.cos(a5) * L5 * 0.9;
+        g.beginPath(); g.moveTo(Math.sin(a5) * cw * 0.8, -ch); g.quadraticCurveTo(Math.sin(a5) * L5 * 0.5, -ch - L5 * 0.6, ex, ey); g.stroke(); g.fillStyle = shade(c, 0.35); g.beginPath(); g.arc(ex, ey, 1.3, 0, 7); g.fill(); } } }
+  function fishDraw(g, x, y, a, s, t, w) { g.save(); g.translate(x, y); g.rotate(a); g.scale(s, s); var wag = Math.sin(t * 9 + w) * 2.5; g.beginPath(); g.moveTo(9, 0); g.quadraticCurveTo(0, -5, -8, 0); g.quadraticCurveTo(0, 5, 9, 0); g.moveTo(-8, 0); g.lineTo(-14, -4 + wag); g.lineTo(-13, 4 + wag); g.lineTo(-8, 0); g.stroke(); g.beginPath(); g.arc(5, -1, NIGHT ? 1.4 : 0.9, 0, 7); g.fillStyle = NIGHT ? '#FFE15A' : INK; g.fill(); g.restore(); }
+  function cotsDraw(g, x, y, rot) { g.save(); g.translate(x, y); g.rotate(rot); g.fillStyle = NIGHT ? 'rgba(120,70,140,.9)' : 'rgba(92,52,104,.92)'; g.beginPath(); for (var k = 0; k <= 26; k++) { var an = k / 26 * 6.283, rr = k % 2 ? 6.5 : 13; g[k ? 'lineTo' : 'moveTo'](Math.cos(an) * rr, Math.sin(an) * rr * 0.7); } g.closePath(); g.fill();
+    g.fillStyle = 'rgba(244,241,232,.7)'; for (var m = 0; m < 13; m++) { var a2 = m / 13 * 6.283; g.beginPath(); g.arc(Math.cos(a2) * 10, Math.sin(a2) * 7, 0.8, 0, 7); g.fill(); } g.restore(); }
   function careDraw(g, dt, t, w, h, y0) {
-    var ink = NIGHT ? 'rgba(200,225,255,.85)' : 'rgba(244,241,232,.92)';
-    /* algae over the coral, as fine green strands; an urchin set on one grazes it away */
+    var ink = NIGHT ? 'rgba(200,225,255,.85)' : 'rgba(244,241,232,.92)', tk = takeover();
+    /* turf over the dead coral, as fine green strands; an urchin set on one grazes it away, and the clean skeleton glints */
     FORMS.forEach(function (f) { var a = CARE.algae[f.d[0]] || 0; if (a < 0.05) return; var R = radOf(f), X = f.dx0, Y = f.dy0, top = f.d[1] === 'fan' ? R * 1.1 : R * 0.65, n = Math.round(4 + a * 14);
       g.strokeStyle = 'rgba(126,190,64,' + (0.55 + a * 0.45).toFixed(2) + ')'; g.lineWidth = 1.4; g.beginPath();
       for (var i = 0; i < n; i++) { var u = (i / (n - 1) - 0.5) * 1.3, bx = X + u * R, by = Y - top * (1 - u * u * 0.6), l = 6 + a * 9; g.moveTo(bx, by); g.quadraticCurveTo(bx + Math.sin(t * 1.3 + i) * 3, by - l * 0.6, bx + Math.sin(t + i * 2) * 2, by - l); } g.stroke(); });
     NIB = NIB.filter(function (n) { n.t -= dt; var id = n.f.d[0]; CARE.algae[id] = Math.max(0, (CARE.algae[id] || 0) - dt * 0.14); var R = radOf(n.f), X = n.f.dx0 + R * 0.25, Y = n.f.dy0 - R * 0.5;
       g.strokeStyle = ink; g.lineWidth = 1; g.beginPath(); g.arc(X, Y, 4, 0, 7); for (var k = 0; k < 12; k++) { var an = k / 12 * 6.283 + t * 0.4; g.moveTo(X + Math.cos(an) * 4, Y + Math.sin(an) * 4); g.lineTo(X + Math.cos(an) * 8, Y + Math.sin(an) * 8); } g.stroke();
-      if (n.t <= 0) { careSave(); return false; } return true; });
+      if (n.t <= 0) { careSave(); n.f.glint = 0.9; cheer(X, Y - 6, true); return false; } return true; });
+    /* what moved in, each on the sand where it settled; a new one drifts down first. One kind holding the reef shows a little greyer */
+    CARE.life.forEach(function (p, i) { var x = p[0] * w, base = lifeBase(p), Hf = KH[p[3]] * REEF.s;
+      if (PLD[i] != null) { PLD[i] += dt * 80; if (PLD[i] < base) { g.save(); g.translate(x + Math.sin(t * 2 + i) * 4, PLD[i]); g.rotate(Math.sin(t * 3 + i) * 0.5); g.fillStyle = KC[p[3]][NIGHT ? 1 : 0]; g.beginPath(); g.ellipse(0, 0, 3, 1.8, 0, 0, 7); g.fill(); g.restore(); return; } PLD[i] = null; land(x, base, 0.3, 240); }
+      g.save(); g.translate(x, base); if (tk === p[3] || CARE.murk > 0.45) g.globalAlpha = 0.72; kindDraw(g, p, Hf, t); g.restore(); });
+    PLD.length = CARE.life.length;
     /* crown-of-thorns, dark and spiny, on the coral */
-    CARE.cots.forEach(function (q) { var p = cotsAt(q); if (!p) return; g.save(); g.translate(p[0], p[1]); g.rotate(Math.sin(t * 0.1 + q[1] * 5) * 0.1);
-      g.fillStyle = NIGHT ? 'rgba(120,70,140,.9)' : 'rgba(92,52,104,.92)'; g.beginPath(); for (var k = 0; k <= 26; k++) { var an = k / 26 * 6.283, rr = k % 2 ? 6.5 : 13; g[k ? 'lineTo' : 'moveTo'](Math.cos(an) * rr, Math.sin(an) * rr * 0.7); } g.closePath(); g.fill();
-      g.fillStyle = 'rgba(244,241,232,.7)'; for (var m = 0; m < 13; m++) { var a2 = m / 13 * 6.283; g.beginPath(); g.arc(Math.cos(a2) * 10, Math.sin(a2) * 7, 0.8, 0, 7); g.fill(); } g.restore(); });
+    CARE.cots.forEach(function (q) { var p = cotsAt(q); if (p) cotsDraw(g, p[0], p[1], Math.sin(t * 0.1 + q[1] * 5) * 0.1); });
     /* litter: new pieces drift down from the surface and settle; the oysters set on the sand */
     g.strokeStyle = ink; g.lineWidth = 1.1;
     CARE.trash.forEach(function (q, i) { var p = trashAt(i), cur = TR[i]; if (!cur) cur = TR[i] = [p[0], q[2] ? y0 + 6 : p[1]]; if (q[2]) { cur[1] += dt * 12; cur[0] = p[0] + Math.sin(t * 0.6 + i) * 10 * (1 - (cur[1] - y0) / (p[1] - y0)); if (cur[1] >= p[1]) { cur[1] = p[1]; cur[0] = p[0]; q[2] = 0; careSave(); } }
       var x = cur[0], y = cur[1]; g.save(); g.translate(x, y); g.rotate(q[2] ? Math.sin(t + i) * 0.6 : ((q[1] % 4) - 1.5) * 0.3); litter(g, q[1] % 10, 1.1); g.restore(); });
     TR.length = CARE.trash.length;
+    g.strokeStyle = ink; g.lineWidth = 1.1;
     CARE.oys.forEach(function (u, i) { var x = u * w, y = REEF.sea + 7; g.beginPath(); g.ellipse(x, y, 7, 3.6, -0.15, 0, 7); g.moveTo(x - 5, y); g.quadraticCurveTo(x, y - 3, x + 5, y + 0.5); g.stroke(); if (Math.sin(t * 0.7 + i * 2) > 0.97) BUB.push({ x: x + 3, y: y - 4, vy: -18, a: 0.7, r: 0.8 }); });
-    /* a water test: a small tube, clear blue to cloudy green with the water as it is */
+    /* a fish at home round each grown newcomer, four at most */
+    var homes = 0; CARE.life.forEach(function (p) { if (p[1] < 1 || homes >= 4 || p[3] === tk) return; homes++; var Hf = KH[p[3]] * REEF.s, oa = t * 0.7 + p[2], cx = p[0] * w, cy = lifeBase(p) - Hf * 0.8, rx = Math.max(16, Hf * 0.5), ry = rx * 0.3;
+      g.strokeStyle = ink; g.lineWidth = 1.1; fishDraw(g, cx + Math.cos(oa) * rx, cy + Math.sin(oa) * ry, Math.atan2(Math.cos(oa) * ry, -Math.sin(oa) * rx), 0.5, t, p[2]); });
+    /* lifted out: litter in the net, a crown-of-thorns, one of a kind that took over; each rises and fades */
+    LIFT = LIFT.filter(function (l) { l.t -= dt; if (l.t <= 0) return false; var k = l.t / (l.k === -1 ? 1.4 : l.k === 'life' ? 1.6 : 1.2), up = (1 - k) * 46; g.save(); g.globalAlpha = Math.min(1, k * 1.6);
+      if (l.k === -1) cotsDraw(g, l.x, l.y - up, l.r + (1 - k) * 0.8); else if (l.k === 'life') { g.translate(l.x, l.y - up * 0.6); g.scale(k, k); kindDraw(g, l.p, KH[l.p[3]] * REEF.s, t); } else { g.translate(l.x, l.y - up); g.rotate(l.r + (1 - k) * 1.2); litter(g, l.k, 1.1 * (0.6 + 0.4 * k)); }
+      g.restore(); return true; });
+    /* the net while it sweeps */
+    if (SW) { g.save(); g.translate(SW.x, SW.y); g.strokeStyle = ink; g.lineWidth = 1.2; g.beginPath(); g.arc(0, 0, 15, 0, 7); g.moveTo(10.6, 10.6); g.lineTo(26, 26); g.stroke(); g.globalAlpha = 0.45; g.lineWidth = 0.7; g.beginPath(); for (var nx = -10; nx <= 10; nx += 5) { var hh = Math.sqrt(225 - nx * nx); g.moveTo(nx, -hh); g.lineTo(nx, hh); g.moveTo(-hh, nx); g.lineTo(hh, nx); } g.stroke(); g.restore(); }
+    /* a water test: a small tube, clear blue to cloudy green with the water as it is; and for a while each need shows, ringed */
     if (VIAL) { VIAL.t -= dt; var va = Math.min(1, VIAL.t), m = VIAL.m, cr = Math.round(127 - 5 * m * 10), cg = Math.round(216 - 70 * m), cb = Math.round(255 - 200 * m);
       g.save(); g.globalAlpha = va; g.translate(VIAL.x, VIAL.y - 26); g.fillStyle = 'rgb(' + cr + ',' + cg + ',' + cb + ')'; g.beginPath(); g.moveTo(-4, -4); g.lineTo(-4, 12); g.arc(0, 12, 4, Math.PI, 0, true); g.lineTo(4, -4); g.closePath(); g.fill();
       g.strokeStyle = INK; g.lineWidth = 1.2; g.beginPath(); g.moveTo(-5, -14); g.lineTo(5, -14); g.moveTo(-4, -14); g.lineTo(-4, 12); g.arc(0, 12, 4, Math.PI, 0, true); g.lineTo(4, -14); g.stroke(); g.restore(); if (VIAL.t <= 0) VIAL = null; }
+    if (SEEN.t > 0) { SEEN.t -= dt; g.save(); g.globalAlpha = Math.min(1, SEEN.t) * (0.55 + 0.35 * Math.sin(t * 4)); g.strokeStyle = ink; g.lineWidth = 1.2; if (g.setLineDash) { g.setLineDash([3, 4]); g.lineDashOffset = -t * 8; }
+      TR.forEach(function (p) { g.beginPath(); g.arc(p[0], p[1], 15, 0, 7); g.stroke(); });
+      CARE.cots.forEach(function (q) { var p = cotsAt(q); if (p) { g.beginPath(); g.arc(p[0], p[1], 19, 0, 7); g.stroke(); } });
+      FORMS.forEach(function (f) { if ((CARE.algae[f.d[0]] || 0) > 0.15 && f.dx0 != null) { var R = radOf(f), tp = f.d[1] === 'fan' ? R * 1.1 : R * 0.65; g.beginPath(); g.ellipse(f.dx0, f.dy0 - tp * 0.8, R * 0.8, tp * 0.5 + 8, 0, 0, 7); g.stroke(); } });
+      if (tk) CARE.life.forEach(function (p) { if (p[3] !== tk) return; var Hf = KH[p[3]] * REEF.s * (0.25 + 0.75 * p[1]); g.beginPath(); g.ellipse(p[0] * w, lifeBase(p) - Hf * 0.45, Math.max(14, Hf * 0.4), Hf * 0.6 + 6, 0, 0, 7); g.stroke(); });
+      g.restore(); if (SEEN.t <= 0) trayTick(); }
+    /* many kinds and little harm: a school passes now and then, and the old skeletons catch the light */
+    var alg = 0, kn = Object.keys(counts()).length; FDEF.forEach(function (d) { alg += CARE.algae[d[0]] || 0; }); alg /= FDEF.length;
+    var well = 1 - Math.min(1, CARE.trash.length / 6) * 0.35 - Math.min(1, CARE.cots.length / 3) * 0.25 - alg * 0.2 - CARE.murk * 0.3;
+    if (well > 0.7 && kn >= 3 && !tk) { if (!SCH && t > SCHN) { var L = Math.random() < 0.5; SCH = { x: L ? -80 : w + 80, d: L ? 1 : -1, y: y0 + (h - y0) * (0.2 + Math.random() * 0.3), n: 4 + kn * 2 }; }
+      if (Math.random() < dt * 0.12) { var fg = FORMS[Math.floor(Math.random() * FORMS.length)]; if (fg && !(fg.glint > 0)) fg.glint = 0.9; } }
+    if (SCH) { SCH.x += SCH.d * 52 * dt; g.strokeStyle = ink; g.lineWidth = 1.1; for (var si = 0; si < SCH.n; si++) { var row = si % 3, cl = Math.floor(si / 3); fishDraw(g, SCH.x - SCH.d * (cl * 16 + row * 6), SCH.y + (row - 1) * 9 + Math.sin(t * 2 + si) * 2, SCH.d > 0 ? 0 : Math.PI, 0.42, t, si); } if (SCH.x < -160 || SCH.x > w + 160) { SCH = null; SCHN = t + 35 + Math.random() * 40; } }
+    if (MOTE.length) { g.save(); g.fillStyle = NIGHT ? '#FFF2B8' : '#FFFBEA'; MOTE = MOTE.filter(function (o) { o.y += o.vy * dt; o.x += Math.sin(t * 2 + o.p) * 8 * dt; o.a -= dt * 0.5; if (o.a <= 0) return false; g.globalAlpha = o.a * (0.6 + 0.4 * Math.sin(t * 7 + o.p)); g.beginPath(); g.arc(o.x, o.y, o.r, 0, 7); g.fill(); return true; }); g.restore(); }
   }
 
-  function reef(on) { root.classList.toggle('reef', on); if (on && SND.el && !SND.el.hidden) sndOpen(false); top.setAttribute('aria-expanded', String(on)); $('#hm-snork').hidden = !on; $('#hm-care').hidden = !on; if (on) { beep(220, 0.12); J.until = 0; careTick(); trayDraw(); } else { beep(330, 0.08); CARE.sel = null; J.goal = null; } }
+  function reef(on) { root.classList.toggle('reef', on); if (on && SND.el && !SND.el.hidden) sndOpen(false); top.setAttribute('aria-expanded', String(on)); $('#hm-snork').hidden = !on; $('#hm-care').hidden = !on; if (on) { beep(220, 0.12); J.until = 0; careTick(); trayDraw(); } else { beep(330, 0.08); sweepEnd(); CARE.sel = null; SEEN.t = 0; J.goal = null; } }
   function reefBuild() {
     var w = VW, h = CH, y0 = TOPH, rh = h - y0; RB = D.createElement('canvas'); RB.width = tcv.width; RB.height = tcv.height; var g = RB.getContext('2d'), r = rnd(77), sea = y0 + rh * 0.86, s = Math.min(w, rh);
     g.scale(dpr, dpr);
@@ -2365,7 +2467,8 @@
     SNAKE.y = y0 + rh * 0.45; SLUG.sea = sea; SLUG.w = w;
   }
   /* the reef's pieces: where each starts, its size, its colour by day and by night */
-  var FDEF = [['disc0', 'disc', 0.5, 0.011, 0.16, '#3A63C8', '#5C8BFF'], ['fan0', 'fan', 0.18, 0.016, 0.62, '#F7B58C', '#FF4FD8', 79], ['fan1', 'fan', 0.86, 0.021, 0.46, '#F4A07C', '#B45CFF', 80],
+  /* the fans are the dead coral: bleached bone by day; by night they keep the glow corals make under heat stress (Bollati et al. 2020, doi:10.1016/j.cub.2020.04.055) */
+  var FDEF = [['disc0', 'disc', 0.5, 0.011, 0.16, '#3A63C8', '#5C8BFF'], ['fan0', 'fan', 0.18, 0.016, 0.62, '#ECE6D8', '#FF4FD8', 79], ['fan1', 'fan', 0.86, 0.021, 0.46, '#E3DCCB', '#B45CFF', 80],
     ['disc1', 'disc', 0.78, 0.005, 0.08, '#E9C46A', '#FFE24F'], ['chrome', 'chrome', 0.36, -0.02, 0.12, '', '#7CF2FF'], ['honey', 'honey', 0.66, -0.04, 0.11, '', '#FFB13D', 81], ['glass', 'glass', 0.58, -0.16, 0.1, '#F2C230', '#3DFFC5', 82]];
   var FORMS = [], HELD = null, PUFF = [], QK = { x: 0, y: 0, t: 0 }, REEF = { sea: 0, s: 1, w: 1 };
   /* each piece drawn once to its own canvas; by night tinted in its own light and glowing */
@@ -2431,6 +2534,7 @@
   function drawReef(dt, t) {
     var g = tx, w = VW, h = CH, y0 = TOPH; g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(RB, 0, 0); g.restore();
     if ((CARE.tk = (CARE.tk || 0) - dt) < 0) { CARE.tk = 5; careTick(); }
+    if ((CARE.tt = (CARE.tt || 0) - dt) < 0) { CARE.tt = 1; trayTick(); }
     giants(g, dt, t, w, h, y0); nightSea(t);
     g.lineCap = 'round'; g.lineJoin = 'round'; PT.vx *= 0.9; PT.vy *= 0.9; var near = function (x, y, d) { return Math.hypot(x - PT.x, y - PT.y) < d || (QK.t > 0 && Math.hypot(x - QK.x, y - QK.y) < d * 1.6); }; QK.t -= dt;
     var gl = FORMS.filter(function (f) { return f.d[0] === 'glass'; })[0]; if (gl) WORMS.forEach(function (o) { var gx = gl.held ? HELD.x + HELD.dx : gl.x, gy = gl.held ? HELD.y + HELD.dy : gl.fall ? gl.cy : gl.y; o.x = gx + o.dx; o.y = gy + o.dy; });
@@ -2444,12 +2548,14 @@
     FISH.forEach(function (f) {
       if (scare) { if (!f.flee) { f.flee = 1; f.a = f.x < w / 2 ? Math.PI + (Math.random() - 0.5) * 0.5 : (Math.random() - 0.5) * 0.5; } f.v = Math.min(140, f.v + 8); }
       else if (f.flee) { f.flee = 0; }
-      if (f.off) { if (scare || Math.random() > 0.006) return; f.off = 0; f.x = f.ex < 0 ? -20 : w + 20; f.a = f.ex < 0 ? 0 : Math.PI; f.v = 22; }
+      if (f.vis && (f.life -= dt) <= 0 && !f.out) { f.out = 1; f.goal = null; f.a = f.x < w / 2 ? Math.PI : 0; }
+      if (f.off) { if (f.vis) { f.gone = 1; return; } if (scare || Math.random() > 0.006) return; f.off = 0; f.x = f.ex < 0 ? -20 : w + 20; f.a = f.ex < 0 ? 0 : Math.PI; f.v = 22; }
       if (f.flee) { f.x += Math.cos(f.a) * f.v * dt; f.y += Math.sin(f.a) * f.v * dt * 0.5; if (f.x < -40 || f.x > w + 40) { f.off = 1; f.ex = f.x < 0 ? -1 : 1; return; } }
-      else if (near(f.x, f.y, 100)) { var aw = Math.atan2(f.y - PT.y, f.x - PT.x); f.a += Math.atan2(Math.sin(aw - f.a), Math.cos(aw - f.a)) * 0.2; f.v = Math.min(80, f.v + 6); } else { f.v += (16 - f.v) * 0.02; f.a += Math.sin(t * 0.7 + f.w) * 0.004; }
-      if (f.y < y0 + 20) f.a += 0.05; if (f.y > y0 + (h - y0) * 0.62) f.a -= 0.05; if (!f.flee) { f.x += Math.cos(f.a) * f.v * dt; f.y += Math.sin(f.a) * f.v * dt * 0.5; if (f.x < -20) f.x = w + 20; if (f.x > w + 20) f.x = -20; }
+      else if (near(f.x, f.y, 100)) { var aw = Math.atan2(f.y - PT.y, f.x - PT.x); f.a += Math.atan2(Math.sin(aw - f.a), Math.cos(aw - f.a)) * 0.2; f.v = Math.min(80, f.v + 6); } else if (f.goal && (f.goal.t -= dt) > 0) { var gd = Math.hypot(f.goal.x - f.x, f.goal.y - f.y), ga = Math.atan2((f.goal.y - f.y) * 2, f.goal.x - f.x); f.a += Math.atan2(Math.sin(ga - f.a), Math.cos(ga - f.a)) * Math.min(1, dt * 3); f.v += ((gd > 30 ? 48 : 14) - f.v) * 0.05; if (gd < 18) f.a += dt * 2.4; } else { f.v += ((f.out ? 30 : 16) - f.v) * 0.02; f.a += Math.sin(t * 0.7 + f.w) * 0.004; }
+      if (f.y < y0 + 20) f.a += 0.05; if (f.y > y0 + (h - y0) * 0.62) f.a -= 0.05; if (!f.flee) { f.x += Math.cos(f.a) * f.v * dt; f.y += Math.sin(f.a) * f.v * dt * 0.5; if (f.out && (f.x < -15 || f.x > w + 15)) { f.gone = 1; return; } if (f.x < -20) f.x = w + 20; if (f.x > w + 20) f.x = -20; }
       if (BIO.live && Math.random() < 0.05) bio(f.x - Math.cos(f.a) * 12 * f.s, f.y, 1);
-      g.save(); g.translate(f.x, f.y); g.rotate(f.a); g.scale(f.s, f.s); var wag = Math.sin(t * 9 + f.w) * 2.5; g.beginPath(); g.moveTo(9, 0); g.quadraticCurveTo(0, -5, -8, 0); g.quadraticCurveTo(0, 5, 9, 0); g.moveTo(-8, 0); g.lineTo(-14, -4 + wag); g.lineTo(-13, 4 + wag); g.lineTo(-8, 0); g.stroke(); g.beginPath(); g.arc(5, -1, NIGHT ? 1.4 : 0.9, 0, 7); g.fillStyle = NIGHT ? '#FFE15A' : INK; g.fill(); g.restore(); });
+      fishDraw(g, f.x, f.y, f.a, f.s, t, f.w); });
+    if (FISH.some(function (f) { return f.gone; })) FISH = FISH.filter(function (f) { return !f.gone; });
     SNAKE.t += dt * (1 + SNAKE.wig * 1.6); SNAKE.wig *= Math.pow(0.35, dt); SNAKE.x += dt * 16; if (SNAKE.x > w + 200) SNAKE.x = -200; var sy0 = SNAKE.y + Math.sin(SNAKE.t * 0.3) * 20, samp = 6 * (1 + SNAKE.wig * 2.2); SNAKE.sy = sy0;
     g.strokeStyle = NIGHT ? '#8FD3FF' : 'rgba(244,241,232,.92)'; g.lineWidth = 2.2; for (var b = 0; b < 22; b++) { var x0 = SNAKE.x - b * 6, yA = sy0 + Math.sin(SNAKE.t * 3 - b * 0.45) * samp, x1 = x0 - 6, y1 = sy0 + Math.sin(SNAKE.t * 3 - (b + 1) * 0.45) * samp; if (BIO.live && Math.random() < 0.01) bio(x0, yA, 1); g.globalAlpha = b % 2 ? 0.95 : 0.35; g.beginPath(); g.moveTo(x0, yA); g.lineTo(x1, y1); g.stroke(); } g.globalAlpha = 1; g.lineWidth = 1.1;
     if (SLUG.sea) { SLUG.u += dt * 0.004; if (SLUG.u > 0.95) SLUG.u = 0.05; var ux = SLUG.u * SLUG.w, uy = SLUG.sea + 8; SLUG.gill += ((near(ux, uy, 60) ? 0 : 1) - SLUG.gill) * 0.1;
@@ -2458,7 +2564,7 @@
     careDraw(g, dt, t, w, h, y0); fireworms(g, dt, t); glow(g, dt);
   }
   var pt = function (e) { var r = tcv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
-  top.addEventListener('pointermove', function (e) { if (!root.classList.contains('reef')) return; var p = pt(e); PT.vx = (p[0] - PT.x) * 2; PT.vy = (p[1] - PT.y) * 2; PT.x = p[0]; PT.y = p[1]; if (HELD) { HELD.vx = HELD.vx * 0.5 + (p[0] - HELD.x) * 30; HELD.x = p[0]; HELD.y = p[1]; } });
+  top.addEventListener('pointermove', function (e) { if (!root.classList.contains('reef')) return; var p = pt(e); PT.vx = (p[0] - PT.x) * 2; PT.vy = (p[1] - PT.y) * 2; PT.x = p[0]; PT.y = p[1]; if (SW) sweep(p[0], p[1]); if (HELD) { HELD.vx = HELD.vx * 0.5 + (p[0] - HELD.x) * 30; HELD.x = p[0]; HELD.y = p[1]; } });
 
   /* ───────── the switchboard: one jack to each thing, each by its own mark; the starting ones lit, the rest dark holes until found ───────── */
   var G = function (s) { return s; };
@@ -2753,5 +2859,5 @@
   requestAnimationFrame(function () { paintAll(); parallax(); board(); zpStart(); rnStart(); paperEdges(); topo(); if (window.__LH && /[?&]panel\b/.test(location.search)) { history.replaceState(null, '', location.pathname); open('space', { bench: 1 }); } });
   (function () { var c = $('#hm-col'), on = false, chk = function () { var e = c.scrollTop + c.clientHeight >= c.scrollHeight - 80; if (e !== on) { on = e; H.classList.toggle('hm-end', e); } };
     c.addEventListener('scroll', chk, { passive: true }); addEventListener('resize', chk); })();
-  window.HOME = { open: open, home: home, wired: wired, find: find, carry: carry, fits: fits, outcomes: outcomes, mix: mix, wires: function () { return WIRES.slice(); }, reef: reef, cards: CARDS, night: setNight, J: J, buoy: function (k) { RS.scrap = !!k; RS.drawn = false; } };
+  window.HOME = { open: open, home: home, wired: wired, find: find, carry: carry, fits: fits, outcomes: outcomes, mix: mix, wires: function () { return WIRES.slice(); }, reef: reef, care: function () { return { c: CARE, tr: TR, sea: REEF.sea }; }, cards: CARDS, night: setNight, J: J, buoy: function (k) { RS.scrap = !!k; RS.drawn = false; } };
 })();

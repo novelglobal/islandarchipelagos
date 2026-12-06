@@ -27,15 +27,19 @@ html.hm-away #hm > :not(#hm-top) { display: none; }
 #hm-jf { position: absolute; inset: 0; z-index: 4; width: 100%; height: 100%; pointer-events: none; }
 html.hm-away #hm-jf, html.hm-sheet.hm-nosea #hm-jf { visibility: hidden; }
 #hm-top nav { position: absolute; right: 8px; top: calc(env(safe-area-inset-top) + 10px); display: flex; align-items: center; gap: 4px; z-index: 1; }
+/* which home: two small marks in the middle of the bar, the one in use lit and underlined by a dot */
+#hm-top #hm-env { position: absolute; left: 50%; top: calc(env(safe-area-inset-top) + var(--hm-top) / 2); transform: translate(-50%, -50%); z-index: 1; display: flex; align-items: center; gap: 2px; padding: 2px; border-radius: 16px; background: rgba(4, 18, 36, .22); }
+#hm-top #hm-env[hidden] { display: none; }
+#hm-top #hm-env button { position: relative; display: grid; place-items: center; width: 36px; height: 28px; padding: 0; border: 0; border-radius: 14px; background: none; color: #F4F1E8; opacity: .5; cursor: pointer; transition: opacity .2s, background .2s; }
+#hm-top #hm-env button:hover, #hm-top #hm-env button:focus-visible { opacity: .85; }
+#hm-top #hm-env button[aria-pressed="true"] { opacity: 1; background: rgba(244, 241, 232, .12); cursor: default; }
+#hm-top #hm-env button[aria-pressed="true"]::after { content: ''; position: absolute; left: 50%; bottom: 2px; width: 3px; height: 3px; margin-left: -1.5px; border-radius: 50%; background: currentColor; }
+#hm-top #hm-env .ng-mark { width: 22px; height: auto; }
+#hm-top #hm-env .hm-bell { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+#hm-top #hm-env button.ghost .hm-bell { stroke-dasharray: 2.2 1.9; }
 #hm-top nav button { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; opacity: .85; color: #F4F1E8; }
 #hm-top nav button[hidden] { display: none; }
 /* which home: novel.global or your island */
-#hm-top nav #hm-env { display: flex; align-items: center; gap: 0; height: 32px; margin-right: 2px; padding: 0; background: none; box-shadow: none; }
-#hm-top nav #hm-env[hidden] { display: none; }
-#hm-top nav #hm-env button { display: block; width: auto; height: 32px; max-width: 108px; padding: 0 7px; border-radius: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 9px/32px 'IBM Plex Mono', ui-monospace, monospace; letter-spacing: .1em; color: #F4F1E8; background: none; box-shadow: none; opacity: .5; }
-#hm-top nav #hm-env button[aria-pressed="true"] { opacity: 1; background: none; color: #F4F1E8; box-shadow: inset 0 -1.5px 0 -0.5px currentColor; }
-#hm-top nav #hm-env button:hover { opacity: 1; }
-@media (max-width: 360px) { #hm-top nav #hm-env button { max-width: 80px; padding: 0 5px; } }
 #hm-top nav button:hover { opacity: 1; background: rgba(244, 241, 232, .1); }
 #hm-top nav svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 #hm-top nav .f { fill: currentColor; stroke: none; }
@@ -600,17 +604,28 @@ html.hm-up #hm #hm-tk { display: inline-flex; }
 @keyframes kas-ping { 0% { box-shadow: 0 0 0 0 rgba(255, 107, 26, .6); } 30%, 100% { box-shadow: 0 0 0 10px rgba(255, 107, 26, 0); } }
 @media (prefers-reduced-motion: reduce) { #hm .sk-radio div.kas span, #hm .sk-radio div.kas::after { animation: none; } }
 
-/* the reef's care: the tools earned, small, by the sand */
+/* the reef's care: six tools always to hand; after a use one rests, dimmed, a ring round it filling back, and swells once when ready */
 #hm-care { position: absolute; left: 10px; top: calc(env(safe-area-inset-top) + 10px); z-index: 2; display: flex; gap: 5px; }
 #hm-care[hidden] { display: none; }
-#hm-care button { position: relative; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; color: #F4F1E8; background: rgba(8, 20, 44, .42); border: 1px solid rgba(244, 241, 232, .25); transition: transform .2s; }
+#hm-care button { position: relative; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; color: #F4F1E8; background: rgba(8, 20, 44, .42); border: 1px solid rgba(244, 241, 232, .25); transition: transform .2s, background .3s, border-color .3s; }
 #hm-care button:hover { transform: translateY(-2px); }
-#hm-care button[aria-pressed="true"] { background: #FF5436; border-color: #FF5436; color: #0B0B0B; }
+#hm-care button[aria-pressed="true"] { background: #F4F1E8; border-color: #F4F1E8; color: #0B2240; }
 #hm-care button.got { animation: care-got .9s ease; }
-#hm-care svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-#hm-care b { position: absolute; right: -3px; top: -3px; min-width: 14px; height: 14px; padding: 0 3px; border-radius: 7px; background: #F4F1E8; color: #0B0B0B; font: 600 9px/14px 'IBM Plex Mono', monospace; text-align: center; }
-@keyframes care-got { 30% { transform: scale(1.35); box-shadow: 0 0 0 6px rgba(255, 84, 54, .35); } }
-@media (prefers-reduced-motion: reduce) { #hm-care button.got { animation: none; } }
+#hm-care svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; transition: opacity .4s; }
+#hm-care svg.cd { position: absolute; left: -2px; top: -2px; width: 34px; height: 34px; transform: rotate(-90deg); pointer-events: none; }
+#hm-care svg.cd circle { fill: none; stroke: #F4F1E8; stroke-width: 1.6; stroke-dasharray: 100; stroke-dashoffset: calc(100 - var(--cd, 1) * 100); opacity: 0; transition: opacity .3s, stroke-dashoffset 1s linear; }
+#hm-care button.rest { background: rgba(8, 20, 44, .22); border-color: rgba(244, 241, 232, .08); cursor: default; }
+#hm-care button.rest:hover { transform: none; }
+#hm-care button.rest svg.cd circle { opacity: .8; }
+#hm-care button.rest svg:not(.cd) { opacity: .3; }
+#hm-care button.want { animation: care-want 1.4s ease-in-out infinite; }
+#hm-care button.no { animation: care-no .35s ease; }
+@keyframes care-got { 30% { transform: scale(1.3); box-shadow: 0 0 0 7px rgba(244, 241, 232, .25); } }
+@keyframes care-want { 50% { box-shadow: 0 0 0 5px rgba(244, 241, 232, .18); } }
+@keyframes care-no { 25% { transform: translateX(-2px); } 75% { transform: translateX(2px); } }
+@media (max-width: 359px) { #hm-care { gap: 3px; left: 6px; } #hm-care button { width: 28px; height: 28px; } #hm-care svg.cd { width: 30px; height: 30px; } }
+@media (prefers-reduced-motion: reduce) { #hm-care button.got, #hm-care button.want, #hm-care button.no { animation: none; } }
+#hm.reef #hm-top #hm-env { display: none; }
 
 /* DIRECT ACTION RADIO: the reef's water painted on down into its top, the beacon riding it */
 .hm-card.sk-radio { --rs: min(30cqh, 54cqw); }
@@ -797,6 +812,7 @@ html.hm-sheet:not(.hm-nosea) #hm-x .hm-back { top: calc(var(--hm-top) / -2 - 14p
 #hm-sounds .sn-t small { font-size: 9px; padding: 1px 4px; border-radius: 2px; }
 #hm-sounds .sn-t.on small { background: #111; color: #EFEEE9; }
 #hm-sounds .sn-air.on svg { color: #FF5A3C; }
+#hm-sounds .sn-air.on.held svg, #hm-sounds .sn-air.on.held small { opacity: .45; }
 #hm-sounds .sn-id { background: #111; color: #EFEEE9; font: 400 17px/1 'Departure Mono', ui-monospace, monospace; justify-content: center; text-align: center; }
 #hm-sounds .sn-tp { display: flex; align-items: center; gap: 4px; margin-top: 6px; padding: 6px 6px 6px 8px; border-radius: 6px; background: #E2E1DB; }
 #hm-sounds .sn-tp button { width: 28px; height: 26px; border-radius: 4px; font-size: 12px !important; }
@@ -1990,7 +2006,7 @@ html.hm-night #hm .hm-note { background: #3B3736; color: #F4F2EE; }
 #hm .ik-tour .ik-nx { background: var(--hm-bg); color: var(--hm-ink); }
 #hm .ik-pane { margin-top: 10px; padding-top: 10px; border-top: 2px solid var(--ik-acc); animation: ik-in .22s ease-out; }
 /* the island, set up a step at a time */
-#hm-top nav #hm-env.away { display: none; } html.hm-sheet #hm-top nav #hm-env { display: none; }
+#hm-top #hm-env.away { display: none; } html.hm-sheet #hm-top #hm-env { display: none; }
 #hm .sk-intro.in-isle .hm-art { display: none; }
 #hm .sk-intro.in-isle .in-ph { margin: 14px 0 0; flex: 1; min-height: 0; display: grid; place-items: center; } #hm .sk-intro.in-isle .in-ph img { display: block; max-width: 100%; max-height: 100%; object-fit: contain; }
 #hm .hm-hrf { display: grid; gap: 8px; margin: 0 0 14px; }
