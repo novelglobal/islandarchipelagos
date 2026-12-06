@@ -54,7 +54,9 @@ body:has(.board:not([hidden])) [data-home-back]{display:none !important}
 .art{position:relative;display:block;margin:0 0 0 max(20px,4vw)}
 .art:not([href]){pointer-events:none}
 .week{overflow:auto;justify-content:safe center;padding:clamp(8px,3vw,40px) max(20px,4vw) 24px clamp(20px,5vw,72px);display:flex;flex-direction:column;gap:22px}
-.wn{margin:0;font-size:14px;color:var(--ink2)}
+.wn{margin:0 0 -6px;display:flex;gap:12px;align-items:baseline;font:500 12px/1 Plex,ui-monospace,monospace;letter-spacing:.18em;color:var(--ink2)}
+.wn b{font-weight:500;color:var(--c3,var(--ink));font-size:13px}
+.wn:empty{display:none}
 .q{margin:0;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;font-weight:600;font-size:clamp(30px,4.6vw,54px);line-height:1.08;letter-spacing:-.02em;text-wrap:balance}
 .ask{display:flex;flex-wrap:wrap;gap:4px 22px;margin:0;padding:0;list-style:none}
 .ask button{padding:6px 0;border:0;background:none;font-size:15px;color:var(--ink2);border-bottom:1.5px solid transparent;transition:color .2s,border-color .2s}
@@ -134,10 +136,48 @@ body:has(.board:not([hidden])) [data-home-back]{display:none !important}
 .mkn button{border-color:var(--rule);font-size:15px;padding:8px 14px}
 .mkn .next{order:2;font-size:12px;padding:10px 18px;border-color:var(--ink);background:var(--ink);color:var(--bg)}
 .mkn button[hidden]{display:none}
+/* each week its own world: the plate runs into the page, the three lines told apart, the paper hung from the printer's mouth */
+.board,.mk{color:var(--ink);transition:background-color .5s ease}
+.art{background:var(--bg);overflow:hidden}
+.art::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.07;mix-blend-mode:overlay;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E")}
+.art .dr{animation:dr 16s ease-in-out infinite alternate}
+.art .dr2{animation:dr 21s ease-in-out -7s infinite alternate-reverse}
+.art .sw{animation:sw 8s ease-in-out infinite alternate}
+.art .br{animation:br 5s ease-in-out infinite alternate}
+@keyframes dr{to{transform:translateX(7px)}}
+@keyframes sw{from{transform:rotate(-2.5deg)}to{transform:rotate(2.5deg)}}
+@keyframes br{to{opacity:.35}}
+.open p.d{font-size:clamp(18px,1.9vw,21px);line-height:1.45}
+.open p.l{color:var(--ink2)}
+.open p.k{color:var(--ink2);padding-left:14px;border-left:2px solid var(--c3,var(--rule))}
+.print{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.course .plate{overflow:hidden}
+.course{box-shadow:0 1px 0 rgba(0,0,0,.05),0 22px 44px -28px rgba(0,0,0,.45)}
+.eg{margin:-6px 0 0;font:500 13px/1.5 Plex,ui-monospace,monospace;color:var(--ink2);overflow-wrap:anywhere}
+.in{resize:none;overflow:hidden;field-sizing:content;min-height:1.4em}
+.in.one{padding:6px 0 8px}
+.in.one{display:block}
+.roll{position:relative;width:min(100%,320px);display:flex;flex-direction:column;align-items:stretch;filter:drop-shadow(0 14px 22px rgba(0,0,0,.22))}
+.slot{display:block;position:sticky;top:0;z-index:1;height:12px;margin:0 -16px -6px;border-radius:6px;background:var(--ink);box-shadow:inset 0 -3px 0 rgba(0,0,0,.35)}
+.paper canvas{width:100%;-webkit-mask:linear-gradient(#000 0 0) top/100% calc(100% - 5px) no-repeat,conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) bottom/10px 10px repeat-x;mask:linear-gradient(#000 0 0) top/100% calc(100% - 5px) no-repeat,conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) bottom/10px 10px repeat-x}
+@media(min-width:761px){
+ .board{grid-template-columns:minmax(0,1.08fr) minmax(0,1fr)}
+ .top{grid-column:1/-1;grid-row:1;position:relative;z-index:2}
+ .art{grid-column:1;grid-row:1/-1;margin:0;-webkit-mask:linear-gradient(90deg,#000 78%,#0000);mask:linear-gradient(90deg,#000 78%,#0000)}
+ .week{grid-column:2;grid-row:2;justify-content:safe center;gap:20px;padding:24px max(28px,6vw) 24px clamp(28px,4vw,64px)}
+ .foot{grid-column:2;grid-row:3;padding-left:clamp(28px,4vw,64px);padding-right:max(28px,6vw)}
+ .q{font-size:clamp(32px,3.9vw,56px)}
+ .print{position:static;margin-top:6px;padding:14px 22px 18px;box-shadow:none;-webkit-mask:linear-gradient(#000 0 0) top/100% calc(100% - 4px) no-repeat,conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) bottom/8px 8px repeat-x;mask:linear-gradient(#000 0 0) top/100% calc(100% - 4px) no-repeat,conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) bottom/8px 8px repeat-x}
+ .mk{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .paper{justify-content:flex-end;padding:6px clamp(32px,5vw,80px) 64px max(20px,4vw)}
+ .roll{width:min(100%,384px)}
+ .mkside{justify-content:flex-start;padding:clamp(28px,8vh,96px) max(24px,5vw) 32px clamp(8px,2vw,24px)}
+ .mkf{max-width:30em}
+}
 @media(max-width:760px){.mk{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto}.paper{padding-bottom:12px}.paper canvas{width:min(100%,280px)}.mkside{justify-content:flex-start;border-top:1px solid var(--rule);padding-top:18px}}
 @media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}.course{aspect-ratio:4/5}
  .board{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto}.art{margin:0;height:clamp(150px,28vh,240px)}.week{padding:22px max(20px,4vw) 16px}}
-@media(prefers-reduced-motion:reduce){.board{animation:none}.course{transition:none}.slip.printing div{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.art .dr,.art .dr2,.art .sw,.art .br{animation:none}.board{animation:none}.course{transition:none}.slip.printing div{opacity:1;transform:none}}
 </style>
 </head>
 <body>
@@ -146,6 +186,7 @@ body:has(.board:not([hidden])) [data-home-back]{display:none !important}
   <header class="top"><button class="back" id="back" aria-label="Back">&larr;</button><span id="blogo"></span></header>
   <a class="art" id="art" target="_blank" rel="noopener"></a>
   <div class="week">
+    <p class="wn" id="wn"></p>
     <h1 class="q" id="q" tabindex="0"></h1>
     <button class="more" id="more" aria-label="More" tabindex="-1"></button>
     <div class="open" id="open" aria-live="polite"></div>
@@ -156,7 +197,7 @@ body:has(.board:not([hidden])) [data-home-back]{display:none !important}
 </section>
 <section class="mk" id="mk" hidden role="dialog" aria-modal="true" aria-label="Print">
   <header class="top"><button class="back" id="mkx" aria-label="Back">&larr;</button><span class="dots" id="mkdots" aria-hidden="true"></span><button class="undo" id="mku" hidden></button></header>
-  <div class="paper"><canvas id="mkc" width="512" height="200"></canvas></div>
+  <div class="paper"><div class="roll"><i class="slot" aria-hidden="true"></i><canvas id="mkc" width="512" height="200"></canvas></div></div>
   <div class="mkside"><div class="mkf" id="mkf"></div><nav class="mkn"><button id="mkb" aria-label="Back">&larr;</button><button id="mkn" class="next"></button></nav></div>
 </section>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><filter id="wc" x="-30%" y="-30%" width="160%" height="160%"><feTurbulence type="fractalNoise" baseFrequency=".018" numOctaves="3" seed="4"/><feDisplacementMap in="SourceGraphic" scale="26"/><feGaussianBlur stdDeviation="2.4"/></filter></defs></svg>

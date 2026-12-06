@@ -161,17 +161,19 @@ function mkStep() {
     if (fd.ctx || fd.ctxQ) { const t = fd.ctxQ ? w.q : val(MK.f.find(g => g.id === fd.ctx)); if (t) h += '<p class="ctx">' + esc(t) + "</p>"; }
     if (fd.k === "own") { h += '<label class="lab" for="mki">' + esc(say("YOUR WORDS")) + '</label><textarea id="mki" class="in" rows="3">' + esc(MK.v.own || "") + "</textarea>"; }
     else if (fd.k === "pics") { h += '<span class="lab">' + esc(say("YOUR PHOTOS")) + '</span><div class="thumbs">' + MK.pics.map((im, k) => '<span class="th"><img src="' + esc(im.src) + '" alt=""><button data-del="' + k + '" aria-label="Remove">&times;</button></span>').join("") + '<label class="pick"><input id="mki" type="file" accept="image/*" multiple><span>' + esc(say("ADD PHOTO")) + "</span></label></div>"; }
-    else { h += '<label class="lab" for="mki">' + esc(fd.lab) + "</label>";
+    else { h += '<label class="lab" for="mki">' + esc(fd.lab) + "</label>" + (fd.hint && fd.k === "txt" ? '<p class="eg">' + esc(fd.hint) + "</p>" : "");
       if (fd.k === "img") h += '<div class="thumbs">' + (MK.img[fd.id] ? '<span class="th"><img src="' + esc(MK.img[fd.id].src) + '" alt=""><button data-del="slot" aria-label="Remove">&times;</button></span>' : "") + '<label class="pick"><input id="mki" type="file" accept="image/*"><span>' + esc(say(MK.img[fd.id] ? "ANOTHER PHOTO" : "PHOTO")) + "</span></label></div>";
       else if (fd.k === "qr") h += '<input id="mki" class="in" type="url" inputmode="url" value="' + esc(val(fd) || fd.pre) + '">';
-      else if (fd.multi) h += '<textarea id="mki" class="in" rows="4" placeholder="' + esc(fd.hint) + '">' + esc(MK.v[fd.id] || "") + "</textarea>";
-      else h += '<input id="mki" class="in" type="text" autocomplete="off" placeholder="' + esc(fd.hint) + '" value="' + esc(MK.v[fd.id] != null ? MK.v[fd.id] : fd.pre || "") + '">'; }
+      else if (fd.multi) h += '<textarea id="mki" class="in" rows="4">' + esc(MK.v[fd.id] || "") + "</textarea>";
+      else h += '<textarea id="mki" class="in one" rows="1" autocomplete="off" enterkeyhint="next">' + esc(MK.v[fd.id] != null ? MK.v[fd.id] : fd.pre || "") + "</textarea>"; }
     box.innerHTML = h; const inp = $("mki");
     if (fd.k !== "img" && fd.k !== "pics" && fd.pre && MK.v[fd.id] == null) MK.v[fd.id] = fd.pre;
     box.querySelectorAll("[data-del]").forEach(b => b.addEventListener("click", () => { keepUndo(); if (b.dataset.del === "slot") delete MK.img[fd.id]; else MK.pics.splice(+b.dataset.del, 1); redraw(); mkStep(); }));
     if (fd.k === "img") inp.addEventListener("change", () => { const fl = inp.files && inp.files[0]; if (fl) loadImg(fl, im => { keepUndo(); MK.img[fd.id] = im; redraw(); mkStep(); }); });
     else if (fd.k === "pics") inp.addEventListener("change", () => { const fl = [...(inp.files || [])]; let left = fl.length; if (!left) return; keepUndo(); fl.forEach(f => loadImg(f, im => { MK.pics.push(im); if (!--left) { redraw(); mkStep(); } })); });
-    else { let kept = false; inp.addEventListener("input", () => { if (!kept) { keepUndo(); kept = true; } MK.v[fd.id] = inp.value; redraw(); }); inp.addEventListener("keydown", e => { if (e.key === "Enter" && inp.tagName === "INPUT") { e.preventDefault(); mkGo(1); } }); setTimeout(() => inp.focus({ preventScroll: true }), 30); }
+    else { let kept = false; const grow = () => { if (inp.tagName !== "TEXTAREA") return; inp.style.height = "auto"; inp.style.height = inp.scrollHeight + "px"; };
+      inp.addEventListener("input", () => { if (!kept) { keepUndo(); kept = true; } if (inp.classList.contains("one")) inp.value = inp.value.replace(/\n/g, " "); MK.v[fd.id] = inp.value; grow(); redraw(); });
+      inp.addEventListener("keydown", e => { if (e.key === "Enter" && (inp.tagName === "INPUT" || inp.classList.contains("one"))) { e.preventDefault(); mkGo(1); } }); requestAnimationFrame(grow); setTimeout(() => inp.focus({ preventScroll: true }), 30); }
     return; }
   if (!MK.ask) {
     const seg = (k, opts, cur) => '<div class="seg" data-k="' + k + '">' + opts.map((o, j) => '<button data-v="' + j + '" aria-pressed="' + (j === cur) + '">' + esc(say(o)) + "</button>").join("") + "</div>";
@@ -217,14 +219,17 @@ function send() {
 /* the twelve weeks as thin bars, four stages told apart by spacing alone */
 const bars = (c, wk, live) => { let o = "", n = 0; STAGES.forEach(([, len]) => { o += '<span class="stg">'; for (let i = 0; i < len && n < c.weeks.length; i++) { n++; o += live ? '<button class="bar" data-w="' + n + '" aria-label="' + n + ' ' + esc(c.weeks[n - 1].n) + '" aria-current="' + (n === wk) + '"><i></i></button>' : '<i' + (n === wk ? ' class="on"' : '') + '></i>'; } o += "</span>"; }); return o; };
 const logo = () => { const src = keep.get("rmit-logo", ""); return /^data:image\//.test(src || "") ? '<img class="logo" src="' + esc(src) + '" alt="RMIT">' : ""; };
-const card = c => { const w = c.weeks[0]; return '<button class="course" data-open="' + c.id + '" style="--c3:var(' + c.c[2] + ')"><span class="name">' + esc(c.name) + "</span>" + logo() + '<span class="plate">' + plate(c, 1) + '</span><span class="wk"><span>' + esc(w.q) + '</span></span><span class="bars" aria-hidden="true">' + bars(c, 1) + "</span></button>"; };
+const card = c => { const w = c.weeks[0], t = tone(c, 1); return '<button class="course" data-open="' + c.id + '" style="--c3:' + t.c + ';--ink:' + t.ink + ';--ink2:' + t.ink2 + ';--rule:' + t.rule + ';background:' + t.bg + ';color:' + t.ink + '"><span class="name">' + esc(c.name) + "</span>" + logo() + '<span class="plate">' + plate(c, 1) + '</span><span class="wk"><span>' + esc(w.q) + '</span></span><span class="bars" aria-hidden="true">' + bars(c, 1) + "</span></button>"; };
 const drawGrid = () => { grid.innerHTML = Object.values(COURSES).map(card).join(""); };
 /* one thing a week: its question. A tap on it opens what is behind it, a line at a time: what to do, what holds it, what it leaves you.
    The small marks under it say how much more there is; PRINT (or holding the question) makes the week's paper */
 const ROWS = ["d", "l", "k"];
+/* the week's colours on the board and the paper's table: each week its own world, the plate running into the page */
+function paint(c, wk) { const t = tone(c, wk); [board, $("mk")].forEach(el => { [["--bg", t.bg], ["--ink", t.ink], ["--ink2", t.ink2], ["--rule", t.rule], ["--c3", t.c], ["--wa", t.a], ["--card", t.bg]].forEach(([k, v]) => el.style.setProperty(k, v)); el.style.colorScheme = "only light"; }); }
+const two = n => (n < 10 ? "0" : "") + n;
 function renderWeek() {
   const c = COURSES[state.c], w = c.weeks[state.w - 1];
-  board.style.setProperty("--c3", "var(" + c.c[2] + ")");
+  paint(c, state.w); $("wn").innerHTML = "<b>" + two(state.w) + "</b><span>" + esc(w.n || "") + "</span>";
   $("blogo").innerHTML = logo(); const a = $("art"); if (w.deck) a.href = DECK(w.deck); else a.removeAttribute("href");
   a.innerHTML = plate(c, state.w) + (w.deck ? '<span class="to" aria-hidden="true">&#8599;</span>' : "");
   $("q").textContent = w.q; $("print").textContent = say("START YOUR PRINT"); $("print").hidden = !(w.s && w.s.length);
@@ -234,7 +239,7 @@ function renderWeek() {
 /* the week's lines, all of them at once: what to do, what holds it, what it leaves */
 function setStep(n) {
   const c = COURSES[state.c], w = c.weeks[state.w - 1], have = ROWS.filter(k => w[k]); state.step = 0;
-  $("open").innerHTML = have.map(k => "<p>" + esc(w[k]) + "</p>").join(""); $("more").innerHTML = "";
+  $("open").innerHTML = have.map(k => '<p class="' + k + '">' + esc(w[k]) + "</p>").join(""); $("more").innerHTML = "";
 }
 const hashTo = () => { const h = "#" + state.c + "-" + state.w; if (location.hash !== h) history.replaceState(null, "", h); };
 function open(cid, wk) {

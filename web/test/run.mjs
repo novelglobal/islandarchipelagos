@@ -1903,6 +1903,29 @@ if (run('bookclub')) try {
   await admin('settings', { bookclub: '' }); await ctx.close();
 } catch (e) { results.push(`FAIL  section bookclub: ${e.message.split('\n')[0]}`); }
 
+// ───────── the course cards: each week its own colours and scene; the example under a field shown whole; the paper beside it on a desk (ONLY=courses) ─────────
+if (run('courses')) try {
+  const ctx = await newCtx({ viewport: { width: 1280, height: 800 } }); await wire(ctx); const page = await ctx.newPage(); watch(page, 'courses');
+  const wk = (n, x) => ({ n: 'N' + n, q: 'Question ' + n + '?', d: 'Do ' + n + '.', l: 'Holds ' + n + '.', k: 'Leaves ' + n + '.', s: ['question ' + n, 'WHO  [one group of people | e.g. night-shift cleaners at Southern Cross, on the long walk home' + x + ']', 'PLACE [where you stood]'] });
+  await admin('settings', { courses: JSON.stringify([{ id: 'sis', name: 'Course A', look: 'sis', weeks: Array.from({ length: 12 }, (_, i) => wk(i + 1, '')) }, { id: 'fai', name: 'Course B', look: 'fai', weeks: Array.from({ length: 12 }, (_, i) => wk(i + 1, '')) }]) });
+  await page.goto('https://oan.test/courses#sis-1'); await page.waitForFunction(() => document.getElementById('q').textContent === 'Question 1?', null, { timeout: 8000 });
+  const look = () => page.evaluate(() => { const b = document.getElementById('board'), cs = getComputedStyle(b); return { bg: cs.backgroundColor, wn: document.getElementById('wn').textContent, plate: document.querySelector('#art svg').innerHTML.length, lines: [...document.querySelectorAll('#open p')].map(p => p.className).join(), pr: document.getElementById('print').getBoundingClientRect(), last: document.querySelector('#open p:last-child').getBoundingClientRect().bottom }; });
+  const a = await look(); await page.evaluate(() => { location.hash = '#sis-6'; }); await page.waitForFunction(() => document.getElementById('q').textContent === 'Question 6?'); await sleep(800); const b = await look();
+  await page.evaluate(() => { location.hash = '#fai-6'; }); await page.waitForFunction(() => document.getElementById('q').textContent === 'Question 6?' && /^06/.test(document.getElementById('wn').textContent)); await sleep(800); const c = await look();
+  check('each week its own colours and scene: week one, week six and the other course\'s week six all differ; the week\'s number and name above its question; what to do, what holds it and what it leaves told apart', new Set([a.bg, b.bg, c.bg]).size === 3 && a.wn === '01N1' && b.wn === '06N6' && a.plate > 2000 && a.lines === 'd,l,k', JSON.stringify({ a: [a.bg, a.wn, a.lines], b: b.bg, c: c.bg }));
+  check('on a desk, START YOUR PRINT sits just under the lines, not at the foot of the page', a.pr.top - a.last < 80 && a.pr.bottom < 700, JSON.stringify({ gap: Math.round(a.pr.top - a.last), bottom: Math.round(a.pr.bottom) }));
+  await page.evaluate(() => { location.hash = '#sis-1'; }); await page.waitForFunction(() => document.getElementById('q').textContent === 'Question 1?');
+  await page.click('#print'); await page.waitForSelector('#mk:not([hidden]) #mki');
+  const m = await page.evaluate(() => { const eg = document.querySelector('#mkf .eg'), cv = document.getElementById('mkc').getBoundingClientRect(), f = document.getElementById('mkf').getBoundingClientRect(), i = document.getElementById('mki');
+    return { eg: eg && eg.textContent, egFits: eg && eg.scrollWidth <= eg.clientWidth + 1, ph: i.getAttribute('placeholder') || '', cvW: cv.width, cvL: cv.left, cvR: cv.right, fL: f.left, fT: f.top, cvT: cv.top }; });
+  check('the field\'s example shows whole under its name, never cut short inside the box', m.eg === 'e.g. night-shift cleaners at Southern Cross, on the long walk home' && m.egFits && !m.ph, JSON.stringify(m));
+  check('on a desk, the paper is large and stands beside the field near the middle, both from the top', m.cvW >= 360 && m.cvR < 640 && m.cvR > 520 && m.fL > 640 && m.fT < 260 && m.cvT < 140, JSON.stringify(m));
+  await page.type('#mki', 'night cleaners'); await page.keyboard.press('Enter'); await page.waitForFunction(() => /PLACE|where you stood/.test(document.querySelector('#mkf .lab').textContent));
+  check('Enter in a one-line field goes to the next field', true);
+  await page.setViewportSize({ width: 390, height: 844 }); await sleep(400); const ph = await page.evaluate(() => ({ sx: document.documentElement.scrollWidth, cv: document.getElementById('mkc').getBoundingClientRect().width }));
+  check('on a phone the paper and field still fit', ph.sx <= 390 && ph.cv > 200 && ph.cv <= 390, JSON.stringify(ph));
+  await shot(page, 'courses-phone.png'); await admin('settings', { courses: '' }); await ctx.close();
+} catch (e) { results.push(`FAIL  section courses: ${e.message.split('\n')[0]}`); }
 // ───────── the made cards: SPECIES LIST as a paper to tap, and a mixtape whose every sound leads back to where it was heard (ONLY=cards) ─────────
 if (run('cards')) try {
   const ctx = await newCtx(); await wire(ctx); const page = await ctx.newPage(); watch(page, 'cards');

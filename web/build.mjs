@@ -150,7 +150,7 @@ fs.writeFileSync(path.join(out, 'paper.js'), min(thermal + '\n' + read(path.join
 fs.writeFileSync(path.join(out, 'bookclub.js'), min(thermal + '\n' + read(path.join(root, 'repo-static', 'bookclub.js')), 'js'));
 fs.writeFileSync(path.join(out, 'wild.js'), min(thermal + '\n' + read(path.join(root, 'repo-static', 'wild.js')), 'js'));
 fs.writeFileSync(path.join(out, 'class.js'), min(thermal + '\n' + read(path.join(root, 'repo-static', 'class.js')), 'js'));
-fs.writeFileSync(path.join(out, 'courses.js'), min(thermal + '\n' + read(path.join(root, 'repo-static', 'courses.js')).replace('/*PLATE*/', read(path.join(root, 'src', 'worker', 'course-plate.js')).replace('export function plate(', 'function plate(').replace('export function mark(', 'function mark(')), 'js'));
+fs.writeFileSync(path.join(out, 'courses.js'), min(thermal + '\n' + read(path.join(root, 'repo-static', 'courses.js')).replace('/*PLATE*/', read(path.join(root, 'src', 'worker', 'course-plate.js')).replace(/^export function /gm, 'function ')), 'js'));
 fs.writeFileSync(path.join(out, 'aura.css'), min(read(path.join(src, 'base', 'aura.css')), 'css'));
 fs.writeFileSync(path.join(out, 'aura.js'), min(read(path.join(src, 'base', 'aura.js')), 'js'));
 fs.writeFileSync(path.join(out, 'home.css'), min(read(path.join(src, 'base', 'home.css')), 'css'));
