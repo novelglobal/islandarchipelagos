@@ -2126,6 +2126,7 @@ html.hm-night #hm .hm-note { background: #3B3736; color: #F4F2EE; }
 #hm .hm-card:is([data-id="species"], [data-id="bookclub"], [data-id="class"], [data-id^="crs-"], [data-id="wild"], [data-id="tape"], [data-id="dev-mk-a"]) .hm-pic { object-fit: cover; }
 #hm .hm-card:is([data-id="species"], [data-id="class"], [data-id^="crs-"]) { --c-bg: #F4F1E8; --c-ink: #17191B; }
 #hm .hm-card:is([data-id="bookclub"], [data-id="wild"], [data-id="tape"]) { --c-bg: #0B0B0B; --c-ink: #F4F1E8; }
-#hm .hm-card[data-id="species"] { background: #ECE8DD; } #hm .hm-card[data-id="class"] { background: #CFC7B6; } #hm .hm-card[data-id^="crs-"] { background: #F6F5F0; } #hm .hm-card[data-id="dev-mk-a"] { background: #F4F2EC; }
-#hm .hm-card[data-id="crs-fai"] { --c-bg: #0B0B0B; --c-ink: #F4F1E8; background: #0E0F12; }
+#hm .hm-card[data-id="species"] { --c-ink: #1F3A2A; background: #DDE8CF; } #hm .hm-card[data-id="class"] { background: #F2D262; } #hm .hm-card[data-id^="crs-"] { background: #F6F5F0; } #hm .hm-card[data-id="dev-mk-a"] { background: #E7DEF4; }
+#hm .hm-card[data-id="crs-sis"] { --c-bg: #0B0B0B; --c-ink: #F4F1E8; background: #103E41; } #hm .hm-card[data-id="bookclub"] { background: #2B1D4B; } #hm .hm-card[data-id="tape"] { background: #0F2B31; }
+#hm .hm-card[data-id="crs-fai"] { --c-bg: #0B0B0B; --c-ink: #F4F1E8; background: #33192F; }
 #hm .hm-card[data-id="wild"] .hm-art::after { content: ''; position: absolute; inset: 55% 0 0; z-index: 1; background: linear-gradient(transparent, rgba(0, 0, 0, .72)); pointer-events: none; }
