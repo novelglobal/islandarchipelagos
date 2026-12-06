@@ -99,6 +99,8 @@ async function upgrade(db, was = 0) {
     try { await db.prepare('ALTER TABLE stories ADD COLUMN gone INTEGER').run(); } catch (e) { /* already there */ }
     /* thumb: a small one-bit picture of the print, "w,h,base64", for the touch screen to show while it waits */
     try { await db.prepare('ALTER TABLE jobs ADD COLUMN thumb TEXT').run(); } catch (e) { /* already there */ }
+    /* the same small picture kept on the piece itself, so one sent with no printer still shows in admin */
+    try { await db.prepare('ALTER TABLE stories ADD COLUMN thumb TEXT').run(); } catch (e) { /* already there */ }
     /* note: a test slip's record for the approval page's test log (its number, every setting, what each letter was, a small picture), kept after its bytes go */
     try { await db.prepare('ALTER TABLE jobs ADD COLUMN note TEXT').run(); } catch (e) { /* already there */ }
     /* version 20. bench: a ghost's parts and the cables between them, as its bench left them (spec/parts) */
@@ -488,7 +490,8 @@ async function send(db, env, req) {
   const id = rid(); const t = now(); const inR2 = pic ? await toR2(db, env, photoKey(id), pic) : false;
   /* a ghost's stories stay its own: never waiting for approval, never shown */
   const live = !dest && kind === 'record' && !!(await settingsOf(db)).sendLive, st0 = P && P.ghost ? 'ghost' : live ? 'shown' : 'waiting';
-  const ops = [db.prepare('INSERT INTO stories (id, code, kind, status, body, photo, pic, lat, lng, dest, created, decided, who, origin, here) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(id, b.code, kind, st0, b.body, inR2 ? null : pic, inR2 ? pic.length : null, lat, lng, dest || null, t, live ? t : null, who, origin, here)];
+  const th0 = typeof b.thumb === 'string' && /^\d{1,3},\d{1,4},[A-Za-z0-9+/=]{1,24000}$/.test(b.thumb) ? b.thumb : null;
+  const ops = [db.prepare('INSERT INTO stories (id, code, kind, status, body, photo, pic, lat, lng, dest, created, decided, who, origin, here, thumb) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(id, b.code, kind, st0, b.body, inR2 ? null : pic, inR2 ? pic.length : null, lat, lng, dest || null, t, live ? t : null, who, origin, here, th0)];
   let job = null, relay = null, only = false;
   if (P && (b.escpos || b.mesh)) {
     const { q } = await db.prepare("SELECT count(*) AS q FROM jobs WHERE printer = ? AND status IN ('held', 'queued', 'printing')").bind(dest).first(); if (q >= LIMIT.perPrinter) return refuse(503, 'its queue is full');
@@ -1279,7 +1282,7 @@ async function admin(db, env, req, parts) {
     const st = ['waiting', 'shown', 'refused', 'deleted'].includes(new URL(req.url).searchParams.get('status')) ? new URL(req.url).searchParams.get('status') : 'waiting';
     const { results } = await db.prepare(`SELECT s.id, s.code, s.kind, s.status, s.body, s.lat, s.lng, s.dest, s.created, s.decided, (s.photo IS NOT NULL OR s.pic IS NOT NULL) AS has_photo, s.full, s.star, s.who, s.gone, s.origin, s.art, s.quiet, s.grp, (SELECT count(*) FROM talk t WHERE t.sec = 'p.' || s.code) AS said,
         (SELECT j.printer || ' ' || j.status || COALESCE(' ' || j.error, '') FROM jobs j WHERE j.story = s.id ORDER BY j.created DESC LIMIT 1) AS jobat,
-        (SELECT j.thumb FROM jobs j WHERE j.story = s.id AND j.thumb IS NOT NULL LIMIT 1) AS thumb,
+        COALESCE(s.thumb, (SELECT j.thumb FROM jobs j WHERE j.story = s.id AND j.thumb IS NOT NULL LIMIT 1)) AS thumb,
         (SELECT j.status FROM jobs j WHERE j.story = s.id ORDER BY j.created DESC LIMIT 1) AS job FROM stories s WHERE s.status = ? ORDER BY s.created DESC LIMIT 1000`).bind(st).all();
     return json({ stories: results.map(r => ({ ...r, photo: !!r.has_photo, has_photo: undefined })) });
   }
@@ -1337,7 +1340,7 @@ async function admin(db, env, req, parts) {
      their stories to the archive (still kept, to purge from there), their board posts and their record gone */
   if (what === 'makers' && id && req.method === 'GET') {
     const m = await db.prepare('SELECT * FROM makers WHERE who = ?').bind(id).first(); if (!m) return fail(404, 'not found');
-    const { results: st } = await db.prepare("SELECT s.id, s.code, s.kind, s.status, s.body, s.created, s.decided, s.gone, s.origin, (s.photo IS NOT NULL OR s.pic IS NOT NULL) AS has_photo, (SELECT j.thumb FROM jobs j WHERE j.story = s.id AND j.thumb IS NOT NULL LIMIT 1) AS thumb FROM stories s WHERE s.who = ? ORDER BY s.created DESC LIMIT 500").bind(id).all();
+    const { results: st } = await db.prepare("SELECT s.id, s.code, s.kind, s.status, s.body, s.created, s.decided, s.gone, s.origin, (s.photo IS NOT NULL OR s.pic IS NOT NULL) AS has_photo, COALESCE(s.thumb, (SELECT j.thumb FROM jobs j WHERE j.story = s.id AND j.thumb IS NOT NULL LIMIT 1)) AS thumb FROM stories s WHERE s.who = ? ORDER BY s.created DESC LIMIT 500").bind(id).all();
     const { results: tk } = await db.prepare('SELECT id, sec, text, re, at, hidden FROM talk WHERE who = ? ORDER BY at DESC LIMIT 500').bind(id).all();
     return json({ maker: m, stories: st.map(r => ({ ...r, photo: !!r.has_photo, has_photo: undefined })), talk: tk });
   }

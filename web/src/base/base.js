@@ -925,7 +925,7 @@ function stepS(n, boardArt, art) {
     if (n.cn) { body.tx = { n: n.sci, cn: n.cn }; body.g = n.g; }
     if (n.tags && n.tags.length) body.tags = n.tags; if (n.issue) body.issue = n.issue; if (n.data && n.data.length) body.data = n.data;
     if (o.wish) body.wish = wishLines(n, r).map(function (l) { return l[1]; });
-    var payload = { kind: 'record', code: n.code, body: JSON.stringify(body), lat: body.lat, lng: body.lng, dest: sel.value, escpos: raster(cv) };
+    var payload = { kind: 'record', code: n.code, body: JSON.stringify(body), lat: body.lat, lng: body.lng, dest: sel.value, escpos: raster(cv), thumb: thumbOf(cv) };
     if (PHOTOS[n.id]) payload.photo = PHOTOS[n.id];
     st.innerHTML = pips('sending');
     var after = function () { btn.disabled = false; btn.dataset.next = '1'; btn.innerHTML = '→'; btn.setAttribute('aria-label', 'Next'); btn.title = 'Next'; };
@@ -1378,7 +1378,7 @@ function radioSheet(way) {
       $('#r-dl').addEventListener('click', function () { webArt({ S: 1600, colour: true }).then(function (art) { download(art, 'novel-global-web.png'); }); });
       $('#r-pr').addEventListener('click', function () { var st = $('#r-pst'); st.innerHTML = pips('sending'); webArt({ S: 512, colour: false }).then(function (art) {
         var id = 'w' + Date.now().toString(36), body2 = { type: 'web', lat: +map.lat.toFixed(4), lng: +map.lng.toFixed(4) };
-        return send({ kind: 'record', code: code(id), body: JSON.stringify(body2), lat: body2.lat, lng: body2.lng, dest: 'novelglobal', escpos: raster(art) }).then(function (j) { var n = { sent: { id: j.id, s: j.job ? j.job.status : j.status } }; st.innerHTML = pips(n.sent.s); follow(n, st); });
+        return send({ kind: 'record', code: code(id), body: JSON.stringify(body2), lat: body2.lat, lng: body2.lng, dest: 'novelglobal', escpos: raster(art), thumb: thumbOf(art) }).then(function (j) { var n = { sent: { id: j.id, s: j.job ? j.job.status : j.status } }; st.innerHTML = pips(n.sent.s); follow(n, st); });
       }).catch(function (e) { if (e && e.wait) st.textContent = waitSay(e); else st.innerHTML = pips(e && e.status ? 'failed' : 'outbox'); }); });
       render(); return;
     }
@@ -1924,7 +1924,7 @@ function shopSheet() {
       if (!p) { st.innerHTML = pips('failed'); b.disabled = false; return; }
       return boothPoster(p.id, 512).then(function (cv) {
         var id = 'p' + Date.now().toString(36), body = { type: 'poster', lat: +map.lat.toFixed(4), lng: +map.lng.toFixed(4) };
-        return send({ kind: 'record', code: code(id), body: JSON.stringify(body), lat: body.lat, lng: body.lng, dest: p.id, escpos: raster(cv) }).then(function (j) { var n = { sent: { id: j.id, s: j.job ? j.job.status : j.status } }; st.innerHTML = pips(n.sent.s); follow(n, st); b.disabled = false; });
+        return send({ kind: 'record', code: code(id), body: JSON.stringify(body), lat: body.lat, lng: body.lng, dest: p.id, escpos: raster(cv), thumb: thumbOf(cv) }).then(function (j) { var n = { sent: { id: j.id, s: j.job ? j.job.status : j.status } }; st.innerHTML = pips(n.sent.s); follow(n, st); b.disabled = false; });
       });
     }).catch(function (e) { if (e && e.wait) st.textContent = waitSay(e); else st.innerHTML = pips(e && e.status ? 'failed' : 'outbox'); b.disabled = false; });
   });
@@ -2036,7 +2036,7 @@ function composer(el) {
   $('#c-pr', el).addEventListener('click', function () { if (!B.length) return; var st = $('#c-st', el); st.innerHTML = pips('sending'); compose(512).then(function (o) {
     if (window.AURA) AURA.keepCanvas(o.c, 'A piece, ' + when(Date.now()).slice(0, 6));
     var id = 'k' + Date.now().toString(36), body = { type: 'piece', lat: +map.lat.toFixed(4), lng: +map.lng.toFixed(4), blocks: B.map(function (b) { return b.k; }) };
-    return send({ kind: 'record', code: code(id), body: JSON.stringify(body), lat: body.lat, lng: body.lng, dest: 'novelglobal', escpos: raster(o.c) }).then(function (j) { var n = { sent: { id: j.id, s: j.job ? j.job.status : j.status } }; st.innerHTML = pips(n.sent.s); follow(n, st); });
+    return send({ kind: 'record', code: code(id), body: JSON.stringify(body), lat: body.lat, lng: body.lng, dest: 'novelglobal', escpos: raster(o.c), thumb: thumbOf(o.c) }).then(function (j) { var n = { sent: { id: j.id, s: j.job ? j.job.status : j.status } }; st.innerHTML = pips(n.sent.s); follow(n, st); });
   }).catch(function (e) { if (e && e.wait) st.textContent = waitSay(e); else st.innerHTML = pips(e && e.status ? 'failed' : 'outbox'); }); });
   /* to the showcase: kept here at once, and sent to be shown to everyone once approved */
   $('#c-show', el).addEventListener('click', function () { if (!B.length) return; compose(512).then(function (o) {
