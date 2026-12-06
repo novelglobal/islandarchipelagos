@@ -335,13 +335,17 @@
     /* a grey band is printed only once all of it is in (400 rows: the most the printer holds), so the paper stops between bands and a faint line
        can show there: a band ends on a row of bare paper (the gap between pictures) where it can */
     var white = function (yy) { for (var xx = 0, pp = yy * W * 4; xx < W; xx++, pp += 4) if (d[pp] < 247) return false; return true; }, glim = 400;
-    for (var a = 0; a < H;) { var grey = g[a], lim = grey ? glim : 255, b = a + 1; while (b < H && g[b] === grey && !cut[b] && b - a < lim) b++;
-      if (grey && b < H && g[b] === grey && !cut[b]) for (var wy = b - 1; wy > a + 60; wy--) if (white(wy)) { b = wy + 1; break; }
-      var s = at(a), h = b - a; tell(s);
+    var REP = false; for (var a = 0; a < H;) { var grey = g[a], lim = grey ? glim : 255, b = a + 1; while (b < H && g[b] === grey && !cut[b] && b - a < lim) b++;
+      /* inside a picture with no bare row to end on: end on its lightest row in the last hundred and fifty, and the next band starts
+         by printing that row again, over the join, so the stop shows as little as it can */
+      var inPic = false; if (grey && b < H && g[b] === grey && !cut[b]) { var wy, fw = 0; for (wy = b - 1; wy > a + 60; wy--) if (white(wy)) { b = wy + 1; fw = 1; break; }
+        if (!fw) { var best = b - 1, bl = -1; for (wy = b - 1; wy > Math.max(a + 60, b - 150); wy--) { var sm = 0; for (var xx2 = 0, pp2 = wy * W * 4; xx2 < W; xx2++, pp2 += 4) sm += d[pp2]; if (sm > bl) { bl = sm; best = wy; } } b = best + 1; inPic = true; } }
+      var a1 = grey && REP ? a - 1 : a; REP = inPic;
+      var s = at(a), h = b - a1; tell(s);
       if (!grey) { out.push(0x1D, 0x76, 0x30, 0x00, bw & 0xFF, bw >> 8, h & 0xFF, h >> 8);
         for (y = a; y < b; y++) for (xb = 0; xb < bw; xb++) { v = 0; for (bit = 0; bit < 8; bit++) if (d[(y * W + xb * 8 + bit) * 4] < 128) v |= 0x80 >> bit; out.push(v); } }
       else { var n = bw * h + 10, lv = new Uint8Array(bw * 8 * h);
-        for (y = a; y < b; y++) for (x = 0; x < bw * 8; x++) lv[(y - a) * bw * 8 + x] = 15 - Math.max(0, Math.min(15, Math.round(d[(y * W + x) * 4] / 17)));
+        for (y = a1; y < b; y++) for (x = 0; x < bw * 8; x++) lv[(y - a1) * bw * 8 + x] = 15 - Math.max(0, Math.min(15, Math.round(d[(y * W + x) * 4] / 17)));
         for (var c = 0; c < 4; c++) { var sh = s.order === 'a' ? c : 3 - c; /* layer c (colour 49 + c) carries this bit of the darkness, 0 to 15 */
           out.push(0x1D, 0x28, 0x4C, n & 0xFF, n >> 8, 0x30, 0x70, 0x34, 0x01, 0x01, 0x31 + c, (bw * 8) & 0xFF, (bw * 8) >> 8, h & 0xFF, h >> 8);
           for (p = 0; p < lv.length; p += 8) { v = 0; for (bit = 0; bit < 8; bit++) if ((lv[p + bit] >> sh) & 1) v |= 0x80 >> bit; out.push(v); } }
