@@ -2137,4 +2137,5 @@ html.hm-night #hm .hm-note { background: #3B3736; color: #F4F2EE; }
 #hm .hm-card[data-id="species"] { --c-bg: #0B0B0B; --c-ink: #F4F1E8; background: #1F3A2B; } #hm .hm-card[data-id="class"] { background: #F2D262; } #hm .hm-card[data-id^="crs-"] { background: #F6F5F0; } #hm .hm-card[data-id="dev-mk-a"] { --c-bg: #0B0B0B; --c-ink: #F1F4EE; background: #2F6B52; }
 #hm .hm-card[data-id="crs-sis"] { --c-bg: #0B0B0B; --c-ink: #F4F1E8; background: #0F3A3D; } #hm .hm-card[data-id="bookclub"] { --c-bg: #F4F1E8; --c-ink: #2A1650; background: #F1B3C8; } #hm .hm-card[data-id="tape"] { background: #0A1E1C; }
 #hm .hm-card[data-id="crs-fai"] { --c-bg: #0B0B0B; --c-ink: #F4F1E8; background: #2E1A2C; }
+#hm .hm-card[data-id="noticings"] { --c-bg: #FBF8F1; --c-ink: #1B1914; background: #C8A97A; } #hm .hm-card[data-id="conifers"] { --c-bg: #DDE3DA; --c-ink: #14211A; background: #DDE3DA; }
 #hm .hm-card[data-id="wild"] .hm-art::after { content: ''; position: absolute; inset: 55% 0 0; z-index: 1; background: linear-gradient(transparent, rgba(0, 0, 0, .72)); pointer-events: none; }

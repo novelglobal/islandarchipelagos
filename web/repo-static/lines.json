@@ -244,6 +244,24 @@
   "WEEK",
   "ADJUST"
  ],
+ "NOTICINGS": [
+  "ALL",
+  "SAVE",
+  "RESEARCH",
+  "DESIGN PRINT",
+  "PORTFOLIO",
+  "DELETE",
+  "KEPT",
+  "FULL"
+ ],
+ "CONIFER LIST": [
+  "FIND",
+  "ALL",
+  "TO FIND",
+  "FOUND",
+  "ADD",
+  "PHOTO"
+ ],
  "WILD AXIS": [
   "MAKE YOURS",
   "PRINT",

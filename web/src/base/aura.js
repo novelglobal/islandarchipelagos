@@ -1753,6 +1753,7 @@
   if (ROUNDS >= MARK_ORDER.length) { $('#au-open').classList.add('on'); $('#au-open').setAttribute('aria-label', 'Everything is open'); }
   api.dark = function (on) { if (on != null) setDark(on); return DARK; };
   /* the eye takes in a photograph from any step, and the step stays where it is (after a round, it begins the next piece) */
+  try { var dpIn = localStorage.getItem('da.dp.in'); if (dpIn) { localStorage.removeItem('da.dp.in'); fetch(dpIn).then(function (r) { return r.blob(); }).then(function (b) { setTimeout(function () { if (done()) fresh(); intake(b); }, 500); }).catch(function () {}); } } catch (e) { /* none */ }
   $('#au-file').addEventListener('change', function () { var f = this.files && this.files[0]; this.value = ''; var was = S.stage; if (done()) fresh(); intake(f, function () { if (was === 3) step(ready() ? 2 : 0); }); bell(0, 0.24); ripple(L.bx, L.by + L.bh * 0.5); });
   tabs.forEach(function (b) { b.addEventListener('click', function () { step(+b.dataset.s); }); });
   devK.forEach(function (b) { b.addEventListener('click', function () { openDev(+b.dataset.dev); }); });

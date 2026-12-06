@@ -627,7 +627,9 @@
   function logosOf(c) { var l = c.logos || []; if (!l.length) return '';
     return '<span class="hm-pl" aria-label="Made with">' + l.map(function (u) { return u === 'mark' ? '<i class="pl-ng">' + MARK + '<b>novel.global</b></i>' : '<img alt="" decoding="async" loading="lazy" class="pl-' + esc(u.replace(/^.*\//, '').replace(/\..*$/, '')) + '" src="' + esc(u) + '">'; }).join('') + '</span>'; }
   function logosCheck() { $$('.hm-pl img', col).forEach(function (im) { var gone = function () { var pl = im.parentNode; im.remove(); if (pl && !pl.children.length) pl.remove(); }; if (im.complete && !im.naturalWidth) gone(); else im.addEventListener('error', gone); }); }
-  function applyCards(text) {
+  function backTo() { var id = ''; try { id = sessionStorage.getItem('da.hm.back') || ''; } catch (e) { return; } var c = id && col.querySelector('.hm-card[data-id="' + id + '"]'); if (!c) return;
+    try { sessionStorage.removeItem('da.hm.back'); } catch (e) { /* none */ } (c.closest('.hm-trio') || c).scrollIntoView({ block: 'start', behavior: 'instant' }); }
+  function applyCards(text) { setTimeout(backTo, 80);
     /* the radio listens from this island's own place while its home is the one shown (at.js reads it); the site's own otherwise */
     store.set('da.radio.at', IH && IH.radio ? IH.radio : null); store.set('da.book.shelf', IH && IH.books && IH.books.length ? IH.books.join('.') : '');
     if (text) { var order = [], hide = {};
@@ -1121,6 +1123,9 @@
       { id: 'crs-sis', g: 'dev', size: 'small', title: 'SUSTAINABLE INNOVATION STRATEGIES', opens: 'course:sis', skin: 'play', art: 'slot', pal: 1, pic: 'cards/sis.svg', motion: 'shadow', where: [-37.8136, 144.9631] },
       { id: 'crs-fai', g: 'dev', size: 'small', title: 'FASHION AI', opens: 'course:fai', skin: 'play', art: 'slot', pal: 1, pic: 'cards/fai.svg', motion: 'shadow', where: [-37.8136, 144.9631] },
       { id: 'wild', g: 'dev', size: 'small', title: 'THE WILD AXIS', opens: 'page:/wild', skin: 'play', art: 'slot', pal: 1, pic: '/wild/cover.webp', motion: 'shadow', where: [-37.8136, 144.9631] },
+      /* what is noticed away from a printer, kept here to send on (noticings.html); a pinetum's conifers to walk and tick off (conifers.html) */
+      { id: 'noticings', g: 'dev', size: 'small', title: 'NOTICINGS', opens: 'page:/noticings', skin: 'play', art: 'slot', pal: 1, pic: 'cards/noticings.svg', motion: 'shadow', where: [-37.8136, 144.9631] },
+      { id: 'conifers', g: 'dev', size: 'small', title: 'CONIFER LIST', opens: 'page:/conifers', skin: 'play', art: 'slot', pal: 1, pic: 'cards/conifers.svg', motion: 'shadow', where: [-39.9, 175.78] },
       { id: 'tape', g: 'dev', size: 'small', title: 'NIGHT FIELD', opens: 'stack:tape', skin: 'play', art: 'slot', pal: 6, pic: 'tapes/night-field.svg', motion: 'shadow', where: [-37.8136, 144.9631] }];
     (store.get('da.tapes.v1', []) || []).slice(0, 3).forEach(function (t) { if (!t || !/^[\w-]{1,40}$/.test(t.id || '')) return; var ph = String((t.sp || {}).ph || ''); l.push({ id: 'tp-' + t.id.toLowerCase().replace(/[^a-z0-9-]/g, ''), g: 'dev', size: 'small', title: String(t.name || 'MIXTAPE').toUpperCase().slice(0, 24), opens: 'stack:tape', tp: t.id, skin: 'play', art: 'slot', pal: 6, pic: /^(https:\/\/|\/[^/])/.test(ph) ? ph : tapeArt(t), motion: 'shadow', where: [-37.8136, 144.9631] }); });
     if (DEV.sh || DEV.isle) return []; var q = DEV.q.toUpperCase(); return l.filter(function (o) { return !q || o.title.indexOf(q) >= 0; }); }
@@ -1134,8 +1139,9 @@
       if (p.big) { o.g = ''; o.dvBig = 1; o.size = 'full'; bigs.push(o); } else add.push(o); });
     (j.heroes || []).forEach(function (p) { var o = card(p); if (!o || bigs.some(function (b) { return b.id === o.id; })) return; o.g = ''; o.dvBig = 1; o.size = 'full'; bigs.push(o); });
     if (!DEV.pg && loc.length) { var bz = -1; add.forEach(function (o, i) { if (bz < 0 && /BUSINESS|CARD/.test(o.title)) bz = i; }); add.splice.apply(add, [bz < 0 ? add.length : bz + 1, 0].concat(loc.filter(function (o) { return !byId(o.id); }))); }
-    if (add.length > 9) add.length = 9;
-    for (var k = 0; add.length < 9; k++) add.push({ id: 'dev-mk-' + (k ? k : 'a'), g: 'dev', size: 'small', title: 'MAKE', skin: 'slot', opens: 'bench', mode: 'live', island: '', art: 'slot', pic: k ? '' : 'cards/make.svg', motion: 'shadow', where: [-37.8136, 144.9631] });
+    /* a full nine grows a second: MAKE always has a place, leading the next nine when this one is full */
+    if (add.length > 17) add.length = 17; var nines = Math.max(9, Math.ceil((add.length + 1) / 9) * 9);
+    for (var k = 0; add.length < nines; k++) add.push({ id: 'dev-mk-' + (k ? k : 'a'), g: 'dev', size: 'small', title: 'MAKE', skin: 'slot', opens: 'bench', mode: 'live', island: '', art: 'slot', pic: k ? '' : 'cards/make.svg', motion: 'shadow', where: [-37.8136, 144.9631] });
     CARDS.splice.apply(CARDS, [at, 0].concat(add)); if (bigs.length) { var s0 = -1; CARDS.forEach(function (c, i) { if (s0 < 0 && c.g === 'soon') s0 = i; }); CARDS.splice.apply(CARDS, [s0 < 0 ? at : s0, 0].concat(bigs)); } applyCards(''); }
   /* a page asked for from where it starts: the first nine leaves room for the cards of this phone, every later nine is nine */
   function devLoad() { var loc = devLocals(), L = Math.min(8, loc.length), my = ++DEV.t; DEV.L = L;
@@ -1294,6 +1300,8 @@
     if (c.opens === 'aura') { setTimeout(intro, 1600); return goAway(function () { var a = AU(); if (a && a.home) a.home(); }); }
     if (c.opens === 'radio' && AIR.fr && AIR.kept) return sheet(c.title, function (b) { b.hidden = true; AIR.kept = false; AIR.fr.classList.remove('hm-air'); });
     if (c.opens === 'radio') return sheet(c.title, inFrame('studio?from=aura&only=radio' + (wired('radio', 'wish') ? '' : '&solo=1') + '#radio'));
+    /* a card that leaves for a page of its own: coming back, the home opens where it was, at that card's nine */
+    if (/^(paper|bookclub|class)$/.test(c.opens || '') || /^(page|course):/.test(c.opens || '')) try { sessionStorage.setItem('da.hm.back', id); } catch (e) { /* none */ }
     if (c.opens === 'paper') { location.href = '/paper'; return; }
     if (c.opens === 'bookclub') { location.href = '/bookclub'; return; }
     if (c.opens === 'class') { location.href = '/class'; return; }

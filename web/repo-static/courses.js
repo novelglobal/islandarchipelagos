@@ -252,7 +252,8 @@ function close() { $("mk").hidden = true; board.inert = false; board.hidden = tr
 function route() { const m = /^#([a-z0-9-]{1,20})-(\d{1,2})$/.exec(location.hash); if (m && COURSES[m[1]]) open(m[1], +m[2]); else if (!board.hidden) close(); }
 const go = n => { const c = COURSES[state.c]; if (n < 1 || n > c.weeks.length) return; $("mk").hidden = true; board.inert = false; state.w = n; renderWeek(); hashTo(); };
 grid.addEventListener("click", e => { const t = e.target.closest("[data-open]"); if (t) open(t.dataset.open, 1); });
-$("back").addEventListener("click", close);
+/* a course opened from its card on the home goes back to the home, to that card; the courses side by side wait for more classes */
+$("back").addEventListener("click", () => { let h = ""; try { h = sessionStorage.getItem("da.hm.back") || ""; } catch (e) { h = ""; } if (/^crs-/.test(h)) location.href = "/"; else close(); });
 $("tabs").addEventListener("click", e => { const b = e.target.closest("[data-w]"); if (b) go(+b.dataset.w); });
 const step = () => { const n = ROWS.filter(k => COURSES[state.c].weeks[state.w - 1][k]).length; setStep(state.step >= n - 1 ? 0 : state.step + 1); };
 /* the question: a tap goes deeper a line; held, the week's paper opens to be made */

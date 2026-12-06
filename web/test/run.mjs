@@ -1941,6 +1941,37 @@ if (run('archi')) try {
       a.shown === 'pick,hardware,software,stories' && a.plates > 3 && a.sw[0] >= a.main - 40 && a.sw[1] >= 64 && a.sx <= vp.width && at.y > 200 && Math.abs(at.top) < 40 && at.drawn >= 1 && g.on && g.checked === 'true' && g.box, JSON.stringify({ a, at, g }));
     await page.click('#gsw'); await ctx.close(); }
 } catch (e) { results.push(`FAIL  section archi: ${e.message.split('\n')[0]}`); }
+// ───────── the custom nine grows a second nine with MAKE leading it; NOTICINGS keeps a note and sends it on; CONIFER LIST ticks a tree off (ONLY=notice) ─────────
+if (run('notice')) try {
+  const ctx = await newCtx({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }); await wire(ctx); const page = await ctx.newPage(); watch(page, 'notice');
+  await page.goto('https://oan.test/'); await page.waitForSelector('.hm-card[data-id="conifers"]', { timeout: 15000 }); await sleep(600);
+  const g = await page.evaluate(() => { const t = id => { const c = document.querySelector('.hm-card[data-id="' + id + '"]'); return c && c.closest('.hm-trio'); }, mk = document.querySelector('.hm-card[data-id="dev-mk-a"]'), tr = mk && mk.closest('.hm-trio');
+    return { both: !!t('noticings') && !!t('conifers'), sameNine: t('noticings') === t('species'), mkApart: !!tr && tr !== t('species'), mkFirst: !!tr && tr.querySelector('.hm-card') === mk }; });
+  check('the custom nine full: NOTICINGS and CONIFER LIST in it, and MAKE leads a second nine of its own', g.both && g.sameNine && g.mkApart && g.mkFirst, JSON.stringify(g));
+  const backAt = async () => { await page.waitForURL(u => new URL(u).pathname === '/', { timeout: 8000 }); await page.waitForSelector('.hm-card[data-id="conifers"]', { timeout: 15000 }); await sleep(700);
+    return page.evaluate(() => ({ y: Math.round(scrollY + (document.scrollingElement || document.documentElement).scrollTop * 0), top: Math.round(document.querySelector('.hm-card[data-id="species"]').closest('.hm-trio').getBoundingClientRect().top) })); };
+  await page.evaluate(() => HOME.open('conifers')); await page.waitForURL(/\/conifers/, { timeout: 8000 }); await page.click('.back'); const b1 = await backAt();
+  await admin('settings', { courses: JSON.stringify([{ id: 'sis', name: 'Course A', look: 'sis', weeks: [{ n: 'N', q: 'Question 1?', d: 'Do.', l: 'Holds.', k: 'Leaves.', s: ['question', 'WHO [one group]'] }] }]) });
+  await page.evaluate(() => HOME.open('crs-sis')); await page.waitForURL(/\/courses#sis-1/, { timeout: 8000 }); await sleep(800); await page.click('#back'); const b2 = await backAt();
+  await admin('settings', { courses: '' });
+  check('back from a card of the custom nine, or from a course opened from its card, the home opens at that nine', Math.abs(b1.top) < 140 && Math.abs(b2.top) < 140, JSON.stringify({ b1, b2 }));
+  await page.goto('https://oan.test/noticings'); await page.click('#txt'); await page.fill('#nf textarea', 'Kauri dieback signs at the track head'); await page.click('#nf button'); await sleep(300);
+  await page.click('#cols [data-c="+"]'); await page.fill('#cf input', 'Rangiwahia'); await page.press('#cf input', 'Enter'); await sleep(200);
+  await page.click('#txt'); await page.fill('#nf textarea', 'Cathaya in the far corner'); await page.click('#nf button'); await sleep(300);
+  await page.reload(); await sleep(900); const n = await page.evaluate(() => ({ shown: document.querySelectorAll('#list .it').length, col: document.querySelector('#cols [aria-pressed="true"]').textContent }));
+  await page.click('#cols [data-c=""]'); await sleep(200); const all = await page.evaluate(() => document.querySelectorAll('#list .it').length);
+  await page.click('#list .it'); await sleep(200); const w0 = await page.evaluate(() => JSON.parse(localStorage.getItem('da.paper.wall') || '[]').length); await page.click('[data-go="pf"]'); await sleep(900);
+  const pf = await page.evaluate(() => ({ kept: document.querySelector('[data-go="pf"]').textContent, wall: JSON.parse(localStorage.getItem('da.paper.wall') || '[]').length }));
+  await page.click('[data-go="rb"]'); await page.waitForURL(/\/research/, { timeout: 8000 }); const rb = new URL(page.url()).pathname;
+  check('NOTICINGS: notes kept on the phone by collection, looked at whole, kept into the portfolio and sent to the research board', n.shown === 1 && n.col === 'RANGIWAHIA' && all === 2 && pf.kept === 'KEPT' && pf.wall === w0 + 1 && rb === '/research', JSON.stringify({ n, all, pf, rb }));
+  await page.goto('https://oan.test/conifers'); await page.fill('#q', 'cathaya'); await sleep(150); await page.click('#list .tick'); await page.click('#list .nm'); await sleep(150);
+  const c1 = await page.evaluate(() => ({ rows: document.querySelectorAll('#list .tr').length, got: document.querySelectorAll('#list .got').length, link: (document.querySelector('#list .more a') || {}).href || '' }));
+  await page.setInputFiles('#list .open .pk input', { name: 'tree.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEklEQVR4nGNgYGD4z0AAMBEgAABmIwH/0kX0ogAAAABJRU5ErkJggg==', 'base64') }); await sleep(900);
+  c1.ph = await page.evaluate(() => !!document.querySelector('#list .nm .th') && !!document.querySelector('#list .open .ph'));
+  await page.reload(); await sleep(400); await page.click('.seg [data-s="got"]'); await sleep(150); await sleep(500); const c2 = await page.evaluate(() => ({ found: [...document.querySelectorAll('#list .tr')].map(l => l.dataset.l).join(), n: document.getElementById('n').textContent, th: !!document.querySelector('#list .nm .th') }));
+  check('CONIFER LIST: a tree found and ticked off stays ticked, with its one thing to know, a link, and a photo of it kept beside its name', c1.ph && c2.th && c1.rows === 1 && c1.got === 1 && /wikipedia\.org\/wiki\/Cathaya_argyrophylla/.test(c1.link) && c2.found === 'Cathaya argyrophylla' && /^1\//.test(c2.n), JSON.stringify({ c1, c2 }));
+  await ctx.close();
+} catch (e) { results.push(`FAIL  section notice: ${e.message.split('\n')[0]}`); }
 // ───────── the made cards: SPECIES LIST as a paper to tap, and a mixtape whose every sound leads back to where it was heard (ONLY=cards) ─────────
 if (run('cards')) try {
   const ctx = await newCtx(); await wire(ctx); const page = await ctx.newPage(); watch(page, 'cards');
