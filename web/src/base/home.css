@@ -1751,8 +1751,8 @@ html.hm-on.hm-nocab { --hm-sbh: 0px; }
 #hm .hm-trio.dv-nine { grid-template-rows: auto repeat(3, minmax(0, 1fr)) !important; }
 #hm .dv-bar button { min-height: 30px; padding: 4px 10px; border: 1px solid var(--hm-line); border-radius: 15px; background: none; color: var(--hm-ink); font: 600 10px/1 'IBM Plex Mono', ui-monospace, monospace; letter-spacing: .1em; cursor: pointer; }
 #hm .dv-bar button[aria-pressed="true"] { background: var(--hm-ink); color: var(--hm-bg); border-color: var(--hm-ink); }
-#hm .dv-bar .dv-nx { margin-left: 10px; } #hm .dv-bar [hidden] { display: none; }
-#hm .dv-bar .dv-bk { margin-left: 10px; } #hm .dv-bar .dv-bk + .dv-n, #hm .dv-bar .dv-n + .dv-nx { margin-left: 0; }
+#hm .dv-bar .dv-pg { display: inline-flex; flex: none; align-items: center; gap: 6px; margin-left: 10px; } #hm .dv-bar [hidden] { display: none; }
+/* BACK, the count and NEXT stay together on one line: on a narrow phone they go to the next line as one */
 #hm .dv-bar .dv-n { font: 600 10px/1 'IBM Plex Mono', ui-monospace, monospace; letter-spacing: .08em; color: var(--hm-ink); opacity: .7; padding: 0 4px; }
 #hm .dv-bar .dv-q { flex: 1 1 100%; display: flex; justify-content: center; margin: 2px 0 0; }
 #hm .dv-bar .dv-q input { width: min(100%, 320px); min-height: 32px; padding: 4px 12px; border: 1px solid var(--hm-line); border-radius: 16px; background: none; color: var(--hm-ink); font: 500 16px/1.2 'IBM Plex Mono', ui-monospace, monospace; letter-spacing: .04em; }

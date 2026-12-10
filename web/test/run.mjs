@@ -153,10 +153,10 @@ if (ONLY.includes('dbg')) try {
   if (process.env.NOSTART || process.env.JOURNEY) await ctx.addInitScript(() => { window.__noStart = true; });
   await page.exposeFunction('__snap', (n, clip) => shot(page, n, clip ? { clip } : {}));
   if (process.env.AT) await page.clock.setFixedTime(new Date(process.env.AT));
-  await page.goto('https://oan.test/studio' + (process.env.HASH || ''));
+  await page.goto('https://oan.test' + (process.env.URLP || '/studio') + (process.env.HASH || ''));
   /* ACT: a real click first, so the page may make sound (a browser allows none before a touch) */
   if (process.env.ACT) { await sleep(1500); await page.mouse.click(720, 450); }
-  await ready(page); await sleep(+(process.env.WAIT || 1500));
+  if (!process.env.URLP) await ready(page); await sleep(+(process.env.WAIT || 1500));
   const out = process.env.DBG ? await page.evaluate(new Function(`return (async () => { ${fs.readFileSync(process.env.DBG, 'utf8')} })()`)) : null;
   console.log(JSON.stringify(out, null, 1));
   if (process.env.SHOT) await shot(page, process.env.SHOT);

@@ -1160,11 +1160,12 @@
   var devPages = function () { return Math.max(1, Math.ceil(((DEV.HL || 0) + DEV.total + 1) / 9)); };
   function devBar() { var d0 = CARDS.filter(function (c) { return c.g === 'dev'; })[0], f = d0 && col.querySelector('.hm-card[data-id="' + d0.id + '"]'), sec = f && f.closest('.hm-trio'); if (!sec) return;
     var nv = D.createElement('nav'); nv.className = 'dv-bar'; nv.setAttribute('aria-label', 'Showcase'); var pgs = devPages(), grp = DEV.shelves.length || DEV.isles.length;
-    nv.innerHTML = [['liked', 'LIKED'], ['fresh', 'FRESH'], ['archive', 'ARCHIVE']].map(function (o) { return '<button type="button" data-dv="' + o[0] + '" aria-pressed="' + (DEV.o === o[0]) + '">' + o[1] + '</button>'; }).join('') +
+    /* LIKED, FRESH and ARCHIVE order the cards people made: shown once there is one to order */
+    nv.innerHTML = [['liked', 'LIKED'], ['fresh', 'FRESH'], ['archive', 'ARCHIVE']].map(function (o) { return '<button type="button" data-dv="' + o[0] + '" aria-pressed="' + (DEV.o === o[0]) + '"' + (DEV.total > 0 ? '' : ' hidden') + '>' + o[1] + '</button>'; }).join('') +
       '<button type="button" class="dv-fd" data-dv="find" aria-pressed="' + !!(DEV.find || DEV.q) + '" aria-expanded="' + !!(DEV.find || DEV.q) + '" title="Find by name or code">FIND</button>' +
-      '<button type="button" class="dv-bk" data-dv="back"' + (DEV.pg ? '' : ' hidden') + ' aria-label="The nine before">BACK</button>' +
+      '<span class="dv-pg"' + (DEV.pg || DEV.more || pgs > 1 ? '' : ' hidden') + '><button type="button" class="dv-bk" data-dv="back"' + (DEV.pg ? '' : ' hidden') + ' aria-label="The nine before">BACK</button>' +
       '<b class="dv-n"' + (pgs > 1 ? '' : ' hidden') + ' title="' + DEV.total + ' made">' + (DEV.pg + 1) + '/' + pgs + '</b>' +
-      '<button type="button" class="dv-nx" data-dv="next"' + (DEV.more || DEV.pg ? '' : ' hidden') + '>' + (DEV.more ? 'NEXT' : 'FIRST') + '</button>' +
+      '<button type="button" class="dv-nx" data-dv="next"' + (DEV.more || DEV.pg ? '' : ' hidden') + '>' + (DEV.more ? 'NEXT' : 'FIRST') + '</button></span>' +
       (DEV.find || DEV.q ? '<form class="dv-q" role="search"><input type="search" enterkeyhint="search" maxlength="24" autocomplete="off" aria-label="Find a card by its name or code" placeholder="name or PL-code" value="' + esc(DEV.q) + '"></form>' : '') +
       (grp ? '<div class="dv-sh" role="group" aria-label="Shelves">' + '<button type="button" data-sh="" aria-pressed="' + !(DEV.sh || DEV.isle) + '">ALL</button>' +
         DEV.shelves.map(function (x) { return '<button type="button" data-sh="' + esc(x.sh) + '" aria-pressed="' + (DEV.sh === x.sh) + '" title="' + x.n + '">' + esc(x.sh) + '</button>'; }).join('') +
@@ -1179,7 +1180,8 @@
       if (b.dataset.isle) { if (DEV.isle === b.dataset.isle) return; DEV.isle = b.dataset.isle; DEV.sh = ''; DEV.pg = 0; go(); return; }
       var v = b.dataset.dv; if (!v) return;
       if (v === 'find') { DEV.find = !(DEV.find || DEV.q); if (!DEV.find && DEV.q) { DEV.q = ''; DEV.pg = 0; go(); return; } beep(700, 0.03); DEV.keep = nv.getBoundingClientRect().top; applyCards(''); if (DEV.find) { var i = col.querySelector('.dv-q input'); if (i) i.focus({ preventScroll: true }); } return; }
-      if (v === 'next') DEV.pg = DEV.more ? DEV.pg + 1 : 0; else if (v === 'back') DEV.pg = Math.max(0, DEV.pg - 1); else { if (v === DEV.o && !DEV.pg) return; DEV.o = v; DEV.pg = 0; store.set('da.hm.dev', v); }
+      if (v === 'next') DEV.pg = DEV.more ? DEV.pg + 1 : 0; else if (v === 'back') DEV.pg = Math.max(0, DEV.pg - 1); else { /* an order chosen goes where the made cards are: the next nine, while this phone's own fill the first */
+        var to = DEV.total > 0 && (DEV.HL || 0) >= 8 && !DEV.q && !DEV.sh && !DEV.isle ? 1 : 0; if (v === DEV.o && DEV.pg === to) return; DEV.o = v; DEV.pg = to; store.set('da.hm.dev', v); }
       go(); });
     /* found on ENTER (or as the field is left): typing never redraws the nine under the keyboard */
     var fm = nv.querySelector('.dv-q'); if (fm) { var inp = fm.querySelector('input'), ask = function () { var q = inp.value.trim().slice(0, 24); if (q === DEV.q) return; DEV.q = q; DEV.find = true; DEV.pg = 0; go(); };
@@ -2452,7 +2454,7 @@
     CLR = CLR.filter(function (c) { c.t -= dt; CARE.murk = Math.max(0, CARE.murk - dt * 0.04); var cx = CARE.oys[c.i] * w, cr = 30 + (4 - c.t) * 40, cg = g.createRadialGradient(cx, REEF.sea, 0, cx, REEF.sea, cr); cg.addColorStop(0, 'rgba(210,240,255,0)'); cg.addColorStop(0.8, 'rgba(210,240,255,' + (0.1 * Math.min(1, c.t)).toFixed(3) + ')'); cg.addColorStop(1, 'rgba(210,240,255,0)'); g.fillStyle = cg; g.beginPath(); g.arc(cx, REEF.sea, cr, Math.PI, 0); g.fill(); SILT.forEach(function (o) { if (o.to < 0 && Math.abs(o.x - CARE.oys[c.i] * w) < 120 && Math.random() < dt * 0.8) o.to = c.i; });
       if (c.t > 0) return true; if (CARE.murk < 0.08) CARE.wt = 0; careSave(); return false; });
     CARE.oys.forEach(function (u, i) { var x = u * w, y = REEF.sea + 7;
-      if (OYF[i] != null) { OYF[i] += dt * 90; if (OYF[i] < y) { y = OYF[i]; x += Math.sin(t * 3 + i) * 3; } else { OYF[i] = null; land(x, y, 0.3, 200); for (var b2 = 0; b2 < 8; b2++) BUB.push({ x: x + (Math.random() - 0.5) * 10, y: y - 2, vy: -(14 + Math.random() * 16), a: 0.8, r: 0.6 + Math.random() }); CLR.push({ i: i, t: 4 }); cheer(x, y - 10, true); } }
+      if (OYF[i] != null) { OYF[i] += dt * 90; if (OYF[i] < y) { y = OYF[i]; x += Math.sin(t * 3 + i) * 3; } else { OYF[i] = null; land(x, y, 0.3, 200); for (var b2 = 0; b2 < 8; b2++) BUB.push({ x: x + (Math.random() - 0.5) * 10, y: y - 2, vy: -(14 + Math.random() * 16), a: 0.8, r: 0.6 + Math.random() }); CLR.push({ i: i, t: 4 }); CARE.murk = Math.max(0, CARE.murk - 0.04); cheer(x, y - 10, true); } }
       g.beginPath(); g.ellipse(x, y, 7, 3.6, -0.15, 0, 7); g.moveTo(x - 5, y); g.quadraticCurveTo(x, y - 3, x + 5, y + 0.5); g.stroke(); if (Math.sin(t * 0.7 + i * 2) > 0.97) BUB.push({ x: x + 3, y: y - 4, vy: -18, a: 0.7, r: 0.8 }); });
     /* a fish at home round each grown newcomer, four at most */
     var kn0 = Object.keys(counts()).length, hmax = kn0 >= 5 ? 8 : kn0 >= 4 ? 6 : 4, homes = 0; CARE.life.forEach(function (p) { if (p[1] < 1 || homes >= hmax || p[3] === tk) return; homes++; var Hf = KH[p[3]] * REEF.s, oa = t * 0.7 + p[2], cx = p[0] * w, cy = lifeBase(p) - Hf * 0.8, rx = Math.max(16, Hf * 0.5), ry = rx * 0.3;

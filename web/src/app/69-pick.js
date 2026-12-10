@@ -9,7 +9,15 @@
 const PICK = { tab: 'made', to: 'strip' };
 const PICK_TABS = [['made', 'stories', 'Made here', 'MADE'], ['stick', 'star5', 'Stickers', 'STICKERS'], ['lives', 'fauna', 'Lives', 'LIVES']];
 /* the word under each kind of piece */
-const PICK_W = { X: 'EXAMPLE', S: 'STORY', p: 'POSTER', R: 'SONG', T: 'CARD', c: 'SONG', b: 'BOARD', q: 'CODE' };
+/* the portfolio: what was printed or saved on the home's cards (PAPER, NOTICINGS and the rest), kept on this phone; read as the sheet opens,
+   so anything made anywhere here can go onto the strip, the board or a W.I.S.H. as art */
+let PFOLIO = [];
+function pfolioLoad() { return new Promise(res => { if (!window.indexedDB) return res(); let q; try { q = indexedDB.open('novelglobal', 2); } catch (e) { return res(); }
+  q.onupgradeneeded = () => { const d = q.result; for (const n of ['folio', 'piece']) if (!d.objectStoreNames.contains(n)) d.createObjectStore(n, { keyPath: 'id' }); };
+  q.onerror = () => res(); q.onsuccess = () => { try { const all = [], c = q.result.transaction('folio').objectStore('folio').openCursor();
+    c.onsuccess = () => { const k = c.result; if (k) { if (k.value && typeof k.value.src === 'string' && !/^p:/.test(k.value.id)) all.push(k.value); k.continue(); return; } all.sort((a, b) => (b.at || 0) - (a.at || 0)); PFOLIO = all.slice(0, 36); res(); };
+    c.onerror = () => res(); } catch (e) { res(); } }; }); }
+const PICK_W = { F: 'MADE', X: 'EXAMPLE', S: 'STORY', p: 'POSTER', R: 'SONG', T: 'CARD', c: 'SONG', b: 'BOARD', q: 'CODE' };
 /* a first visit has made nothing yet: the lives near come first, then the stickers */
 const pickTabs = () => (simple() ? [PICK_TABS[2], PICK_TABS[1]] : PICK_TABS);
 function pickBody() {
@@ -25,6 +33,7 @@ function pickBody() {
     const items = [
       ...(EXK ? [it('X', 'ex', EXZ.url ? img(EXZ.url) : icon('jelly'), 'The example zine')] : []),
       ...mine.slice(0, 12).map(x => it('S', x.key, `<img data-pk-slip="${esc(x.key)}" alt="">`, `${x.code}`)),
+      ...PFOLIO.map(f => it('F', f.id, img(f.src), f.cap || f.code || 'Made here')),
       ...POSTERS2.slice(0, 18).map(p => it('p', p.id, img(p.img), 'A poster')),
       ...(placed() ? [it('R', '', icon('sound'), 'The radio, now', ' ic')] : []),
       ...LOOPS.slice(0, 8).map(l => it('R', l.id, img(loopArt(l)), 'A song kept', ' round')),
@@ -60,7 +69,7 @@ async function pickFill() {
   for (const im of $$('#pick img[data-pk-card]')) { const c = deck().find(v => v.id === im.dataset.pkCard); if (!c) continue; try { const u = await cardURL(c, 1); if (im.isConnected) im.src = u; } catch (e) { /* left blank */ } }
 }
 function openPick(to) {
-  PICK.to = to; PICK.tab = simple() ? 'lives' : 'made'; let el = $('#pick');
+  PICK.to = to; PICK.tab = simple() ? 'lives' : 'made'; pfolioLoad().then(() => { const sh = $('#pick'); if (sh && !sh.hidden && PICK.tab === 'made' && PFOLIO.length) pickRender(); }); let el = $('#pick');
   if (!el) {
     el = document.createElement('div'); el.id = 'pick'; el.className = 'sel'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Select');
     el.innerHTML = `<div class="sel-in"><i class="sel-pins" aria-hidden="true"></i><header class="sel-h"><i class="sel-grip" aria-hidden="true"></i><div class="pk-tabs"></div><button type="button" class="ib pk-x" data-pk-x aria-label="Close">${icon('close')}<small class="pk-w" aria-hidden="true">CLOSE</small></button></header><div class="sel-b"></div></div>`;
@@ -97,6 +106,7 @@ async function pickURL(k, id) {
   if (k === 'X') return exampleZineImage();
   if (k === 'S') { const x = S.signals.find(v => v.key === id); return x ? (await slipCanvas(x, 384, 2, isTty(), isConn())).toDataURL('image/png') : null; }
   if (k === 'p') return (POSTERS2.find(v => v.id === id) || {}).img || null;
+  if (k === 'F') return (PFOLIO.find(v => v.id === id) || {}).src || null;
   if (k === 'R') { const m = (id && (LOOPS.find(l => l.id === id) || MIXES.find(l => l.id === id))) || (placed() ? mixNow() : null); return m ? mixArt(m, mixURL(m)) : null; }
   if (k === 'T') { const c = deck().find(v => v.id === id); return c ? cardURL(c, 3) : null; }
   if (k === 'c') { const g = strings.list().find(v => String(v.id) === String(id)); return g ? figChart(g) : null; }
@@ -124,6 +134,8 @@ async function pickPut(k, id, btn) {
   if (k === 'img') { if (PICK.to === 'strip') $('#zine-file').click(); else if (PICK.to === 'board') $('#board-file').click(); else { const f = $('#wf-photo'); if (f) f.click(); else tick(600); } return; }
   if (btn) { btn.classList.add('put'); setTimeout(() => btn.classList.remove('put'), 500); if (PICK.to === 'strip') flyToStrip(btn); }
   if (PICK.to === 'strip') {
+    /* something new chosen for the strip while the example is on it: the example goes first (undo brings it back) */
+    if (typeof clearExample === 'function' && String(PRESS.story || '').startsWith('ex:') && !(k === 'X')) await clearExample();
     if (k === 'stk') { const st = stickNow()[+id]; if (!st) return; if (st.w) await faceReady(FACES[st.f || 0]); placeOnPage(sticker({ ...st, col: ZCOL }), 'sticker', st.w ? 130 : st.j ? 90 : 70, false, stickerColour(st)); if (st.j) snd.jelly(0.3); }
     else if (k === 'pk') placeOnPage(PACKS[+id], 'sticker', 90, true);
     else if (k === 'wild') { const u = await pickURL(k, id); if (u) placeOnPage(u, 'sticker', 96, true); else tick(600); }
@@ -132,7 +144,7 @@ async function pickPut(k, id, btn) {
     /* chosen already on the board: taken off again */
     if (PICK.to === 'board' && typeof boardUnpick === 'function' && boardUnpick(`${k}:${id}`)) { pickRender(); snd.tick(900); return; }
     const u = await pickURL(k, id); if (!u) { tick(600); return; }
-    const big = /^(X|S|p|T|R)$/.test(k);
+    const big = /^(X|S|p|T|R|F)$/.test(k);
     if (PICK.to === 'board') { await addToBoard(big ? await thumbOf(u, 360) : u, k === 'stk' || k === 'pk' ? 'sticker' : 'art', big ? 200 : 110, `${k}:${id}`); pickRender(); }
     else { WDRAFT.photo = await thumbOf(u, 700); store.set('da.wish.v1', WDRAFT); refreshPanel(); }
   }

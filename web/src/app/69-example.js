@@ -143,12 +143,13 @@ async function exampleZinePieces(y0, W = 320) {
 }
 /* chosen from the drawer: the strip becomes the example (what was on it can come back with undo) */
 async function placeExampleZine() {
-  if (!EXK) return; PRESS.fmt = 'r80'; PRESS.story = 'ex:' + EXK.code; const c = await showZine(true); if (!c) return;
+  if (!EXK) return; const was = PRESS.story || null; PRESS.fmt = 'r80'; PRESS.story = 'ex:' + EXK.code; const c = await showZine(true); if (!c) return;
+  /* what was on the strip before, kept for undo */ const j0 = c.toJSON(ZINE_PROPS); j0.daUnder = was; ZHIST.push(JSON.stringify(j0)); const hl = ZHIST.length; zLast = '';
   for (const o of c.getObjects().filter(o => o.daKind !== 'base')) c.remove(o);
   await setBase(true); const base = c.getObjects().find(o => o.daKind === 'base'); const y0 = base ? base.top + base.getScaledHeight() + 18 : 20;
   const { out, y } = await exampleZinePieces(y0); const cap = capH(), W = c.getWidth(), k = y + 30 > cap ? Math.max(0.3, (cap - 30 - y0) / Math.max(1, y - y0)) : 1;
-  for (const o of out) { if (k < 1) o.set({ left: W / 2 + (o.left - W / 2) * k, top: y0 + (o.top - y0) * k, scaleX: (o.scaleX || 1) * k, scaleY: (o.scaleY || 1) * k }); c.add(o); }
-  const need = Math.ceil(y0 + (y - y0) * k + 30); if (c.getHeight() < need) c.setHeight(need); fitZ(); c.renderAll(); saveZine(); snd.printer(600); refreshPanel();
+  for (const o of out) { o.set({ daEx: true }); if (k < 1) o.set({ left: W / 2 + (o.left - W / 2) * k, top: y0 + (o.top - y0) * k, scaleX: (o.scaleX || 1) * k, scaleY: (o.scaleY || 1) * k }); c.add(o); }
+  const need = Math.ceil(y0 + (y - y0) * k + 30); if (c.getHeight() < need) c.setHeight(need); fitZ(); c.renderAll(); ZHIST.length = hl; zLast = ''; saveZine(); snd.printer(600); refreshPanel();
 }
 /* the same zine as a picture, for the portfolio's hero: made once a visit, on paper, apart from the strip */
 async function exampleZineImage() {

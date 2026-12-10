@@ -15,7 +15,7 @@ const PRESSED = new Set(store.get('da.pressed.v1', []));
 const waiting = () => S.signals.filter(s => !s.ex && !s.shared && !PRESSED.has(s.key) && !/^PRINTED/.test(sentWord(s)));
 const pressStory = () => S.signals.find(s => s.key === PRESS.story) || waiting()[0] || null;
 let zc = null, zFmt = null;
-const ZINE_PROPS = ['daKind', 'daStory', 'selectable', 'evented', 'daSrc', 'daPhoto', 'daMode', 'daMoved', 'daColour'];
+const ZINE_PROPS = ['daKind', 'daStory', 'selectable', 'evented', 'daSrc', 'daPhoto', 'daMode', 'daMoved', 'daColour', 'daEx'];
 const ZHIST = []; let zLast = '';
 /* what stays on the strip whatever is taken off it: the story at its head; on a first visit, its words and its code too */
 const ZFIXED = ['base', 'words', 'code', 'ink'];
@@ -24,7 +24,7 @@ PRESS.slot = AURA_ONLY === 2 ? Math.max(0, Math.min(2, +store.get('da.press.slot
 const ZREMIX = /[?&]remix=1\b/.test(location.search);
 if (ZREMIX) { document.documentElement.classList.add('zremix'); const st = document.createElement('style'); st.textContent = 'html.zremix #zine-tools,html.zremix .zn-tabs,html.zremix [data-pfmt],html.zremix [data-zlong]{display:none!important}'; document.head.appendChild(st); }
 const zKey = () => ZREMIX ? 'da.press.remix' : 'da.press.' + PRESS.fmt + (PRESS.slot ? '.' + PRESS.slot : '');
-const saveZine = debounce(() => { if (!zc) return; const json = zc.toJSON(ZINE_PROPS); const str = JSON.stringify(json); if (zLast && str !== zLast) { ZHIST.push(zLast); if (ZHIST.length > 12) ZHIST.shift(); } zLast = str; if (!store.set(zKey(), { json, h: zc.getHeight() })) saveFull(); }, 300);
+const saveZine = debounce(() => { if (!zc) return; const json = zc.toJSON(ZINE_PROPS); json.daUnder = PRESS.story || null; const str = JSON.stringify(json); if (zLast && str !== zLast) { ZHIST.push(zLast); if (ZHIST.length > 12) ZHIST.shift(); } zLast = str; if (!store.set(zKey(), { json, h: zc.getHeight() })) saveFull(); }, 300);
 /* the tools: words, a headline, cut-out letters, a photocopy, a pen, shapes, a stamp, tape, ink, undo, remove. Icons only;
    their names come on a long hover */
 const ZTOOLS = [['add', 'plus', 'Add'], ['zoom', 'search', 'Closer: again for closer, then back'], ['text', 'quote', 'Words: again for another face'], ['head', 'sign', 'Headline: again for another face'], ['cut', 'scissors', 'Cut-out letters'], ['image', 'camera', 'Photocopy'], ['draw', 'pencil', 'Pen'], ['shape', 'base', 'Shapes: again for another'], ['stamp', 'check', 'Stamp'], ['tape', 'minus', 'Tape: again for bandana, wire'], ['rag', 'base', 'Bandana: again to turn it'], ['undo', 'undo', 'Undo'], ['delete', 'close', 'Remove'], ['len', 'receipt', 'Longer paper: again for more'], ['short', 'receipt', 'Shorter paper: again for shorter']];
@@ -298,11 +298,15 @@ function addPack(files) {
   return Promise.all([...files].slice(0, 24).map(fl => new Promise(res => { const rd = new FileReader(); rd.onload = () => { const im = new Image(); im.onload = () => { const k = Math.min(1, 256 / Math.max(im.width, im.height)); const t = document.createElement('canvas'); t.width = Math.round(im.width * k); t.height = Math.round(im.height * k); t.getContext('2d').drawImage(im, 0, 0, t.width, t.height); res(t.toDataURL('image/png')); }; im.onerror = () => res(null); im.src = rd.result; }; rd.readAsDataURL(fl); })))
     .then(urls => { for (const u of urls.filter(Boolean)) PACKS.unshift(u); PACKS.splice(48); while (!store.set('da.stk.v1', PACKS) && PACKS.length) PACKS.pop(); });
 }
+/* the example (the orangutan zine) and everything it laid down, off the strip: its receipt and its pieces. True when there was one */
+async function clearExample() { if (!zc) return false; const ex = String(PRESS.story || '').startsWith('ex:'), bits = zc.getObjects().filter(o => o.daEx); if (!ex && !bits.length) return false;
+  bits.forEach(o => zc.remove(o)); if (ex) { PRESS.story = null; const b = zc.getObjects().find(o => o.daKind === 'base'); if (b) zc.remove(b); }
+  zc.discardActiveObject(); zc.renderAll(); if (typeof refreshPanel === 'function') refreshPanel(); return true; }
 async function zineTool(k) {
   if (ZREMIX) return;
   if (k === 'add') { openPick('strip'); return; }
   /* start again: everything placed on the receipt taken off, its own words emptied; undo brings it back */
-  if (k === 'reset') { if (!zc) return; const extra = zc.getObjects().filter(o => !ZFIXED.includes(o.daKind)); const w = zc.getObjects().find(o => o.daKind === 'words'); if (!extra.length && !(w && w.text)) { tick(600); return; }
+  if (k === 'reset') { if (!zc) return; const hadEx = await clearExample(); const extra = zc.getObjects().filter(o => !ZFIXED.includes(o.daKind)); const w = zc.getObjects().find(o => o.daKind === 'words'); if (!extra.length && !(w && w.text)) { if (hadEx) { saveZine(); snd.tear(); } else tick(600); return; }
     extra.forEach(o => zc.remove(o)); if (w) { w.set('text', ''); if (typeof jLayout === 'function') jLayout(); } zc.discardActiveObject(); zc.renderAll(); saveZine(); snd.tear(); return; }
   const c = await showZine(true); if (!c) return; const f = window.fabric; const W = c.getWidth(); const at = viewSpot(); const x = clamp(at.x - W * 0.2, 8, W * 0.55), y = Math.max(20, at.y);
   /* words: placed in the face shown on the key; pressed again while they are chosen, the next face */
@@ -342,7 +346,8 @@ async function zineTool(k) {
     const at = again ? { left: sel.left, top: sel.top, angle: sel.angle, w: sel.getScaledWidth() } : { left: x, top: y, angle: rnd(-8, 8), w: Math.min(150, W * 0.45) }; if (again) c.remove(sel);
     await new Promise(res => f.Image.fromURL(bandana(300, RAGINV).toDataURL('image/png'), im => { im.set({ left: at.left, top: at.top, angle: at.angle, daKind: 'rag' }); im.scaleToWidth(at.w); c.add(im); c.setActiveObject(im); res(); }));
   }
-  if (k === 'delete') { const ds = c.getActiveObjects().filter(o => !ZFIXED.includes(o.daKind)); if (!ds.length) { tick(600); return; } for (const o of ds) c.remove(o); c.discardActiveObject(); snd.tear(); }
+  /* the example is the only receipt that can go: DELETE on it, or with nothing chosen while it is there, takes all of it off (undo brings it back) */
+  if (k === 'delete') { const ds = c.getActiveObjects().filter(o => !ZFIXED.includes(o.daKind)); if (!ds.length) { if (await clearExample()) { saveZine(); snd.tear(); return; } tick(600); return; } for (const o of ds) c.remove(o); c.discardActiveObject(); snd.tear(); }
   if (k === 'shape') { const n = (zineTool.n = ((zineTool.n || 0) + 1) % 4); let o;
     if (n === 1) o = new f.Circle({ left: x, top: y, radius: 30, fill: ZCOL, daKind: 'shape' });
     if (n === 2) { const pts = []; for (let i = 0; i < 24; i++) { const r = i % 2 ? 20 : 40; const a = i / 24 * Math.PI * 2; pts.push({ x: Math.cos(a) * r, y: Math.sin(a) * r }); } o = new f.Polygon(pts, { left: x, top: y, fill: ZCOL, daKind: 'shape' }); }
@@ -352,7 +357,8 @@ async function zineTool(k) {
   if (k === 'stamp') { const t = new f.Text((words() || '✓').toUpperCase(), { fontFamily: '"IBM Plex Mono", monospace', fontWeight: 700, fontSize: 22, fill: ZCOL, opacity: 0.82, padding: 8 });
     const r = new f.Rect({ width: t.width + 22, height: t.height + 16, left: -11, top: -8, fill: 'transparent', stroke: ZCOL, strokeWidth: 3, rx: 4, ry: 4, opacity: 0.82 });
     const g = new f.Group([r, t], { left: x, top: y, angle: rnd(-9, 9), daKind: 'stamp' }); c.add(g); c.setActiveObject(g); }
-  if (k === 'undo') { if (!ZHIST.length) { tick(600); return; } const prev = ZHIST.pop(); zLast = prev; await new Promise(r => c.loadFromJSON(JSON.parse(prev), r)); await jStrip(); c.renderAll(); store.set(zKey(), { json: JSON.parse(prev), h: c.getHeight() }); snd.tick(1100); return; }
+  if (k === 'undo') { if (!ZHIST.length) { tick(600); return; } const prev = ZHIST.pop(); zLast = prev; const pj = JSON.parse(prev); await new Promise(r => c.loadFromJSON(pj, r));
+    if ('daUnder' in pj && (pj.daUnder || null) !== (PRESS.story || null)) { PRESS.story = pj.daUnder || null; if (!PRESS.story) { const b0 = c.getObjects().find(o => o.daKind === 'base'); if (b0) c.remove(b0); } if (typeof refreshPanel === 'function') refreshPanel(); } await jStrip(); c.renderAll(); store.set(zKey(), { json: JSON.parse(prev), h: c.getHeight() }); snd.tick(1100); return; }
   c.renderAll(); saveZine(); snd.tick(1500);
 }
 function setInk(col) {
@@ -431,6 +437,7 @@ async function pieceOn(kind, id) {
   if (kind === 'W') { const sp = WILD.find(v => v.id === String(id)); if (sp) placeOnPage(await speciesSticker(sp), 'sticker', 96, true); }
   if (kind === 'b') { const u = await boardImage(id); if (u) placeOnPage(u, 'board', 600); else tick(600); }
   if (kind === 'p') { const p = POSTERS2.find(v => v.id === id); if (p) placeOnPage(p.img, 'poster', 600); }
+  if (kind === 'F') { const f = (typeof PFOLIO !== 'undefined' ? PFOLIO : []).find(v => v.id === id); if (f) placeOnPage(f.src, 'art', 220); else tick(600); }
   /* the example onto the receipt already there, as art; only a bare strip becomes the example itself */
   if (kind === 'X') { if (!PRESS.story && zc && !zc.getObjects().length) { placeExampleZine(); return; } const u = await exampleZineImage(); if (u) placeOnPage(u, 'art', 220); else tick(600); return; }
   if (kind === 'T') { const card = deck().find(c => c.id === id); if (card) placeOnPage(await mountArt(await cardURL(card, 3)), 'art', 200); }
