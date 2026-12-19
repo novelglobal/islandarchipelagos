@@ -1,5 +1,6 @@
 // End-to-end check of dist/ in headless Chromium (software WebGL). Every outside host is mocked.
 import { chromium } from 'playwright';
+import zlib from 'node:zlib';
 import fs from 'fs';
 import path from 'path';
 import { createRequire } from 'module';
@@ -57,6 +58,11 @@ async function wire(ctx, { inat = true, config = BASE_CONFIG, tmax = 33, night =
     const ok = (body, type, extra = {}) => route.fulfill({ status: 200, body, headers: { 'content-type': type, 'access-control-allow-origin': '*', ...extra } });
     const json = o => ok(JSON.stringify(o), 'application/json');
     /* the conifer list's map: a stand-in height grid, and a track and the pinetum's edge as the ground */
+    { const o1 = new URL(url); if (own && o1.pathname === '/api/terrain') { const tx = +o1.searchParams.get('x'), ty = +o1.searchParams.get('y'), raw = Buffer.alloc(256 * (1 + 256 * 3));
+        for (let y = 0; y < 256; y++) { raw[y * 769] = 0; for (let x = 0; x < 256; x++) { const gx = tx * 256 + x, gy = ty * 256 + y, h = 450 + 60 * Math.sin(gx / 90) * Math.cos(gy / 110) + (gy % 5000) * 0.01, v = h + 32768, o = y * 769 + 1 + x * 3; raw[o] = Math.floor(v / 256); raw[o + 1] = Math.floor(v) % 256; raw[o + 2] = Math.floor((v % 1) * 256); } }
+        const crc = b => { let c = ~0; for (const v of b) { c ^= v; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; } return ~c >>> 0; }, ch = (t, d) => { const l = Buffer.alloc(4); l.writeUInt32BE(d.length); const td = Buffer.concat([Buffer.from(t), d]), c = Buffer.alloc(4); c.writeUInt32BE(crc(td)); return Buffer.concat([l, td, c]); };
+        const ih = Buffer.alloc(13); ih.writeUInt32BE(256, 0); ih.writeUInt32BE(256, 4); ih[8] = 8; ih[9] = 2;
+        return route.fulfill({ status: 200, body: Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), ch('IHDR', ih), ch('IDAT', zlib.deflateSync(raw)), ch('IEND', Buffer.alloc(0))]), headers: { 'content-type': 'image/png' } }); } }
     { const o0 = new URL(url); if (own && o0.pathname === '/api/elev') { const [ti, tj] = (o0.searchParams.get('t') || '0,0').split(',').map(Number); return json({ elements: [{ t: [ti, tj], h: Array.from({ length: 100 }, (_, k) => 400 + (ti + 4000) * 0 + Math.floor(k / 10) * 4 + (k % 10) * 2) }] }); }
       if (own && o0.pathname === '/api/osm' && o0.searchParams.get('q') === 'ground') return json({ elements: [{ type: 'way', tags: { highway: 'track' }, geometry: [{ lat: -39.8860, lon: 175.9830 }, { lat: -39.8872, lon: 175.9862 }] },
         { type: 'way', tags: { leisure: 'park', name: 'Ian McKean Pinetum' }, geometry: [{ lat: -39.8850, lon: 175.9830 }, { lat: -39.8850, lon: 175.9860 }, { lat: -39.8880, lon: 175.9860 }, { lat: -39.8880, lon: 175.9830 }, { lat: -39.8850, lon: 175.9830 }] }, { type: 'node', lat: -39.8862, lon: 175.9845, tags: { natural: 'tree' } }] }); }
@@ -1983,6 +1989,7 @@ if (run('notice')) try {
   const findN = async q => { await page.fill('#q', q); await sleep(120); return page.evaluate(() => [...document.querySelectorAll('#list .tr')].map(l => l.dataset.l)); };
   const cf = { total: +(await page.evaluate(() => document.getElementById('n').textContent.split('/')[1])), dup: (await findN('dupreziana')).join(), typo: (await findN('cupresus duprezziana')).join(), old: (await findN('Chamaecyparis nootkatensis')).join() };
   await page.fill('#q', ''); const png = c => ({ name: c + '.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEklEQVR4nGNgYGD4z0AAMBEgAABmIwH/0kX0ogAAAABJRU5ErkJggg==', 'base64') });
+  await page.evaluate(() => document.activeElement.blur()); await sleep(400); cf.recBack = await page.evaluate(() => !document.getElementById('rec').classList.contains('away'));
   const [fc] = await Promise.all([page.waitForEvent('filechooser', { timeout: 5000 }), page.click('#rec')]); await fc.setFiles([png('sign'), png('tree'), png('cones')]); await sleep(1200);
   await page.fill('#sp', 'dupre'); await sleep(150); await page.click('#sug button'); await page.fill('#no', '962568'); await page.fill('#nt', 'By the gate'); await sleep(1500);
   await page.click('#phs figure:nth-child(3) .tg'); await sleep(100);
@@ -1992,7 +1999,10 @@ if (run('notice')) try {
   cf.byNo = (await findN('962568')).join(); await page.fill('#q', '');
   await page.click('#mapb'); await sleep(800); const mb = await page.locator('#mc').boundingBox(); await page.mouse.click(mb.x + mb.width / 2, mb.y + mb.height / 2); await sleep(400);
   cf.map = await page.evaluate(() => ({ open: !document.getElementById('sh').hidden, ground: (JSON.parse(localStorage.getItem('da.conifers.ground.v1') || '{}').e || []).length, elev: Object.keys(JSON.parse(localStorage.getItem('da.conifers.elev.v1') || '{}')).length }));
-  await page.click('#shx'); await sleep(200);
+  await page.click('#shb'); await sleep(200); cf.back1 = await page.evaluate(() => document.getElementById('sh').hidden);
+  await page.click('#mapb'); await sleep(300); await page.click('#vw'); await sleep(1500);
+  cf.land = await page.evaluate(async () => { const c = document.getElementById('mc'), g = c.getContext('2d'), d = g.getImageData(0, Math.round(c.height * 0.3), c.width, 2).data, seen = new Set(); for (let i = 0; i < d.length; i += 16) seen.add(d[i] >> 3); const k = await (await caches.open('conifers-terrain-v1')).keys(); return { tones: seen.size, tiles: k.length, view: JSON.parse(localStorage.getItem('da.conifers.view.v1')), label: document.getElementById('vw').textContent }; });
+  await page.click('#mapb'); await sleep(200);
   const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 8000 }), page.click('#out')]); const zp = await dl.path(); const zb = fs.readFileSync(zp);
   const names = []; for (let o = 0; o < zb.length - 4; o++) if (zb.readUInt32LE(o) === 0x02014b50) { const nl = zb.readUInt16LE(o + 28); names.push(zb.slice(o + 46, o + 46 + nl).toString()); }
   cf.zip = { name: dl.suggestedFilename(), files: names.length, csv: zb.includes(Buffer.from('962568')), photos: names.filter(n => /^photos\/962568_Cupressus-dupreziana_(SIGN|TREE|LEAVES)\.jpg$/.test(n)).length };
@@ -2000,7 +2010,7 @@ if (run('notice')) try {
   cf.back = await page.evaluate(() => { const r = JSON.parse(localStorage.getItem('da.conifers.rec.v1') || '[]'), m = r.find(x => x.no === '962568'); return r.length + ':' + (m && m.no) + ':' + (m && m.ph.length); });
   check('CONIFER LIST: every species to find, an older name or a letter out still finding it; a tree recorded with its photographs marked, its sign\'s number and where it stands; on the map; found by its number; all of it out as a .zip and back in',
     cf.total > 550 && cf.dup === 'Cupressus dupreziana' && cf.typo === 'Cupressus dupreziana' && cf.old === 'Cupressus nootkatensis' && cf.sheet.sp === 'Cupressus dupreziana' && cf.sheet.tags === 'SIGN,TREE,LEAVES' && /± 4 M/.test(cf.sheet.gps) &&
-    cf.rec.no === '962568' && Math.abs(cf.rec.lat + 39.88655) < 1e-6 && cf.rec.acc === 4 && cf.rec.ph === 3 && cf.rec.got && cf.rec.rows === 3 && cf.byNo === 'Cupressus dupreziana' && cf.map.open && cf.map.ground === 3 && cf.map.elev >= 1 &&
+    cf.rec.no === '962568' && Math.abs(cf.rec.lat + 39.88655) < 1e-6 && cf.rec.acc === 4 && cf.rec.ph === 3 && cf.rec.got && cf.rec.rows === 3 && cf.byNo === 'Cupressus dupreziana' && cf.map.open && cf.map.ground === 3 && cf.map.elev >= 1 && cf.recBack && cf.back1 && cf.land.view === 'land' && cf.land.label === 'PLAN' && cf.land.tiles >= 1 && cf.land.tones >= 6 &&
     /^conifers-\d{4}-\d\d-\d\d\.zip$/.test(cf.zip.name) && cf.zip.files >= 7 && cf.zip.csv && cf.zip.photos === 3 && cf.back === '2:962568:3', JSON.stringify(cf));
   await ctx.close();
 } catch (e) { results.push(`FAIL  section notice: ${e.message.split("\n")[0]} ${(e.stack.match(/run.mjs:\d+/) || [])[0]}`); }

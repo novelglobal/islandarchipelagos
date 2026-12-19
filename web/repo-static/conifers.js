@@ -320,13 +320,17 @@
   $('#gpsr').addEventListener('click', function () { var r = recOf(CUR); if (!r) return; r.src = r.src === 'map' ? 'gps' : r.src; r.acc = r.src === 'gps' ? 9999 : r.acc; r.gx = Date.now() + 30000; if (G.at) fix({ coords: { latitude: G.at.lat, longitude: G.at.lon, accuracy: G.at.acc, altitude: G.at.alt, altitudeAccuracy: G.at.aacc }, timestamp: G.at.t }); drawSheet(); });
   $('#gpsm').addEventListener('click', function () { var r = recOf(CUR); if (!r) return; MAP.place = r.id; $('#sh').hidden = true; showMap(true); });
   $('#shx').addEventListener('click', function () { closeSheet(); });
+  $('#shb').addEventListener('click', function () { closeSheet(); });
+  /* RECORD stands aside while the list is scrolled or a name typed, and comes back when the hand stops */
+  (function () { var t = 0, b = $('#rec'), away = function () { b.classList.add('away'); clearTimeout(t); t = setTimeout(function () { if (D.activeElement !== $('#q')) b.classList.remove('away'); }, 900); };
+    window.addEventListener('scroll', away, { passive: true }); $('#q').addEventListener('focus', function () { b.classList.add('away'); }); $('#q').addEventListener('blur', function () { b.classList.remove('away'); }); })();
   $('#rdel').addEventListener('click', function () { var b = this, r = recOf(CUR); if (!r) return; if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = say('DELETE') + '?'; return; } b.dataset.sure = '';
     (r.ph || []).forEach(function (p) { drop('f', p.id); }); REC = REC.filter(function (x) { return x !== r; }); saveRec(); CUR = null; gps(false); $('#sh').hidden = true; D.body.classList.remove('in'); draw(); });
   $('#rec').addEventListener('click', function () { var r = newRec(''); openSheet(r.id); var i = $('#phs .pa input'); if (i) i.click(); });
 
   /* ───────── the map: the trees met as dots on the ground they stand on (OpenStreetMap's tracks, fences, water and woods; the height of the land
      as contour lines), this phone as a ring; drag, pinch, tap a dot to open it; PLACE puts an open tree where the map is tapped ───────── */
-  var HOME0 = [-39.8865, 175.9845], MAP = { s: 0, x: 0, y: 0, dirty: 1, ground: null, elev: null, place: null };
+  var HOME0 = [-39.8865, 175.9845], MAP = { s: 0, x: 0, y: 0, dirty: 1, ground: null, elev: null, place: null, view: get('da.conifers.view.v1', 'plan') };
   var centre = function () { var p = REC.filter(function (r) { return r.lat != null; }); if (p.length) return [p.reduce(function (a, r) { return a + r.lat; }, 0) / p.length, p.reduce(function (a, r) { return a + r.lon; }, 0) / p.length]; return get('da.conifers.here.v1', null) || HOME0; };
   var C0 = null, KX = 0, KY = 111320;
   function frame() { C0 = C0 || centre(); KX = 111320 * Math.cos(C0[0] * Math.PI / 180); }
@@ -339,27 +343,58 @@
       var e = j.elements.map(function (el) { var tg = el.tags || {}; return { t: tg, g: el.geometry ? el.geometry.map(function (p) { return [+p.lat.toFixed(6), +p.lon.toFixed(6)]; }) : el.lat != null ? [[el.lat, el.lon]] : [] }; }).filter(function (x) { return x.g.length; });
       MAP.ground = e; put('da.conifers.ground.v1', { k: k, at: Date.now(), e: e }); MAP.dirty = 1; }).catch(function () {});
     var hv = get('da.conifers.elev.v1', {}), need = []; for (var i = b[0]; i < b[2]; i++) for (var j = b[1]; j < b[3]; j++) if (!hv[i + ',' + j]) need.push(i + ',' + j);
-    MAP.elev = hv; need.forEach(function (ij) { fetch('/api/elev?t=' + ij).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (!j || !j.elements || !j.elements[0]) return; hv[ij] = j.elements[0].h; put('da.conifers.elev.v1', hv); MAP.elev = hv; MAP.cont = null; MAP.dirty = 1; }).catch(function () {}); }); }
-  /* contour lines from the height grid (marching squares), worked out once per grid */
-  function contours() { if (MAP.cont) return MAP.cont; var b = box(), hv = MAP.elev || {}, R = (b[2] - b[0]) * 10, Cn = (b[3] - b[1]) * 10, h = [], lo = 1e9, hi = -1e9;
-    for (var a = 0; a < R; a++) { h[a] = []; for (var c = 0; c < Cn; c++) { var ti = b[0] + Math.floor(a / 10), tj = b[1] + Math.floor(c / 10), g = hv[ti + ',' + tj]; var v = g ? g[(a % 10) * 10 + (c % 10)] : null; h[a][c] = v; if (v != null) { lo = Math.min(lo, v); hi = Math.max(hi, v); } } }
-    if (hi < lo) return []; var iv = [1, 2, 5, 10, 20, 25, 50].filter(function (s) { return (hi - lo) / s <= 24; })[0] || 50, segs = [];
-    var P = function (a, c) { return toM((b[0] + (a + 0.5) / 10) * 0.01, (b[1] + (c + 0.5) / 10) * 0.01); };
-    for (var lv = Math.ceil(lo / iv) * iv; lv <= hi; lv += iv) for (a = 0; a < R - 1; a++) for (c = 0; c < Cn - 1; c++) {
-      var q = [[a, c], [a, c + 1], [a + 1, c + 1], [a + 1, c]], z = q.map(function (p) { return h[p[0]][p[1]]; }); if (z.some(function (v) { return v == null; })) continue;
-      var pts = []; for (var k = 0; k < 4; k++) { var z1 = z[k], z2 = z[(k + 1) % 4]; if ((z1 < lv) !== (z2 < lv)) { var f = (lv - z1) / (z2 - z1), p1 = P(q[k][0], q[k][1]), p2 = P(q[(k + 1) % 4][0], q[(k + 1) % 4][1]); pts.push([p1[0] + (p2[0] - p1[0]) * f, p1[1] + (p2[1] - p1[1]) * f]); } }
-      if (pts.length >= 2) segs.push({ m: lv % (iv * 5) === 0, p: pts.slice(0, 2) }); if (pts.length === 4) segs.push({ m: lv % (iv * 5) === 0, p: pts.slice(2) }); }
-    MAP.cont = segs; MAP.iv = iv; return segs; }
+    MAP.elev = hv; need.forEach(function (ij) { fetch('/api/elev?t=' + ij).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (!j || !j.elements || !j.elements[0]) return; hv[ij] = j.elements[0].h; put('da.conifers.elev.v1', hv); MAP.elev = hv; MAP.field = null; MAP.dirty = 1; }).catch(function () {}); }); }
+  /* ───────── the lie of the land: heights from the open terrain tiles (in New Zealand, LINZ's 8 m model; through novel.global, kept on this
+     phone for the walk), else Open-Meteo's 90 m grid; shown as the land lit from the north-west, with contour lines and their heights ───────── */
+  var TT = {}, TZ = 15, TC = 'conifers-terrain-v1';
+  function tileXY(la, lo) { var n = 1 << TZ, r = la * Math.PI / 180; return [(lo + 180) / 360 * n, (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n]; }
+  function terrain() { var b = box().map(function (v) { return v * 0.01; }), a = tileXY(b[2], b[1]), c = tileXY(b[0], b[3]), jobs = [];
+    for (var x = Math.floor(a[0]); x <= Math.floor(c[0]); x++) for (var y = Math.floor(a[1]); y <= Math.floor(c[1]); y++) (function (x, y) { var k = x + ',' + y, u = '/api/terrain?z=' + TZ + '&x=' + x + '&y=' + y; if (TT[k]) return;
+      jobs.push((typeof caches !== 'undefined' ? caches.open(TC).then(function (cc) { return cc.match(u).then(function (hit) { return hit || fetch(u).then(function (r) { if (r.ok) cc.put(u, r.clone()); return r; }); }); }) : fetch(u)).then(function (r) { return r && r.ok ? r.blob() : null; })
+        .then(function (bl) { return bl && createImageBitmap(bl); }).then(function (im) { if (!im) return; var q = D.createElement('canvas'); q.width = 256; q.height = 256; var g = q.getContext('2d'); g.drawImage(im, 0, 0); var px = g.getImageData(0, 0, 256, 256).data, h = new Float32Array(65536);
+          for (var i = 0; i < 65536; i++) h[i] = px[i * 4] * 256 + px[i * 4 + 1] + px[i * 4 + 2] / 256 - 32768; TT[k] = h; }).catch(function () {})); })(x, y);
+    if (jobs.length) Promise.all(jobs).then(function () { MAP.field = null; MAP.dirty = 1; }); }
+  /* the height at a point: the terrain tiles when there, else the 90 m grid */
+  function hAt(la, lo) { var p = tileXY(la, lo), tx = Math.floor(p[0]), ty = Math.floor(p[1]), t = TT[tx + ',' + ty];
+    if (t) { var fx = Math.min(254.999, Math.max(0, (p[0] - tx) * 256 - 0.5)), fy = Math.min(254.999, Math.max(0, (p[1] - ty) * 256 - 0.5)), x0 = Math.floor(fx), y0 = Math.floor(fy), dx = fx - x0, dy = fy - y0, i = y0 * 256 + x0;
+      return (t[i] * (1 - dx) + t[i + 1] * dx) * (1 - dy) + (t[i + 256] * (1 - dx) + t[i + 257] * dx) * dy; }
+    var hv = MAP.elev || {}, a = la / 0.01 * 10 - 0.5, c = lo / 0.01 * 10 - 0.5, a0 = Math.floor(a), c0 = Math.floor(c), v = function (aa, cc) { var g = hv[Math.floor(aa / 10) + ',' + Math.floor(cc / 10)]; return g ? g[(((aa % 10) + 10) % 10) * 10 + (((cc % 10) + 10) % 10)] : null; };
+    var z = [v(a0, c0), v(a0, c0 + 1), v(a0 + 1, c0), v(a0 + 1, c0 + 1)]; if (z.some(function (q) { return q == null; })) return null; var da = a - a0, dc = c - c0;
+    return (z[0] * (1 - dc) + z[1] * dc) * (1 - da) + (z[2] * (1 - dc) + z[3] * dc) * da; }
+  /* the field once: heights every few metres over the walk, the land lit from it, and the contour lines through it */
+  function field() { if (MAP.field) return MAP.field; frame(); var b = box(), x0 = toM(0, b[1] * 0.01)[0], x1 = toM(0, b[3] * 0.01)[0], y0 = toM(b[2] * 0.01, 0)[1], y1 = toM(b[0] * 0.01, 0)[1];
+    var st = Object.keys(TT).length ? 4 : 15, nx = Math.ceil((x1 - x0) / st), ny = Math.ceil((y1 - y0) / st), H = new Float32Array(nx * ny), lo = 1e9, hi = -1e9, got = 0;
+    for (var j = 0; j < ny; j++) for (var i = 0; i < nx; i++) { var ll = toLL(x0 + i * st, y0 + j * st), h = hAt(ll[0], ll[1]); H[j * nx + i] = h == null ? NaN : h; if (h != null) { got++; if (h < lo) lo = h; if (h > hi) hi = h; } }
+    if (got < 4) return (MAP.field = { none: 1 });
+    var img = new ImageData(nx, ny), ex = 2;
+    for (j = 0; j < ny; j++) for (i = 0; i < nx; i++) { var o = j * nx + i, hh = H[o], q = (j * nx + i) * 4; if (hh !== hh) { img.data[q + 3] = 0; continue; }
+      var hl = H[j * nx + Math.max(0, i - 1)], hr = H[j * nx + Math.min(nx - 1, i + 1)], hu = H[Math.max(0, j - 1) * nx + i], hd = H[Math.min(ny - 1, j + 1) * nx + i];
+      var gx = ((hr === hr ? hr : hh) - (hl === hl ? hl : hh)) / (2 * st) * ex, gy = ((hd === hd ? hd : hh) - (hu === hu ? hu : hh)) / (2 * st) * ex;
+      var sh = Math.max(0, (gx * 0.5 + gy * 0.5 + 0.707) / Math.sqrt(gx * gx + gy * gy + 1)), t = (hh - lo) / ((hi - lo) || 1);
+      var base = [233 - 40 * t, 238 - 30 * t, 228 - 42 * t], k = 0.5 + 0.62 * sh; img.data[q] = Math.min(255, base[0] * k); img.data[q + 1] = Math.min(255, base[1] * k); img.data[q + 2] = Math.min(255, base[2] * k); img.data[q + 3] = 255; }
+    var cvs = D.createElement('canvas'); cvs.width = nx; cvs.height = ny; cvs.getContext('2d').putImageData(img, 0, 0);
+    var iv = [1, 2, 5, 10, 20, 25, 50].filter(function (s) { return (hi - lo) / s <= 30; })[0] || 50, ix = iv * 5, cs = Object.keys(TT).length ? 2 : 1, segs = [], lab = [];
+    var P = function (i, j) { return [x0 + i * st, y0 + j * st]; };
+    for (var lv = Math.ceil(lo / iv) * iv; lv <= hi; lv += iv) { var major = lv % ix === 0;
+      for (j = 0; j < ny - cs; j += cs) for (i = 0; i < nx - cs; i += cs) { var qd = [[i, j], [i + cs, j], [i + cs, j + cs], [i, j + cs]], z = qd.map(function (p) { return H[p[1] * nx + p[0]]; }); if (z.some(function (v) { return v !== v; })) continue;
+        var pts = []; for (var e = 0; e < 4; e++) { var z1 = z[e], z2 = z[(e + 1) % 4]; if ((z1 < lv) !== (z2 < lv)) { var f = (lv - z1) / (z2 - z1), p1 = P(qd[e][0], qd[e][1]), p2 = P(qd[(e + 1) % 4][0], qd[(e + 1) % 4][1]); pts.push([p1[0] + (p2[0] - p1[0]) * f, p1[1] + (p2[1] - p1[1]) * f]); } }
+        if (pts.length >= 2) { segs.push({ m: major, p: pts.slice(0, 2) }); if (major && (i * 7 + j * 13) % 97 === 0) lab.push({ h: lv, p: pts[0], a: Math.atan2(pts[1][1] - pts[0][1], pts[1][0] - pts[0][0]) }); } if (pts.length === 4) segs.push({ m: major, p: pts.slice(2) }); } }
+    MAP.iv = iv; return (MAP.field = { img: cvs, x0: x0, y0: y0, w: nx * st, h: ny * st, segs: segs, lab: lab, lo: lo, hi: hi }); }
   var cv = $('#mc'), cx = cv.getContext('2d');
   function size() { var r = cv.getBoundingClientRect(), d = window.devicePixelRatio || 1; cv.width = Math.round(r.width * d); cv.height = Math.round(r.height * d); MAP.dirty = 1; }
   function paint() { requestAnimationFrame(paint); if (!MAP.dirty || $('#mp').hidden) return; MAP.dirty = 0; frame(); var d = window.devicePixelRatio || 1, W2 = cv.width / d, H2 = cv.height / d;
     if (!MAP.s) MAP.s = Math.min(W2, H2) / 900; var S = MAP.s, X = function (m) { return (m[0] - MAP.x) * S + W2 / 2; }, Y = function (m) { return (m[1] - MAP.y) * S + H2 / 2; };
     cx.setTransform(d, 0, 0, d, 0, 0); cx.fillStyle = '#E7ECE4'; cx.fillRect(0, 0, W2, H2);
+    var F = MAP.view === 'land' ? field() : null; if (F && F.img) { cx.imageSmoothingEnabled = true; cx.drawImage(F.img, X([F.x0, 0]), Y([0, F.y0]), F.w * S, F.h * S); }
     var line = function (g, close) { cx.beginPath(); g.forEach(function (p, i) { var m = toM(p[0], p[1]); cx[i ? 'lineTo' : 'moveTo'](X(m), Y(m)); }); if (close) cx.closePath(); };
     (MAP.ground || []).forEach(function (e) { var t = e.t, g = e.g, closed = g.length > 2 && g[0][0] === g[g.length - 1][0] && g[0][1] === g[g.length - 1][1];
       if (closed && (t.natural === 'wood' || t.landuse === 'forest' || t.natural === 'scrub')) { line(g, 1); cx.fillStyle = 'rgba(47,74,54,.10)'; cx.fill(); } });
     (MAP.ground || []).forEach(function (e) { var t = e.t, g = e.g; if (/pinetum/i.test(t.name || '') && g.length > 2) { line(g, 1); cx.strokeStyle = 'rgba(47,74,54,.10)'; cx.lineWidth = 400 * S; cx.lineJoin = 'round'; cx.stroke(); cx.fillStyle = 'rgba(47,74,54,.08)'; cx.fill(); cx.strokeStyle = '#2F4A36'; cx.lineWidth = 1.5; cx.setLineDash([6, 4]); cx.stroke(); cx.setLineDash([]); } });
-    contours().forEach(function (s) { cx.beginPath(); cx.moveTo(X(s.p[0]), Y(s.p[0])); cx.lineTo(X(s.p[1]), Y(s.p[1])); cx.strokeStyle = s.m ? 'rgba(86,101,91,.55)' : 'rgba(86,101,91,.28)'; cx.lineWidth = s.m ? 1.2 : 0.8; cx.stroke(); });
+    if (F && F.segs) { F.segs.forEach(function (q) { if (!q.m && S < 0.35) return; cx.beginPath(); cx.moveTo(X(q.p[0]), Y(q.p[0])); cx.lineTo(X(q.p[1]), Y(q.p[1])); cx.strokeStyle = q.m ? 'rgba(60,52,40,.62)' : 'rgba(60,52,40,.30)'; cx.lineWidth = q.m ? 1.3 : 0.7; cx.stroke(); });
+      cx.font = '500 10px Plex, ui-monospace, monospace'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; var used = [];
+      F.lab.forEach(function (l) { var x = X(l.p), y = Y(l.p); if (x < 20 || y < 70 || x > W2 - 20 || y > H2 - 70 || used.some(function (u) { return Math.abs(u[0] - x) < 110 && Math.abs(u[1] - y) < 70; })) return; used.push([x, y]);
+        var a = l.a; if (a > Math.PI / 2) a -= Math.PI; if (a < -Math.PI / 2) a += Math.PI; cx.save(); cx.translate(x, y); cx.rotate(a); var tw = cx.measureText(l.h + '').width + 6; cx.fillStyle = 'rgba(231,236,228,.85)'; cx.fillRect(-tw / 2, -7, tw, 14); cx.fillStyle = 'rgba(60,52,40,.9)'; cx.fillText(Math.round(l.h) + '', 0, 0); cx.restore(); });
+      cx.textBaseline = 'alphabetic'; }
     (MAP.ground || []).forEach(function (e) { var t = e.t, g = e.g; if (g.length === 1) { if (t.natural === 'tree') { var m = toM(g[0][0], g[0][1]); cx.beginPath(); cx.arc(X(m), Y(m), 2.5, 0, 7); cx.fillStyle = 'rgba(47,74,54,.45)'; cx.fill(); } return; }
       if (t.waterway || t.natural === 'water') { line(g, t.natural === 'water'); cx.strokeStyle = '#8FA69A'; cx.lineWidth = t.waterway === 'river' ? 4 : 2; cx.stroke(); if (t.natural === 'water') { cx.fillStyle = 'rgba(143,166,154,.35)'; cx.fill(); } }
       else if (t.highway) { line(g); var big = /^(primary|secondary|tertiary|unclassified|residential|service)$/.test(t.highway); cx.strokeStyle = '#14211A'; cx.lineWidth = big ? 2.4 : 1.3; cx.setLineDash(big ? [] : [5, 3]); cx.stroke(); cx.setLineDash([]); }
@@ -369,12 +404,15 @@
     REC.forEach(function (r) { if (r.lat == null) return; var m = toM(r.lat, r.lon), x = X(m), y = Y(m); if (r.acc && r.src === 'gps' && r.acc * S > 8) { cx.beginPath(); cx.arc(x, y, r.acc * S, 0, 7); cx.fillStyle = 'rgba(47,74,54,.08)'; cx.fill(); }
       cx.beginPath(); cx.arc(x, y, r.id === CUR || r.id === MAP.place ? 8 : 5.5, 0, 7); cx.fillStyle = r.l ? '#2F4A36' : '#56655B'; cx.fill(); cx.strokeStyle = '#EEF1EC'; cx.lineWidth = 1.5; cx.stroke();
       if (S > 0.6) { cx.fillStyle = '#14211A'; cx.fillText(r.no || (r.l || '').split(' ').map(function (w, i) { return i ? w.slice(0, 4) : w[0] + '.'; }).join(' '), x, y + 17); } });
-    var bar = [10, 20, 50, 100, 200, 500].filter(function (v) { return v * S > 50; })[0] || 500; cx.fillStyle = '#14211A'; cx.fillRect(12, H2 - 40, bar * S, 2); cx.textAlign = 'left'; cx.fillText(bar + ' M' + (MAP.iv ? ' · ' + MAP.iv + ' M' : ''), 12, H2 - 46);
-    cx.fillStyle = '#56655B'; cx.fillText(say('© OPENSTREETMAP · OPEN-METEO'), 12, H2 - 22);
+    var bar = [10, 20, 50, 100, 200, 500].filter(function (v) { return v * S > 50; })[0] || 500; cx.fillStyle = '#14211A'; cx.fillRect(12, H2 - 40, bar * S, 2); cx.textAlign = 'left'; cx.fillText(bar + ' M' + (F && F.segs ? ' · ' + MAP.iv + ' M · ' + Math.round(F.lo) + '–' + Math.round(F.hi) + ' M' : ''), 12, H2 - 46);
+    cx.fillStyle = '#56655B'; cx.fillText(say(F && F.segs ? (Object.keys(TT).length ? '© OPENSTREETMAP · LINZ · MAPZEN' : '© OPENSTREETMAP · OPEN-METEO') : '© OPENSTREETMAP'), 12, H2 - 22);
     $('#mph').hidden = !MAP.place; }
   function showMap(on) { $('#mp').hidden = !on; $('#main').classList.toggle('off', on); $('#mapb').setAttribute('aria-pressed', String(on)); $('#mapb').textContent = say(on ? 'LIST' : 'MAP');
-    if (on) { gps(true); MAP.gon = 1; size(); ground(); MAP.dirty = 1; } else if (MAP.gon) { MAP.gon = 0; gps(false); } }
+    if (on) { gps(true); MAP.gon = 1; size(); ground(); terrain(); MAP.dirty = 1; } else if (MAP.gon) { MAP.gon = 0; gps(false); } }
   $('#mapb').addEventListener('click', function () { if (MAP.place) { MAP.place = null; } showMap($('#mp').hidden); if ($('#mp').hidden && CUR) $('#sh').hidden = false; });
+  /* PLAN (the ground as drawn) or TERRAIN (the land lit, with its contours) */
+  var viewB = function () { $('#vw').textContent = say(MAP.view === 'land' ? 'PLAN' : 'TERRAIN'); $('#vw').setAttribute('aria-pressed', String(MAP.view === 'land')); };
+  $('#vw').addEventListener('click', function () { MAP.view = MAP.view === 'land' ? 'plan' : 'land'; put('da.conifers.view.v1', MAP.view); viewB(); MAP.dirty = 1; }); viewB();
   $('#me').addEventListener('click', function () { if (!G.at) return; frame(); var m = toM(G.at.lat, G.at.lon); MAP.x = m[0]; MAP.y = m[1]; MAP.dirty = 1; });
   window.addEventListener('resize', function () { if (!$('#mp').hidden) size(); });
   (function () { var pts = {}, last = null, moved = 0, d0 = 0, s0 = 0;
@@ -417,8 +455,8 @@
       jobs.push(one('f', p.id).then(function (v) { if (v) files.push({ n: p.f, d: b64(v.src) }); })); }); });
     var sp = []; jobs.push(each('p', function (v) { var f = 'photos/species_' + safe(v.l) + '.jpg'; sp.push({ l: v.l, f: f }); files.push({ n: f, d: b64(v.src) }); }));
     Promise.all(jobs).then(function () { var iso = function (t) { return t ? new Date(t).toISOString() : ''; };
-      var head = ['id', 'latin', 'common', 'family', 'sign_no', 'lat', 'lon', 'gps_m', 'alt_m', 'where_from', 'met', 'note', 'photos'];
-      var rows = recs.map(function (r) { var t = info(r.l); return [r.id, r.l, t[1], t[2], r.no, r.lat, r.lon, r.acc, r.alt, r.src || '', iso(r.at), r.note, (r.ph || []).map(function (p) { return p.tag + ':' + p.f; }).join(' ')].map(csvq).join(','); });
+      var head = ['id', 'latin', 'common', 'family', 'sign_no', 'lat', 'lon', 'gps_m', 'alt_m', 'ground_m', 'where_from', 'met', 'note', 'photos'], gnd = function (r) { if (r.lat == null) return ''; var h = hAt(r.lat, r.lon); return h == null ? '' : Math.round(h * 10) / 10; };
+      var rows = recs.map(function (r) { var t = info(r.l); return [r.id, r.l, t[1], t[2], r.no, r.lat, r.lon, r.acc, r.alt, gnd(r), r.src || '', iso(r.at), r.note, (r.ph || []).map(function (p) { return p.tag + ':' + p.f; }).join(' ')].map(csvq).join(','); });
       var found = Object.keys(GOT).map(function (l) { var t = info(l); return [l, t[1], t[2], iso(GOT[l]), recsFor(l).length].map(csvq).join(','); });
       var gj = { type: 'FeatureCollection', features: recs.filter(function (r) { return r.lat != null; }).map(function (r) { var t = info(r.l); return { type: 'Feature', geometry: { type: 'Point', coordinates: r.alt != null ? [r.lon, r.lat, r.alt] : [r.lon, r.lat] }, properties: { id: r.id, latin: r.l, common: t[1], family: t[2], sign_no: r.no, gps_m: r.acc, where_from: r.src, met: iso(r.at), note: r.note, photos: (r.ph || []).map(function (p) { return p.f; }) } }; }) };
       files.unshift({ n: 'trees.csv', d: en.encode('\uFEFF' + head.join(',') + '\n' + rows.join('\n') + '\n') }, { n: 'found.csv', d: en.encode('\uFEFF' + 'latin,common,family,found,trees\n' + found.join('\n') + '\n') },
@@ -434,11 +472,11 @@
         r.gx = 0; if (mine) REC[REC.indexOf(mine)] = r; else REC.push(r); });
       (j.species || []).forEach(function (s) { var d = by[s.f]; if (d && !TH[s.l]) { var src = url(d); jobs.push(thumbOf(src).then(function (th) { speciesThumb(s.l, { src: src, th: th }); })); } });
       Object.keys(j.found || {}).forEach(function (l) { if (!GOT[l]) GOT[l] = j.found[l]; }); (j.mine || []).forEach(function (m) { if (m && m[0] && !MINE.some(function (x) { return x[0] === m[0]; })) MINE.push(m); });
-      if (j.ground && j.ground.length && !get('da.conifers.ground.v1', null)) { MAP.ground = j.ground; } if (j.elev) { var hv = get('da.conifers.elev.v1', {}); Object.keys(j.elev).forEach(function (k) { if (!hv[k]) hv[k] = j.elev[k]; }); put('da.conifers.elev.v1', hv); MAP.elev = hv; MAP.cont = null; }
+      if (j.ground && j.ground.length && !get('da.conifers.ground.v1', null)) { MAP.ground = j.ground; } if (j.elev) { var hv = get('da.conifers.elev.v1', {}); Object.keys(j.elev).forEach(function (k) { if (!hv[k]) hv[k] = j.elev[k]; }); put('da.conifers.elev.v1', hv); MAP.elev = hv; MAP.field = null; }
       put('da.conifers.v1', GOT); put('da.conifers.mine.v1', MINE); saveRec(); return Promise.all(jobs); }).then(function () { me.value = ''; draw(); MAP.dirty = 1; }); });
 
   draw(); thumbs().then(draw);
   fetch('/api/settings', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : {}; }).then(function (j) { try { SAY = j.say ? JSON.parse(j.say) || {} : {}; } catch (e) { SAY = {}; }
     $('#q').placeholder = say('FIND'); $('#add').textContent = say('ADD'); $('#rec').textContent = say('RECORD'); $('#sp').placeholder = say('NAME'); $('#no').placeholder = say('NO.'); $('#nt').placeholder = say('NOTE');
-    $('#gpsr').textContent = say('REDO'); $('#gpsm').textContent = say('PLACE'); $('#shx').textContent = say('DONE'); $('#me').textContent = say('ME'); $('#mph').textContent = say('TAP THE MAP'); $('#inl').firstChild.nodeValue = say('IMPORT'); $('#mapb').textContent = say($('#mp').hidden ? 'MAP' : 'LIST'); draw(); }).catch(function () {});
+    $('#gpsr').textContent = say('REDO'); $('#gpsm').textContent = say('PLACE'); $('#shx').textContent = say('DONE'); $('#me').textContent = say('ME'); viewB(); $('#mph').textContent = say('TAP THE MAP'); $('#inl').firstChild.nodeValue = say('IMPORT'); $('#mapb').textContent = say($('#mp').hidden ? 'MAP' : 'LIST'); draw(); }).catch(function () {});
 })();

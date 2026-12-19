@@ -57,14 +57,19 @@ ul { list-style: none; margin: 0; padding: 0; }
 .io { display: flex; gap: 8px; }
 #rec { position: fixed; right: 16px; bottom: calc(env(safe-area-inset-bottom) + 16px); z-index: 3; height: 52px; padding: 0 22px; border: 0; border-radius: 26px; background: var(--on); color: #EEF1EC; font: 500 13px Plex, ui-monospace, monospace; letter-spacing: .12em; box-shadow: 0 4px 14px rgba(20,33,26,.25); cursor: pointer; }
 body.in #rec { display: none; }
+#rec { transition: transform .25s, opacity .25s; }
+#rec.away { transform: translateY(90px); opacity: 0; pointer-events: none; }
 main.off #list, main.off .foot { display: none; }
 #mp { position: fixed; left: 0; right: 0; bottom: 0; top: 0; z-index: 0; background: #E7ECE4; }
 #mc { width: 100%; height: 100%; display: block; touch-action: none; }
+#vw { position: absolute; right: 70px; bottom: calc(env(safe-area-inset-bottom) + 84px); height: 32px; padding: 0 12px; border: 1px solid var(--ink); border-radius: 16px; background: #EEF1EC; font: 500 11px Plex, ui-monospace, monospace; letter-spacing: .1em; cursor: pointer; }
+#vw[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
 #me { position: absolute; right: 16px; bottom: calc(env(safe-area-inset-bottom) + 84px); height: 32px; padding: 0 12px; border: 1px solid var(--ink); border-radius: 16px; background: #EEF1EC; font: 500 11px Plex, ui-monospace, monospace; letter-spacing: .1em; cursor: pointer; }
 #mph { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 140px); transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 7px 12px; border-radius: 16px; font: 500 11px Plex, ui-monospace, monospace; letter-spacing: .1em; }
 #sh { position: fixed; inset: 0; z-index: 4; background: var(--bg); overflow-y: auto; -webkit-overflow-scrolling: touch; }
 .shb { max-width: 640px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 40px); display: grid; gap: 12px; }
-.sht { display: flex; justify-content: flex-end; }
+.sht { display: flex; justify-content: space-between; align-items: center; }
+#shb { width: 36px; height: 36px; margin-left: -6px; border: 0; background: none; font-size: 20px; color: var(--ink); cursor: pointer; }
 #shx { height: 36px; padding: 0 18px; border: 0; border-radius: 18px; background: var(--ink); color: var(--bg); font: 500 12px Plex, ui-monospace, monospace; letter-spacing: .12em; cursor: pointer; }
 #sp, #no, #nt { width: 100%; border: 1px solid var(--rule); border-radius: 10px; background: #EEF1EC; padding: 10px 12px; }
 #sp { font: 600 17px Pop, system-ui, sans-serif; }
@@ -97,10 +102,10 @@ main.off #list, main.off .foot { display: none; }
   <div class="foot"><button id="add" type="button">ADD</button><form id="addf" hidden><input maxlength="60" aria-label="A tree's name"></form>
     <div class="io"><button id="out" type="button">EXPORT</button><label id="inl">IMPORT<input id="inp" type="file" accept=".zip,.json,application/zip,application/json" hidden></label></div></div>
 </main>
-<section id="mp" hidden><canvas id="mc"></canvas><button id="me" type="button">ME</button><b id="mph" hidden>TAP THE MAP</b></section>
+<section id="mp" hidden><canvas id="mc"></canvas><button id="vw" type="button" aria-pressed="false">TERRAIN</button><button id="me" type="button">ME</button><b id="mph" hidden>TAP THE MAP</b></section>
 <button id="rec" type="button">RECORD</button>
 <section id="sh" hidden><div class="shb">
-  <div class="sht"><button id="shx" type="button">DONE</button></div>
+  <div class="sht"><button id="shb" type="button" aria-label="Back">←</button><button id="shx" type="button">DONE</button></div>
   <input id="sp" placeholder="NAME" autocomplete="off" autocapitalize="words" aria-label="Name">
   <div id="sug"></div>
   <div id="phs"></div>

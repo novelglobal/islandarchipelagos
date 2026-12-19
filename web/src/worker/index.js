@@ -1783,6 +1783,21 @@ async function elevThrough(db, env, req, url) {
   return osmOut(body);
 }
 
+/* the open terrain tiles (AWS Open Data, terrarium PNGs: in New Zealand from LINZ's 8 m model), one tile of the conifer list's walk at a time,
+   at the one zoom it asks for, kept in Cloudflare's cache for a month */
+async function terrainThrough(db, env, req, url) {
+  const z = +url.searchParams.get('z'), x = +url.searchParams.get('x'), y = +url.searchParams.get('y');
+  if (z !== 15 || !Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x >= 2 ** z || y >= 2 ** z) return fail(400, 'tile');
+  const key = new Request(`https://novel.global/terrain/${z}/${x}/${y}.png`), C = typeof caches !== 'undefined' ? caches.default : null;
+  if (C) { const hit = await C.match(key); if (hit) return hit; }
+  if (await tooMany(db, env, req, 'terrain', 60, 10 * 60e3)) return fail(429, 'terrain');
+  let r; try { r = await fetch(`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`, { headers: { 'user-agent': UA['user-agent'], accept: 'image/png' }, signal: AbortSignal.timeout(15000) }); } catch (e) { r = null; }
+  if (!r || !r.ok) return fail(502, 'terrain');
+  const b = await r.arrayBuffer(); if (b.byteLength > 2e6) return fail(502, 'terrain');
+  const out = new Response(b, { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=2592000' } }); if (C) try { await C.put(key, out.clone()); } catch (e) { /* served all the same */ }
+  return out;
+}
+
 /* ───────── stage 5, places and people: a place is its name, what kind of place (cat), what it does near a life (role), where it is
    (address, suburb, lat, lng), its own site and a line on what it does. Shown ones are read by every visitor and join the listed
    places on the map, in search and on the radar; a suggestion waits on the approval page like a story ───────── */
@@ -2361,6 +2376,7 @@ async function api(req, env, url, ctx) {
     return json({ on: w.on !== false, head: a(w.head || ''), url: /^https:\/\/[^\s]{1,200}$/.test(w.url || '') ? w.url : '', lines: (Array.isArray(w.lines) ? w.lines : []).slice(0, 40).map(a) }); }
   if (p[0] === 'osm' && !p[1] && m === 'GET') return osmThrough(db, env, req, url);
   if (p[0] === 'elev' && !p[1] && m === 'GET') return elevThrough(db, env, req, url);
+  if (p[0] === 'terrain' && !p[1] && m === 'GET') return terrainThrough(db, env, req, url);
   if (p[0] === 'places' && !p[1] && m === 'GET') return listPlaces(db);
   if (p[0] === 'places' && !p[1] && m === 'POST') return suggestPlace(db, env, req);
   if (p[0] === 'posts' && !p[1] && m === 'GET') return listPosts(db);
