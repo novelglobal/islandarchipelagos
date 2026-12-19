@@ -204,6 +204,7 @@
   var saveRec0 = saveRec; saveRec = function () { BYL = null; IX = null; saveRec0(); keepSoon(); };
   /* which phone made a tree: four letters of its own, so five phones on one KEY can be told apart in the table */
   var ME = get('da.conifers.me.v1', ''); if (!/^[a-z0-9]{4}$/.test(ME)) { ME = Math.random().toString(36).slice(2, 6).padEnd(4, '0'); put('da.conifers.me.v1', ME); }
+  var NOTES = get('da.conifers.notes.v1', []); if (!Array.isArray(NOTES)) NOTES = [];
   var uid = function () { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); };
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* kept as the browser sees fit */ }
 
@@ -414,13 +415,13 @@
   /* ───────── the map, three ways: PHOTO (the aerial photograph), TERRAIN (the land lit, with its contours and heights), PLAN (the ground as
      drawn). The trees met as dots in their family's colour, never on top of each other (pushed apart, a line back to where each stands);
      the way walked; the area the trees cover, with 200 m around it; a tap shows a tree, MOVE places it with the cross in the middle ───────── */
-  var HOME0 = [-39.8865, 175.9845], VIEWS = ['photo', 'land', 'plan'], VN = { photo: 'PHOTO', land: 'TERRAIN', plan: 'PLAN' };
-  var MAP = { s: 0, x: 0, y: 0, dirty: 1, ground: null, elev: null, view: VIEWS.indexOf(get('da.conifers.view.v1', 'land')) >= 0 ? get('da.conifers.view.v1', 'land') : 'land', focus: null, sel: null, mode: null, pid: null, ret: null, fam: {}, fc: [0, 0] };
+  var HOME0 = [-39.8784, 175.9652], VIEWS = ['photo', 'land', 'plan'], VN = { photo: 'PHOTO', land: 'TERRAIN', plan: 'PLAN' };
+  var MAP = { s: 0, x: 0, y: 0, dirty: 1, ground: null, elev: null, view: VIEWS.indexOf(get('da.conifers.view.v2', 'land')) >= 0 ? get('da.conifers.view.v2', 'land') : 'land', focus: null, sel: null, mode: null, pid: null, ret: null, fam: {}, fc: [0, 0] };
   var FAM = { Pinaceae: '#1F3D29', Cupressaceae: '#7A8A2E', Podocarpaceae: '#8A6236', Araucariaceae: '#6A5A86', Taxaceae: '#4C807A', Sciadopityaceae: '#8C8571', '': '#56655B' };
   var famOf = function (l) { var t = info(l); return t && FAM[t[2]] ? t[2] : ''; };
   /* the pinetum is the middle, always: its own place (set from the map's middle with CENTRE), else Renfrew Road; the map opens on the named
      trees within 3 km of it, and a tree tried at home or a fix on the drive never moves it */
-  var site = function () { var s = get('da.conifers.site.v1', null); return Array.isArray(s) && s.length === 2 ? s : HOME0; };
+  var site = function () { var s = get('da.conifers.site.v1', null); return Array.isArray(s) && s.length === 2 && metres(HOME0, s) < 1000 ? s : HOME0; };
   var atSite = function (la, lo) { var s = site(); return la != null && metres(s, [la, lo]) < 3000; };
   var here = function () { return REC.filter(function (r) { return r.lat != null && atSite(r.lat, r.lon); }); };
   var centre = function () { return site(); };
@@ -445,7 +446,7 @@
       jobs.push((typeof caches !== 'undefined' ? caches.open(TC).then(function (cc) { return cc.match(u).then(function (hit) { return hit || fetch(u).then(function (r) { if (r.ok) cc.put(u, r.clone()); return r; }); }); }) : fetch(u)).then(function (r) { return r && r.ok ? r.blob() : null; })
         .then(function (bl) { return bl && createImageBitmap(bl); }).then(function (im) { if (!im) return; var q = D.createElement('canvas'); q.width = 256; q.height = 256; var g = q.getContext('2d'); g.drawImage(im, 0, 0); var px = g.getImageData(0, 0, 256, 256).data, h = new Float32Array(65536);
           for (var i = 0; i < 65536; i++) h[i] = px[i * 4] * 256 + px[i * 4 + 1] + px[i * 4 + 2] / 256 - 32768; TT[k] = h; }).catch(function () {})); })(x, y);
-    if (jobs.length) Promise.all(jobs).then(function () { MAP.field = null; MAP.dirty = 1; }); }
+    if (jobs.length) Promise.all(jobs).then(function () { if (MAP.field && !MAP.field.none) MAP.old = MAP.field; MAP.field = null; MAP.dirty = 1; }); }
   /* the height at a point: the terrain tiles when there, else the 90 m grid */
   function hAt(la, lo) { var p = tileXY(la, lo), tx = Math.floor(p[0]), ty = Math.floor(p[1]), t = TT[tx + ',' + ty];
     if (t) { var fx = Math.min(254.999, Math.max(0, (p[0] - tx) * 256 - 0.5)), fy = Math.min(254.999, Math.max(0, (p[1] - ty) * 256 - 0.5)), x0 = Math.floor(fx), y0 = Math.floor(fy), dx = fx - x0, dy = fy - y0, i = y0 * 256 + x0;
@@ -494,7 +495,7 @@
       g.clearRect(0, 0, w, F.ny); g.putImageData(out, 0, 0); F.cover = q; MAP.dirty = 1; heroSoon(); }); }
   /* the land, drawn: pale open ground, the canopy in sage, the hills lit from the north-west laid over both */
   function landBase(g, X, Y, S, W2, H2, F) { g.fillStyle = '#E6EBDD'; g.fillRect(0, 0, W2, H2); if (!F) return; var x = X([F.x0, 0]), y = Y([0, F.y0]), w = F.w * S, h = F.h * S; g.imageSmoothingEnabled = true;
-    if (F.cover) g.drawImage(F.cover, x, y, w, h); if (F.sh) { g.save(); g.globalCompositeOperation = 'multiply'; g.drawImage(F.sh, x, y, w, h); g.restore(); } }
+    var ca = S < 1.2 ? 1 : Math.max(0, 1 - (S - 1.2) / 2.4); if (F.cover && ca > 0) { g.globalAlpha = ca; g.drawImage(F.cover, x, y, w, h); g.globalAlpha = 1; } if (F.sh) { g.save(); g.globalCompositeOperation = 'multiply'; g.drawImage(F.sh, x, y, w, h); g.restore(); } }
   /* the aerial photograph, a tile at a time (held while the page is open); a missing tile drawn from the one above it */
   var IMG = {}, IMGN = [], ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/';
   var t2lo = function (x, z) { return x / (1 << z) * 360 - 180; }, t2la = function (y, z) { var n = Math.PI - 2 * Math.PI * y / (1 << z); return 180 / Math.PI * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n))); };
@@ -522,14 +523,14 @@
     if (!MAP.s) MAP.s = Math.min(W2, H2) / 700; var S = MAP.s, X = function (m) { return (m[0] - MAP.x) * S + W2 / 2; }, Y = function (m) { return (m[1] - MAP.y) * S + H2 / 2; }, V = MAP.view, onPhoto = V === 'photo';
     cx.setTransform(d, 0, 0, d, 0, 0); cx.fillStyle = V === 'photo' ? '#3A4239' : '#E7ECE4'; cx.fillRect(0, 0, W2, H2);
     /* the land, its heights and the paths follow the eye: looked at more than 450 m from where they were made, they are made again there */
-    if (Math.hypot(MAP.x - MAP.fc[0], MAP.y - MAP.fc[1]) > 450) { MAP.fc = [Math.round(MAP.x / 100) * 100, Math.round(MAP.y / 100) * 100]; MAP.field = null; terrain(); osm(); }
-    var tilesN = onPhoto ? photo(W2, H2, S, X, Y) : 0, F = MAP.field && !MAP.field.none ? MAP.field : null; if (!MAP.field) fieldSoon();
+    if (Math.hypot(MAP.x - MAP.fc[0], MAP.y - MAP.fc[1]) > 450) { MAP.fc = [Math.round(MAP.x / 100) * 100, Math.round(MAP.y / 100) * 100]; if (MAP.field && !MAP.field.none) MAP.old = MAP.field; MAP.field = null; terrain(); osm(); }
+    var tilesN = onPhoto ? photo(W2, H2, S, X, Y) : 0, F = MAP.field && !MAP.field.none ? MAP.field : MAP.field ? null : MAP.old || null; if (!MAP.field) fieldSoon(); else MAP.old = null;
     if (V === 'land') landBase(cx, X, Y, S, W2, H2, F);
     paintBoard(cx, X, Y, S, MAP.mode === 'ref');
     var line = function (g, close) { cx.beginPath(); g.forEach(function (p, i) { var m = toM(p[0], p[1]); cx[i ? 'lineTo' : 'moveTo'](X(m), Y(m)); }); if (close) cx.closePath(); };
     var ink = onPhoto ? 'rgba(255,255,255,' : 'rgba(20,33,26,';
     if (V !== 'photo') (MAP.ground || []).forEach(function (e) { var t = e.t, g = e.g, closed = g.length > 2 && g[0][0] === g[g.length - 1][0] && g[0][1] === g[g.length - 1][1];
-      if (closed && (t.natural === 'wood' || t.landuse === 'forest' || t.natural === 'scrub')) { if (V === 'land' && F && F.cover) return; line(g, 1); cx.fillStyle = V === 'land' ? 'rgba(150,176,140,.75)' : 'rgba(47,74,54,.10)'; cx.fill(); } });
+      if (closed && (t.natural === 'wood' || t.landuse === 'forest' || t.natural === 'scrub')) { if (V === 'land' && F && F.cover && S < 1.2) return; line(g, 1); cx.fillStyle = V === 'land' ? 'rgba(150,176,140,.75)' : 'rgba(47,74,54,.10)'; cx.fill(); } });
     /* the contours: all of them on TERRAIN, every fifth on the photograph and the plan, each with its height now and then */
     if (F && F.lines) { var every = V === 'land'; cx.lineJoin = 'round'; [0, 1].forEach(function (mj) { cx.beginPath(); F.lines.forEach(function (q) { if (q.m !== !!mj || (!q.m && (!every || S < 0.35))) return; q.p.forEach(function (m, i) { cx[i ? 'lineTo' : 'moveTo'](X(m), Y(m)); }); });
         cx.strokeStyle = onPhoto ? (mj ? 'rgba(255,255,255,.55)' : 'rgba(255,255,255,.3)') : V === 'land' ? (mj ? 'rgba(60,52,40,.34)' : 'rgba(60,52,40,.16)') : mj ? 'rgba(60,52,40,.62)' : 'rgba(60,52,40,.30)'; cx.lineWidth = mj ? 1.1 : 0.6; cx.stroke(); });
@@ -546,7 +547,7 @@
     paintFeat(cx, X, Y, onPhoto, S);
     /* the area the trees cover, and 200 m around it */
     var placed = here(), H = hull(placed.map(function (r) { return toM(r.lat, r.lon); })), ha = 0;
-    if (H) { ha = haOf(H); cx.beginPath(); H.forEach(function (p, i) { cx[i ? 'lineTo' : 'moveTo'](X(p), Y(p)); }); cx.closePath(); cx.lineJoin = 'round'; cx.strokeStyle = onPhoto ? 'rgba(255,255,255,.10)' : 'rgba(47,74,54,.08)'; cx.lineWidth = 400 * S; cx.stroke();
+    if (H) { ha = haOf(H); cx.beginPath(); H.forEach(function (p, i) { cx[i ? 'lineTo' : 'moveTo'](X(p), Y(p)); }); cx.closePath(); cx.lineJoin = 'round'; cx.strokeStyle = onPhoto ? 'rgba(255,255,255,.10)' : 'rgba(47,74,54,.08)'; cx.lineWidth = Math.min(400 * S, 120); cx.stroke();
       cx.strokeStyle = ink + '.45)'; cx.lineWidth = 1; cx.setLineDash([1, 3]); cx.stroke(); cx.setLineDash([]); }
     /* the way walked */
     if (TRK.length > 1) { cx.beginPath(); var lastT = 0; TRK.forEach(function (p, i) { var m = toM(p[0], p[1]); cx[i && p[2] - lastT < 300 ? 'lineTo' : 'moveTo'](X(m), Y(m)); lastT = p[2]; }); cx.strokeStyle = onPhoto ? 'rgba(255,255,255,.55)' : 'rgba(20,33,26,.35)'; cx.lineWidth = 1.5; cx.lineCap = 'round'; cx.setLineDash([2, 3]); cx.stroke(); cx.setLineDash([]); cx.lineCap = 'butt'; }
@@ -577,7 +578,7 @@
     if (on) { MAP.barB = Math.round($('.bar').getBoundingClientRect().bottom); $('#mp').style.setProperty('--bar', MAP.barB + 'px'); }
     if (on && !MAP.gon) { gps(true); MAP.gon = 1; size(); osm(); terrain(); legend(); boardLoad(); if (!MAP.fit) { MAP.fit = 1; fitAll(); } } if (!on) { if (MAP.gon) { MAP.gon = 0; gps(false); } peek(null); menu(false); if (MAP.mode === 'draw') drawEnd(); else if (MAP.mode === 'ref') boardEnd(false); else if (MAP.mode) placeEnd(); } MAP.dirty = 1; }
   /* the map opened the first time: fitted to the trees met (and 40 m about them), else 700 m about the pinetum */
-  function fitAll() { frame(); var ms = here().filter(function (r) { return r.l; }).map(function (r) { return toM(r.lat, r.lon); }), w = cv.clientWidth || 360, h = (cv.clientHeight || 640) - 200;
+  function fitAll() { frame(); var s0 = site(), ms = here().filter(function (r) { return r.l && metres(s0, [r.lat, r.lon]) < 800; }).map(function (r) { return toM(r.lat, r.lon); }), w = cv.clientWidth || 360, h = (cv.clientHeight || 640) - 200;
     if (!ms.length) { var c = toM(site()[0], site()[1]); MAP.x = c[0]; MAP.y = c[1]; MAP.s = Math.min(w, h) / 700; MAP.dirty = 1; return; } var xs = ms.map(function (m) { return m[0]; }), ys = ms.map(function (m) { return m[1]; }), x0 = Math.min.apply(0, xs), x1 = Math.max.apply(0, xs), y0 = Math.min.apply(0, ys), y1 = Math.max.apply(0, ys);
     MAP.x = (x0 + x1) / 2; MAP.y = (y0 + y1) / 2; MAP.s = Math.max(0.2, Math.min(6, Math.min(w / (x1 - x0 + 80), h / (y1 - y0 + 80)))); MAP.dirty = 1; }
   /* a kind shown on the map from the list: its trees lit, the rest dim, the map fitted to them */
@@ -590,7 +591,7 @@
   /* the page's ← steps back out of the map (and out of placing) before it leaves the list */
   $('.back').addEventListener('click', function (e) { if (MAP.mode === 'draw') { e.preventDefault(); $('#dwx').click(); return; } if (MAP.mode === 'ref') { e.preventDefault(); boardEnd(false); return; } if (!$('#am').hidden) { e.preventDefault(); menu(false); return; } if (MAP.mode) { e.preventDefault(); placeCancel(); return; } if (!$('#mp').hidden) { e.preventDefault(); showMap(false); } });
   var viewB = function () { $('#vw').textContent = say(VN[MAP.view]); };
-  $('#vw').addEventListener('click', function () { MAP.view = VIEWS[(VIEWS.indexOf(MAP.view) + 1) % VIEWS.length]; put('da.conifers.view.v1', MAP.view); viewB(); MAP.dirty = 1; }); viewB();
+  $('#vw').addEventListener('click', function () { MAP.view = VIEWS[(VIEWS.indexOf(MAP.view) + 1) % VIEWS.length]; put('da.conifers.view.v2', MAP.view); viewB(); MAP.dirty = 1; }); viewB();
   $('#me').addEventListener('click', function () { if (!G.at) return; frame(); var m = toM(G.at.lat, G.at.lon); MAP.x = m[0]; MAP.y = m[1]; MAP.s = Math.max(MAP.s, 1.6); MAP.dirty = 1; });
   window.addEventListener('resize', function () { if (!$('#mp').hidden) size(); });
   /* the families, as a key that also hides or shows each */
@@ -918,7 +919,7 @@
   /* KEEP: everything here goes off the phone under the KEY; the server lays it over what other phones on the same KEY kept and sends the
      whole back, so five phones on one KEY each hold everyone's trees, things and photographs */
   function keepNow() { if (!KEY || keeping || navigator.onLine === false) return; keeping = 1; DIRTY = 0; var base = '/api/keep/' + KEY + '/';
-    fetch(base + 'conifers.json', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ v: 2, at: Date.now(), records: REC, found: GOT, mine: MINE, feat: FEAT, track: TRK, site: get('da.conifers.site.v1', null), gone: goneM() }) })
+    fetch(base + 'conifers.json', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ v: 2, at: Date.now(), records: REC, found: GOT, mine: MINE, feat: FEAT, track: TRK, site: get('da.conifers.site.v1', null), gone: goneM(), notes: NOTES }) })
       .then(function (r) { if (!r.ok) throw r.status; ETAG = r.headers.get('etag') || ''; put('da.conifers.keptat.v1', Date.now()); return r.json(); }).then(function (j) { took(j);
         var want = []; REC.concat(FEAT).forEach(function (o) { (o.ph || []).forEach(function (p) { if (!KEPT[p.id]) want.push(p.id); }); });
         return want.slice(0, 30).reduce(function (pr, id) { return pr.then(function () { return one('f', id).then(function (v) { if (!v) return; return fetch(base + 'p-' + id + '.jpg', { method: 'PUT', headers: { 'content-type': 'image/jpeg' }, body: b64(v.src) }).then(function (r2) { if (r2.ok) { KEPT[id] = 1; put('da.conifers.kept.v1', KEPT); } }); }); }); }, Promise.resolve()).then(function () { if (want.length > 30) keepSoon(); }); })
@@ -942,15 +943,22 @@
     if (Array.isArray(j.track) && j.track.length > TRK.length) { TRK = j.track; put('da.conifers.trk.v1', TRK); }
     Object.keys(j.found || {}).forEach(function (l) { if (!GOT[l]) GOT[l] = j.found[l]; }); (j.mine || []).forEach(function (m) { if (m && m[0] && !MINE.some(function (x) { return x[0] === m[0]; })) MINE.push(m); });
     if (Array.isArray(j.site) && !get('da.conifers.site.v1', null)) put('da.conifers.site.v1', j.site);
+    if (Array.isArray(j.notes)) { j.notes.forEach(function (n) { if (n && typeof n.id === 'string' && typeof n.t === 'string' && !NOTES.some(function (x) { return x.id === n.id; })) NOTES.push(n); }); put('da.conifers.notes.v1', NOTES); noteList(); }
     put('da.conifers.v1', GOT); put('da.conifers.mine.v1', MINE); put('da.conifers.feat.v1', FEAT); saveRec(); return need.filter(function (id, i, a) { return a.indexOf(id) === i; }); }
   window.addEventListener('online', function () { keepSoon(); flush(); });
 
   /* ───────── FEEDBACK: a line for novel.global, sent from here (kept on the phone until there is signal), read only on the approval page ───────── */
+  function noteList() { var l = $('#mil'); if (!l) return; l.innerHTML = ''; NOTES.slice().sort(function (a, b) { return b.at - a.at; }).slice(0, 30).forEach(function (n) { var li = D.createElement('li'), sm = D.createElement('small'); sm.textContent = new Date(n.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) + (n.by ? ' · ' + n.by : ''); li.appendChild(sm); li.appendChild(D.createTextNode(n.t)); l.appendChild(li); }); }
+  /* a note: to novel.global (NOTES in admin) and, on a KEY, kept with the list so every phone on it, and the KEY link, can read it */
+  function sendNote(v) { var q = get('da.conifers.say.v1', []); if (!Array.isArray(q)) q = []; var at = Date.now(); q.push({ t: v, at: at }); put('da.conifers.say.v1', q);
+    NOTES.push({ id: 'n' + uid(), t: v, at: at, ed: at, by: ME, v: [MAP.view, +toLL(MAP.x, MAP.y)[0].toFixed(5), +toLL(MAP.x, MAP.y)[1].toFixed(5)] }); put('da.conifers.notes.v1', NOTES); noteList(); if (KEY) keepSoon(); flush(); }
+  $('#mi').addEventListener('click', function () { var f = $('#mif'); f.hidden = !f.hidden; this.setAttribute('aria-expanded', String(!f.hidden)); if (!f.hidden) { noteList(); f.querySelector('textarea').focus(); } });
+  $('#mif').addEventListener('submit', function (e) { e.preventDefault(); var t = this.querySelector('textarea'), v = t.value.trim().slice(0, 2000); if (!v) return; t.value = ''; sendNote(v); var b = $('#mi'); b.textContent = '✓'; setTimeout(function () { b.textContent = 'i'; }, 2000); });
   function flush() { var q = get('da.conifers.say.v1', []); if (!Array.isArray(q) || !q.length || navigator.onLine === false) return; var x = q[0];
     fetch('/api/notes', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ card: 'conifers', t: x.t }) }).then(function (r) { if (r.ok || r.status === 400) { q.shift(); put('da.conifers.say.v1', q); flush(); } }).catch(function () {}); }
   $('#fb').addEventListener('click', function () { var f = $('#fbf'); f.hidden = !f.hidden; this.setAttribute('aria-expanded', String(!f.hidden)); if (!f.hidden) f.querySelector('textarea').focus(); });
-  $('#fbf').addEventListener('submit', function (e) { e.preventDefault(); var t = this.querySelector('textarea'), v = t.value.trim().slice(0, 2000); if (!v) return; var q = get('da.conifers.say.v1', []); if (!Array.isArray(q)) q = []; q.push({ t: v, at: Date.now() }); put('da.conifers.say.v1', q);
-    t.value = ''; this.hidden = true; var b = $('#fb'); b.setAttribute('aria-expanded', 'false'); b.textContent = say('SENT'); setTimeout(function () { b.textContent = say('FEEDBACK'); }, 2400); flush(); });
+  $('#fbf').addEventListener('submit', function (e) { e.preventDefault(); var t = this.querySelector('textarea'), v = t.value.trim().slice(0, 2000); if (!v) return;
+    t.value = ''; this.hidden = true; var b = $('#fb'); b.setAttribute('aria-expanded', 'false'); b.textContent = say('SENT'); setTimeout(function () { b.textContent = say('FEEDBACK'); }, 2400); sendNote(v); });
   $('#inp').addEventListener('change', function () { var f = this.files && this.files[0], me = this; if (!f) return;
     f.arrayBuffer().then(function (buf) { var u8 = new Uint8Array(buf); return u8[0] === 0x50 && u8[1] === 0x4B ? unzip(buf) : [{ n: 'conifers.json', d: u8 }]; }).then(function (fs) {
       var by = {}; fs.forEach(function (x) { by[x.n] = x.d; }); var j; try { j = JSON.parse(new TextDecoder().decode(by['conifers.json'])); } catch (e) { return; } if (!j || !Array.isArray(j.records)) return;

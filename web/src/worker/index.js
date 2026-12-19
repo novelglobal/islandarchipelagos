@@ -1804,7 +1804,8 @@ function keepMerge(o, n) { const g = {}, ok = x => x && typeof x === 'object' &&
   const found = ok(o.found) ? { ...o.found } : {}; if (ok(n.found)) for (const k in n.found) if (!found[k] || +n.found[k] < +found[k]) found[k] = n.found[k];
   const mine = Array.isArray(o.mine) ? o.mine.filter(Array.isArray) : []; for (const x of Array.isArray(n.mine) ? n.mine : []) if (Array.isArray(x) && x[0] && !mine.some(y => y[0] === x[0])) mine.push(x);
   const track = Array.isArray(n.track) && n.track.length > (Array.isArray(o.track) ? o.track.length : 0) ? n.track : Array.isArray(o.track) ? o.track : [];
-  return { v: 2, at: Date.now(), records: by(o.records, n.records), feat: by(o.feat, n.feat), found, mine, track, site: Array.isArray(o.site) ? o.site : Array.isArray(n.site) ? n.site : null, gone: g }; }
+  return { v: 2, at: Date.now(), records: by(o.records, n.records), feat: by(o.feat, n.feat), found, mine, track, site: Array.isArray(o.site) ? o.site : Array.isArray(n.site) ? n.site : null, gone: g,
+    notes: by(o.notes, n.notes).filter(x => typeof x.t === 'string').map(x => ({ ...x, t: x.t.slice(0, 2000) })).sort((a, b) => (+b.at || 0) - (+a.at || 0)).slice(0, 500) }; }
 async function keepApi(db, env, req, key, name) { const m = req.method;
   if (!KEEPS.key.test(key || '')) return fail(404, 'not found'); if (!env.MEDIA) return fail(503, 'no store'); const base = `keep/${key}/`;
   if (!name && m === 'GET') { const l = await env.MEDIA.list({ prefix: base, limit: 1000 }); return json({ files: (l.objects || []).map(o => ({ n: o.key.slice(base.length), b: o.size })) }); }

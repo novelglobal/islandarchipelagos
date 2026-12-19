@@ -195,6 +195,14 @@ body.drawing .mctl, body.drawing #rec, body.drawing .mtop, body.drawing #lg, bod
 #kf input { height: 32px; width: min(320px, 80vw); padding: 0 12px; border: 1px solid var(--rule); border-radius: 16px; background: #EEF1EC; font: 500 12px Plex, ui-monospace, monospace; letter-spacing: .06em; }
 .om { flex-wrap: wrap; align-items: center; }
 #fb { justify-self: start; height: 26px; padding: 0 2px; border: 0; background: none; font: var(--pill); letter-spacing: .1em; color: var(--ink2); cursor: pointer; margin-top: 18px; }
+#mi { position: absolute; left: 12px; bottom: calc(env(safe-area-inset-bottom) + 78px); width: 24px; height: 24px; border: 0; border-radius: 50%; background: var(--ink); color: var(--bg); font: 600 13px/24px Pop, system-ui, sans-serif; padding: 0; cursor: pointer; box-shadow: 0 1px 4px rgba(20,33,26,.25); }
+#mi::after { content: ''; position: absolute; inset: -10px; }
+#mif { position: absolute; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 112px); max-width: 420px; display: grid; gap: 6px; padding: 10px; border-radius: 14px; background: rgba(238,241,236,.97); box-shadow: 0 2px 12px rgba(20,33,26,.22); z-index: 5; }
+#mif textarea { width: 100%; min-height: 64px; border: 1px solid var(--rule); border-radius: 10px; background: #F6F8F3; padding: 8px 10px; font: 400 16px/1.4 Pop, system-ui, sans-serif; }
+#mif button { justify-self: start; height: 30px; padding: 0 14px; border: 0; border-radius: 15px; background: var(--ink); color: var(--bg); font: var(--pill); letter-spacing: .1em; cursor: pointer; }
+#mil { margin: 0; padding: 0; list-style: none; max-height: 30vh; overflow: auto; font: 400 13px/1.35 Pop, system-ui, sans-serif; color: var(--ink2); }
+#mil li { padding: 5px 0; border-top: 1px solid var(--rule); } #mil small { font: var(--pill); letter-spacing: .06em; margin-right: 6px; }
+body.placing #mi, body.drawing #mi, body.reffing #mi, body.placing #mif, body.drawing #mif, body.reffing #mif { display: none !important; }
 #fbf { display: grid; gap: 6px; width: min(420px, 100%); }
 #fbf textarea { width: 100%; min-height: 70px; border: 1px solid var(--rule); border-radius: 10px; background: #EEF1EC; padding: 8px 10px; font: 400 15px/1.4 Pop, system-ui, sans-serif; }
 #fbf button { justify-self: start; height: 30px; padding: 0 14px; border: 0; border-radius: 15px; background: var(--ink); color: var(--bg); font: var(--pill); letter-spacing: .1em; cursor: pointer; }
@@ -270,6 +278,7 @@ main.off #hero { display: none; }
 </main>
 <section id="mp" hidden><canvas id="mc"></canvas>
   <div class="mtop"><button id="st" type="button"></button><button id="fo" type="button" hidden></button></div><div id="lg" hidden></div>
+  <button id="mi" type="button" aria-expanded="false" aria-label="i">i</button><form id="mif" hidden><textarea maxlength="2000" aria-label="Note"></textarea><button type="submit">SEND</button><ol id="mil"></ol></form>
   <div class="mctl"><button id="ad" type="button" aria-expanded="false" aria-label="Add">+</button><button id="vw" type="button">PHOTO</button><button id="me" type="button">ME</button></div>
   <div id="am" hidden></div>
   <div id="pk" hidden></div>
