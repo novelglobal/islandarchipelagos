@@ -426,3 +426,22 @@ https://github.com/davidjerleke/embla-carousel — Copyright (c) 2019 David Jerl
 ## PDF.js 4.10.38 — `pdfjs/pdf.min.js`, `pdfjs/pdf.worker.min.js` (ES modules) (the legacy build)
 
 https://github.com/mozilla/pdf.js — Copyright Mozilla Foundation. Apache License 2.0, in full in `pdfjs/LICENSE`.
+
+## d3-array 3.2.5, d3-contour 4.0.3 — `d3-contour.js`
+
+https://github.com/d3/d3-array
+https://github.com/d3/d3-contour
+
+Copyright 2010-2026 Mike Bostock
+
+Permission to use, copy, modify, and/or distribute this software for any purpose
+with or without fee is hereby granted, provided that the above copyright notice
+and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
+REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND
+FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
+INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS
+OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER
+TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
+THIS SOFTWARE.

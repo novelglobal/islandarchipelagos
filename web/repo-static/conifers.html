@@ -11,6 +11,8 @@
 @font-face { font-family: Plex; src: url(/vendor/fonts/ibm-plex-mono-latin-500-normal.woff2) format('woff2'); font-weight: 500; font-display: swap; }
 @font-face { font-family: Pop; src: url(/vendor/fonts/poppins-latin-400-normal.woff2) format('woff2'); font-weight: 400; font-display: swap; }
 @font-face { font-family: Pop; src: url(/vendor/fonts/poppins-latin-600-normal.woff2) format('woff2'); font-weight: 600; font-display: swap; }
+@font-face { font-family: Pop; src: url(/vendor/fonts/poppins-latin-400-italic.woff2) format('woff2'); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: Plex; src: url(/vendor/fonts/ibm-plex-mono-latin-600-normal.woff2) format('woff2'); font-weight: 600; font-display: swap; }
 /* a walk through a pinetum: mist-grey paper, the trees in a deep needle green, ticked ones filled in */
 :root { --bg: #DDE3DA; --ink: #14211A; --ink2: #56655B; --rule: #B9C4B8; --on: #2F4A36; }
 * { box-sizing: border-box; min-width: 0; }
@@ -86,7 +88,8 @@ body.onmap:has(#pk:not([hidden])) #rec, body.onmap:has(#pk:not([hidden])) .mctl 
 #plx { width: 30px; padding: 0; border: 0; font-size: 18px; font-family: inherit; }
 /* UNDO, wherever the last change was made */
 #un { position: fixed; left: 12px; bottom: calc(env(safe-area-inset-bottom) + 20px); z-index: 6; height: 32px; padding: 0 14px; border: 0; border-radius: 16px; background: var(--ink); color: var(--bg); font: 500 11px Plex, ui-monospace, monospace; letter-spacing: .12em; cursor: pointer; box-shadow: 0 2px 10px rgba(20,33,26,.3); }
-body.placing #un { bottom: calc(env(safe-area-inset-bottom) + 86px); }
+body.placing #un, body.drawing #un { bottom: calc(env(safe-area-inset-bottom) + 86px); }
+#pk .kd { display: grid; place-items: center; font: var(--pill); font-style: normal; letter-spacing: .06em; color: var(--ink2); background: #E4E9E1; overflow: hidden; }
 /* a kind's own photograph is the record; Wikipedia's is smaller, marked and paler */
 .ref { margin: 0; position: relative; width: 88px; }
 .ref img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 4px; filter: saturate(.55); outline: 1px dashed var(--ink2); outline-offset: 2px; display: block; }
@@ -129,7 +132,7 @@ main.off #list, main.off .foot { display: none; }
 #sug button { text-align: left; border: 0; border-bottom: 1px solid var(--rule); background: none; padding: 10px 2px; font-size: 14px; color: var(--ink2); cursor: pointer; }
 #sug b { color: var(--ink); font-weight: 600; }
 .gp { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-#gps { font: 500 13px Plex, ui-monospace, monospace; letter-spacing: .06em; flex: 1; }
+#gps { font: 500 13px Plex, ui-monospace, monospace; letter-spacing: .06em; flex: 1; border-radius: 4px; padding: 2px 4px; transition: background .3s, color .3s; }
 #gps.wait { animation: gw 1.2s ease-in-out infinite; }
 @keyframes gw { 50% { opacity: .45; } }
 #gpsr, #gpsm, #rdel { height: 32px; padding: 0 12px; border: 1px solid var(--ink); border-radius: 16px; background: none; font: 500 11px Plex, ui-monospace, monospace; letter-spacing: .1em; cursor: pointer; }
@@ -140,33 +143,137 @@ main.off #list, main.off .foot { display: none; }
 #phs .tg { height: 30px; border: 1px solid var(--ink); border-radius: 15px; background: #EEF1EC; font: 500 11px Plex, ui-monospace, monospace; letter-spacing: .08em; cursor: pointer; }
 #phs .px { position: absolute; top: 4px; right: 4px; width: 26px; height: 26px; border: 0; border-radius: 13px; background: rgba(20,33,26,.6); color: #EEF1EC; font-size: 15px; line-height: 1; cursor: pointer; }
 #phs .pa { aspect-ratio: 1; border: 1.5px dashed var(--ink2); border-radius: 6px; display: grid; place-items: center; font-size: 30px; color: var(--ink2); cursor: pointer; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.chips button, .chips input { height: 30px; padding: 0 11px; border: 1px solid var(--rule); border-radius: 15px; background: none; font: var(--pill); letter-spacing: .08em; color: var(--ink2); cursor: pointer; }
+.chips button.on { border-color: var(--ink); color: var(--ink); background: #EEF1EC; }
+.chips input { width: 9.5em; cursor: text; color: var(--ink); }
+#ad { font: 500 15px Plex, ui-monospace, monospace; width: 28px; padding: 0; }
+#ad[aria-expanded="true"] { background: var(--ink); color: var(--bg); }
+#am { position: absolute; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 114px); display: grid; grid-template-columns: repeat(3, auto); gap: 6px; justify-items: stretch; }
+#am button { height: 30px; padding: 0 12px; border: 0; border-radius: 15px; background: rgba(238,241,236,.96); font: var(--pill); letter-spacing: .08em; cursor: pointer; box-shadow: 0 1px 4px rgba(20,33,26,.18); }
+#am .sep { grid-column: 1 / -1; height: 0; }
+#am .on { background: var(--ink); color: var(--bg); }
+body.drawing .plp, body.reffing .plp, body:not(.drawing) #dw, body:not(.reffing) #rfp, body.reffing .cross { display: none !important; }
+#rfp { grid-template-columns: 30px 1fr auto auto auto; } #rfx { border: 0; font-size: 18px; padding: 0; font-family: inherit; } #rfs { background: var(--ink); color: var(--bg); } #rfd { border-color: var(--rule); color: var(--ink2); }
+body.drawing .mctl, body.drawing #rec, body.drawing .mtop, body.drawing #lg, body.drawing #pk, body.drawing #am, body.reffing .mctl, body.reffing #rec, body.reffing .mtop, body.reffing #lg, body.reffing #pk, body.reffing #am { display: none !important; }
+.dwp { pointer-events: auto; position: absolute; left: 10px; right: 10px; bottom: calc(env(safe-area-inset-bottom) + 16px); max-width: 520px; margin: 0 auto; display: grid; grid-template-columns: 30px 1fr auto auto auto auto; gap: 6px; align-items: center; padding: 8px; border-radius: 12px; background: rgba(238,241,236,.97); box-shadow: 0 4px 16px rgba(20,33,26,.25); }
+.dwp > div { display: grid; min-width: 0; }
+.dwp b { font: var(--pill); letter-spacing: .12em; }
+.dwp em { font: var(--pill); font-style: normal; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dwp button { height: 30px; min-width: 30px; padding: 0 10px; border: 1px solid var(--ink); border-radius: 15px; background: none; font: var(--pill); letter-spacing: .08em; cursor: pointer; }
+#dwx { border: 0; font-size: 18px; padding: 0; font-family: inherit; }
+#dwu, #dwa { font: 500 15px Plex, ui-monospace, monospace; padding: 0; }
+#dws, #dwg[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+#fs, #fl { position: fixed; inset: 0; z-index: 4; background: var(--bg); overflow-y: auto; }
+#fsb, #flb { width: 36px; height: 36px; margin-left: -6px; border: 0; background: none; font-size: 20px; color: var(--ink); cursor: pointer; }
+#fsx { height: 36px; padding: 0 18px; border: 0; border-radius: 18px; background: var(--ink); color: var(--bg); font: 500 12px Plex, ui-monospace, monospace; letter-spacing: .12em; cursor: pointer; }
+#fn, #fnt { width: 100%; border: 1px solid var(--rule); border-radius: 10px; background: #EEF1EC; padding: 10px 12px; }
+#fn { font: 600 17px Pop, system-ui, sans-serif; }
+#fnt { font: 400 16px/1.4 Pop, system-ui, sans-serif; min-height: 80px; resize: vertical; }
+#fsm, #mb { font: 500 12px Plex, ui-monospace, monospace; letter-spacing: .06em; color: var(--ink2); font-style: normal; }
+#fsm:empty, #fst:empty { display: none; }
+#fst { margin: 0; padding: 0; list-style: none; counter-reset: st; display: grid; }
+#fst li { counter-increment: st; display: grid; grid-template-columns: 26px 1fr auto auto; gap: 8px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--rule); font-size: 14px; }
+#fst li::before { content: counter(st); font: 500 11px Plex, ui-monospace, monospace; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--ink); display: grid; place-items: center; }
+#fst em { font: var(--pill); font-style: normal; color: var(--ink2); }
+#fst button { width: 28px; height: 28px; border: 0; background: none; color: var(--ink2); font-size: 15px; cursor: pointer; }
+#fph { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 6px; }
+#fph img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 6px; display: block; }
+#fph .pa { aspect-ratio: 1; border: 1.5px dashed var(--ink2); border-radius: 6px; display: grid; place-items: center; font-size: 24px; color: var(--ink2); cursor: pointer; }
+#fdel { border: 0 !important; padding: 0 !important; }
+#fll { display: grid; }
+#fll button { width: 100%; display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; text-align: left; border: 0; border-bottom: 1px solid var(--rule); background: none; padding: 10px 2px; cursor: pointer; }
+#fll b { font-weight: 600; font-size: 15px; }
+#fll em, #fll i { font: var(--pill); font-style: normal; letter-spacing: .06em; color: var(--ink2); }
+#fll .done b { color: var(--ink2); text-decoration: line-through; }
+.om button, #key { border: 1px solid var(--rule) !important; }
+#key { font: var(--pill) !important; color: var(--ink2); }
+#mb:empty { display: none; }
+#kf input { height: 32px; width: min(320px, 80vw); padding: 0 12px; border: 1px solid var(--rule); border-radius: 16px; background: #EEF1EC; font: 500 12px Plex, ui-monospace, monospace; letter-spacing: .06em; }
+.om { flex-wrap: wrap; align-items: center; }
+#fb { justify-self: start; height: 26px; padding: 0 2px; border: 0; background: none; font: var(--pill); letter-spacing: .1em; color: var(--ink2); cursor: pointer; margin-top: 18px; }
+#fbf { display: grid; gap: 6px; width: min(420px, 100%); }
+#fbf textarea { width: 100%; min-height: 70px; border: 1px solid var(--rule); border-radius: 10px; background: #EEF1EC; padding: 8px 10px; font: 400 15px/1.4 Pop, system-ui, sans-serif; }
+#fbf button { justify-self: start; height: 30px; padding: 0 14px; border: 0; border-radius: 15px; background: var(--ink); color: var(--bg); font: var(--pill); letter-spacing: .1em; cursor: pointer; }
+#out.due { background: var(--ink); color: var(--bg); }
+#gpsm.due { background: var(--ink); color: var(--bg); }
+.tr { content-visibility: auto; contain-intrinsic-size: auto 58px; }
 @media (max-width: 420px) { .nm span { display: none; } .bar { flex-wrap: wrap; } .bar input { flex: 1 1 100%; } #mapb { margin-left: auto; } }
+
+/* hands in gloves, phones that zoom: inputs at 16px, taps without delay, hit areas wider than what is drawn */
+html { touch-action: manipulation; }
+.bar input { height: 32px; border-radius: 16px; font-size: 16px; }
+.seg button { height: 30px; }
+.chips input, #kf input, #addf input { font-size: 16px; }
+#fbf textarea { font-size: 16px; }
+::placeholder { font: 500 12px Plex, ui-monospace, monospace; letter-spacing: .1em; color: #56655B; opacity: 1; }
+.mctl button, .pka button, .plp button, .dwp button, .chips button, .px, #fst button, .mtop button, #lg button { position: relative; }
+.mctl button::after, .pka button::after, .plp button::after, .dwp button::after, .chips button::after, .px::after, #fst button::after { content: ''; position: absolute; inset: -8px -3px; }
+#sh, #fs, #fl { overscroll-behavior: contain; }
+body.drawing .bar, body.placing .bar, body.reffing .bar { visibility: hidden; }
+/* inside a tree, RECORD reads DONE in the same place under the thumb */
+body.in:has(#sh:not([hidden])) #rec { display: block; z-index: 5; }
+#sh .shb { padding-bottom: calc(env(safe-area-inset-bottom) + 90px); }
+/* the list: names of plants in italic, as they are written */
+.tick { height: 40px; }
+.nm { padding: 10px 0; }
+.nm i { font: italic 400 12.5px/1.4 Pop, system-ui, sans-serif; }
+#st { white-space: normal; height: auto; min-height: 28px; padding-top: 5px; padding-bottom: 5px; line-height: 1.3; }
+#fst li { grid-template-columns: 26px 1fr auto 28px; }
+#fst li > span { display: grid; line-height: 1.3; }
+#fst li > span i { font: italic 400 12px Pop, system-ui, sans-serif; color: var(--ink2); }
+/* the + menu: one column on one card */
+#am { grid-template-columns: auto; gap: 0; padding: 4px 0; background: #EEF1EC; border-radius: 12px; box-shadow: 0 4px 16px rgba(20,33,26,.2); justify-items: stretch; min-width: 132px; }
+#am button { height: 32px; border-radius: 0; background: none; box-shadow: none; text-align: right; padding: 0 16px; }
+#am .sep { height: 1px; background: #B9C4B8; margin: 4px 0; }
+#am .on { background: var(--ink); color: var(--bg); }
+#gps.set { background: var(--ink); color: var(--bg); transition: none; }
+#n { cursor: pointer; }
 </style>
 </head>
 <body>
 <a class="back" href="/" aria-label="Back">←</a>
 <main id="main">
-  <div class="bar"><input id="q" type="search" placeholder="FIND" autocomplete="off" aria-label="Find a tree"><div class="seg" role="group"><button data-s="all" data-w="ALL">ALL</button><button data-s="want" data-w="TO FIND">TO FIND</button><button data-s="got" data-w="FOUND">FOUND</button></div><b id="n"></b><button id="mapb" type="button" aria-pressed="false">MAP</button></div>
+  <div class="bar"><input id="q" type="search" placeholder="FIND" autocomplete="off" autocapitalize="sentences" autocorrect="off" spellcheck="false" aria-label="Find a tree"><div class="seg" role="group"><button data-s="all" data-w="ALL">ALL</button><button data-s="want" data-w="TO FIND">TO FIND</button><button data-s="got" data-w="FOUND">FOUND</button></div><b id="n"></b><button id="mapb" type="button" aria-pressed="false">MAP</button></div>
   <ul id="list"></ul>
   <div class="foot"><button id="add" type="button">ADD</button><form id="addf" hidden><input maxlength="60" aria-label="A tree's name"></form>
-    <div class="io"><button id="out" type="button">EXPORT</button><button id="off" type="button">OFFLINE</button><label id="inl">IMPORT<input id="inp" type="file" accept=".zip,.json,application/zip,application/json" hidden></label></div></div>
+    <div class="io"><button id="out" type="button" aria-expanded="false">EXPORT</button><button id="off" type="button">OFFLINE</button><label id="inl">IMPORT<input id="inp" type="file" accept=".zip,.json,application/zip,application/json" hidden></label></div>
+    <div class="io om" id="om" hidden><button type="button" data-x="zip">ZIP</button><button type="button" data-x="gpx">GPX</button><button type="button" data-x="csv">CSV</button><button type="button" data-x="geojson">GEOJSON</button><button type="button" id="key"></button><em id="mb"></em></div>
+    <form id="kf" hidden><input id="ki" maxlength="26" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="Key"></form>
+    <button id="fb" type="button" aria-expanded="false">FEEDBACK</button><form id="fbf" hidden><textarea maxlength="2000" aria-label="Feedback"></textarea><button type="submit">SEND</button></form></div>
 </main>
 <section id="mp" hidden><canvas id="mc"></canvas>
   <div class="mtop"><button id="st" type="button"></button><button id="fo" type="button" hidden></button></div><div id="lg" hidden></div>
-  <div class="mctl"><button id="vw" type="button">PHOTO</button><button id="me" type="button">ME</button></div>
+  <div class="mctl"><button id="ad" type="button" aria-expanded="false" aria-label="Add">+</button><button id="vw" type="button">PHOTO</button><button id="me" type="button">ME</button></div>
+  <div id="am" hidden></div>
   <div id="pk" hidden></div>
-  <div id="pl" hidden><i class="cross" aria-hidden="true"></i><div class="plp"><button id="plx" type="button" aria-label="Back">←</button><div><b id="plh">PLACE</b><em id="plr"></em></div><button id="plg" type="button">GPS</button><button id="pls" type="button">SET</button></div></div>
+  <div id="pl" hidden><i class="cross" aria-hidden="true"></i><div class="plp"><button id="plx" type="button" aria-label="Back">←</button><div><b id="plh">PLACE</b><em id="plr"></em></div><button id="plg" type="button">GPS</button><button id="pls" type="button">SET</button></div>
+    <div class="dwp" id="dw"><button id="dwx" type="button" aria-label="Back">←</button><div><b id="dwh"></b><em id="dwr"></em></div><button id="dwg" type="button" aria-pressed="false">GPS</button><button id="dwu" type="button" aria-label="Undo point">−</button><button id="dwa" type="button" aria-label="Add point">+</button><button id="dws" type="button">DONE</button></div>
+    <div class="dwp" id="rfp"><button id="rfx" type="button" aria-label="Back">←</button><div><b id="rfh">REF</b></div><button id="rfo" type="button">55%</button><button id="rfd" type="button">DELETE</button><button id="rfs" type="button">SET</button></div><input id="rfi" type="file" accept="image/*" hidden></div>
 </section>
 <button id="un" type="button" hidden>UNDO</button>
-<button id="rec" type="button">RECORD</button>
+<section id="fs" hidden><div class="shb">
+  <div class="sht"><button id="fsb" type="button" aria-label="Back">←</button><button id="fsx" type="button">DONE</button></div>
+  <div class="chips" id="fsk"></div>
+  <input id="fn" placeholder="NAME" autocomplete="off" aria-label="Name">
+  <b id="fsm"></b>
+  <ol id="fst"></ol>
+  <div class="chips" id="fsc"></div>
+  <div id="fph"></div>
+  <textarea id="fnt" placeholder="NOTE" aria-label="Note"></textarea>
+  <div class="chips"><button id="fsh" type="button">MOVE</button><button id="fsp" type="button" hidden>PRINT</button><button id="fsv" type="button" hidden>SAVE</button><button id="fdel" type="button">DELETE</button></div>
+</div></section>
+<section id="fl" hidden><div class="shb"><div class="sht"><button id="flb" type="button" aria-label="Back">←</button></div><ul id="fll"></ul></div></section>
+<button id="rec" type="button">RECORD</button><input id="cam" type="file" accept="image/*" capture="environment" multiple hidden>
 <section id="sh" hidden><div class="shb">
   <div class="sht"><button id="shb" type="button" aria-label="Back">←</button><button id="shx" type="button">DONE</button></div>
-  <input id="sp" placeholder="NAME" autocomplete="off" autocapitalize="words" aria-label="Name">
+  <input id="sp" placeholder="NAME" autocomplete="off" autocapitalize="sentences" autocorrect="off" spellcheck="false" aria-label="Name">
   <div id="sug"></div>
   <div id="shr"></div>
   <div id="phs"></div>
   <input id="no" placeholder="NO." inputmode="numeric" autocomplete="off" aria-label="Sign number">
   <div class="gp"><b id="gps"></b><button id="gpsr" type="button">REDO</button><button id="gpsm" type="button">PLACE</button></div>
+  <div class="chips" id="cnd"></div>
   <textarea id="nt" placeholder="NOTE" aria-label="Note"></textarea>
   <button id="rdel" type="button">DELETE</button>
 </div></section>

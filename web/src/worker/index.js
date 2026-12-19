@@ -1276,6 +1276,8 @@ async function admin(db, env, req, parts) {
       return json({ ok: true, wiped: (r.meta && r.meta.changes) || 0 }); }
     if (typeof b.who !== 'string' || !WHO.test(b.who)) return fail(400, 'who'); await makerPrinted(db, b.who); return json({ ok: true }); }
   if (what === 'links' && !id && req.method === 'GET') { await linkTable(db); const { results } = await db.prepare('SELECT who, k, v, at FROM links ORDER BY at DESC LIMIT 500').all(); return json({ links: results }); }
+  if (what === 'notes' && !id && req.method === 'GET') { await noteTable(db); const { results } = await db.prepare('SELECT id, card, t, at FROM notes ORDER BY at DESC LIMIT 500').all(); return json({ notes: results }); }
+  if (what === 'notes' && id && req.method === 'DELETE') { await noteTable(db); await db.prepare('DELETE FROM notes WHERE id = ?').bind(id).run(); return json({ ok: true }); }
   if (what === 'links' && id && parts[2] && req.method === 'DELETE') { await linkTable(db); await db.prepare('DELETE FROM links WHERE who = ? AND k = ?').bind(id, parts[2]).run(); return json({ ok: true }); }
   if (what === 'cards' && id && CARD_ID.test(id)) { if (parts[2] != null && !parts[3] && (req.method === 'PUT' || req.method === 'DELETE')) return cardPut(db, env, req, id, parts[2]); if (!parts[2] && req.method === 'POST') { const b = await body(req, 1024); return json(await cardSet(db, id, b)); } }
   if (what === 'stories' && !id && req.method === 'GET') {
@@ -1785,6 +1787,26 @@ async function elevThrough(db, env, req, url) {
 
 /* the open terrain tiles (AWS Open Data, terrarium PNGs: in New Zealand from LINZ's 8 m model), one tile of the conifer list's walk at a time,
    at the one zoom it asks for, kept in Cloudflare's cache for a month */
+/* ───────── a card's FEEDBACK: a line or two sent from inside a card, read only on the approval page (NOTES), never shown anywhere else ───────── */
+const notesReady = new WeakMap();
+const noteTable = db => { if (!notesReady.has(db)) notesReady.set(db, db.prepare('CREATE TABLE IF NOT EXISTS notes (id TEXT PRIMARY KEY, card TEXT NOT NULL, t TEXT NOT NULL, at INTEGER NOT NULL)').run().catch(e => { notesReady.delete(db); throw e; })); return notesReady.get(db); };
+async function notePost(db, env, req) { if (await tooMany(db, env, req, 'notes', 20, 10 * 60e3)) return fail(429, 'slow down');
+  const b = await body(req, 8192), card = typeof b.card === 'string' && /^[a-z0-9-]{1,30}$/.test(b.card) ? b.card : '', t = typeof b.t === 'string' ? b.t.trim().slice(0, 2000) : '';
+  if (!card || !t) return fail(400, 'note'); await noteTable(db); await db.prepare('INSERT INTO notes (id, card, t, at) VALUES (?, ?, ?, ?)').bind(rid(12), card, t, now()).run(); return json({ ok: true }, 201); }
+/* ───────── KEEP: a card's own data and photographs, off the phone, in R2 under a key the phone made (26 letters and numbers; no name, no
+   account, no list of keys). Only someone holding the key reads it back; a new phone given the key brings it all back ───────── */
+const KEEPS = { key: /^[a-z0-9]{26}$/, name: /^(conifers\.json|p-[a-z0-9]{4,24}\.jpg)$/, json: 6 * 1024 * 1024, jpg: 3 * 1024 * 1024 };
+async function keepApi(db, env, req, key, name) { const m = req.method;
+  if (!KEEPS.key.test(key || '')) return fail(404, 'not found'); if (!env.MEDIA) return fail(503, 'no store'); const base = `keep/${key}/`;
+  if (!name && m === 'GET') { const l = await env.MEDIA.list({ prefix: base, limit: 1000 }); return json({ files: (l.objects || []).map(o => ({ n: o.key.slice(base.length), b: o.size })) }); }
+  if (!KEEPS.name.test(name || '')) return fail(404, 'not found'); const isJ = name.endsWith('.json');
+  if (m === 'GET') { const o = await env.MEDIA.get(base + name); if (!o) return fail(404, 'not found'); return new Response(o.body, { headers: { 'content-type': isJ ? 'application/json' : 'image/jpeg', 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' } }); }
+  if (m === 'PUT') { if (await tooMany(db, env, req, 'keep', 600, 10 * 60e3)) return fail(429, 'slow down');
+    const b = new Uint8Array(await req.arrayBuffer()); if (!b.length || b.length > (isJ ? KEEPS.json : KEEPS.jpg)) return fail(400, 'size');
+    if (isJ) { try { const j = JSON.parse(new TextDecoder().decode(b)); if (!j || typeof j !== 'object' || !Array.isArray(j.records)) return fail(400, 'json'); } catch (e) { return fail(400, 'json'); } }
+    else if (b[0] !== 0xFF || b[1] !== 0xD8) return fail(400, 'jpeg');
+    await env.MEDIA.put(base + name, b, { httpMetadata: { contentType: isJ ? 'application/json' : 'image/jpeg' } }); return json({ ok: true }); }
+  return fail(405, 'method'); }
 async function terrainThrough(db, env, req, url) {
   const z = +url.searchParams.get('z'), x = +url.searchParams.get('x'), y = +url.searchParams.get('y');
   if (z !== 15 || !Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x >= 2 ** z || y >= 2 ** z) return fail(400, 'tile');
@@ -2377,6 +2399,8 @@ async function api(req, env, url, ctx) {
   if (p[0] === 'osm' && !p[1] && m === 'GET') return osmThrough(db, env, req, url);
   if (p[0] === 'elev' && !p[1] && m === 'GET') return elevThrough(db, env, req, url);
   if (p[0] === 'terrain' && !p[1] && m === 'GET') return terrainThrough(db, env, req, url);
+  if (p[0] === 'notes' && !p[1] && m === 'POST') return notePost(db, env, req);
+  if (p[0] === 'keep' && p[1] && !p[3]) return keepApi(db, env, req, p[1], p[2]);
   if (p[0] === 'places' && !p[1] && m === 'GET') return listPlaces(db);
   if (p[0] === 'places' && !p[1] && m === 'POST') return suggestPlace(db, env, req);
   if (p[0] === 'posts' && !p[1] && m === 'GET') return listPosts(db);

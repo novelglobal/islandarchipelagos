@@ -1254,6 +1254,10 @@
       el('div', { class: 'acts' }, el('button', { type: 'button', text: 'MAKER', disabled: !myWho, onclick: async () => { try { await api('makers', { method: 'POST', body: JSON.stringify({ who: myWho }) }); mkSay.textContent = myWho + ' CAN PUT THINGS UP'; } catch (e) { mkSay.textContent = 'NOT DONE'; } } })), mkSay,
       hint('Linked: the ways back makers chose to leave with their code (mesh, email, mobile, Steam). Seen only here.'), lkList);
     lkLoad();
+    /* NOTES: what was sent from inside a card (its FEEDBACK), newest first; seen only here */
+    const ntList = el('ol', { class: 'list' });
+    const ntLoad = async () => { try { const j = await (await api('notes')).json(); ntList.replaceChildren(...(j.notes || []).map(n => el('li', {}, el('span', { text: n.card.toUpperCase() + ' · ' + when(n.at) + ' · ' + n.t }), el('button', { type: 'button', text: 'REMOVE', onclick: async () => { await api('notes/' + encodeURIComponent(n.id), { method: 'DELETE' }); ntLoad(); } })))); if (!(j.notes || []).length) ntList.replaceChildren(el('li', { text: 'NONE YET' })); } catch (e) { /* locked */ } };
+    const notesSec = el('section', { class: 'ed' }, el('h3', { text: 'NOTES' }), hint('Sent from inside a card with its FEEDBACK. Seen only here.'), ntList); ntLoad();
     const evx = el('textarea', { rows: 6, maxlength: 3000, placeholder: 'SAT 10AM | MARKET | ROYAL PARK' }); evx.value = st.events || '';
     const events = el('section', { class: 'ed' }, el('h3', { text: 'LAN PARTIES' }), hint('One a line: when | what | where. Shown on the LAN PARTIES card and its print.'), evx,
       el('div', { class: 'acts' }, el('button', { type: 'button', class: 'on', text: 'SAVE', onclick: () => save({ events: evx.value.trim() }) })));
@@ -1297,7 +1301,7 @@
     const wildSec = el('section', { class: 'ed' }, el('h3', { text: 'WILD AXIS' }), hint('The Wild Axis cards (/wild). FILE reads a .json.'), wdx, wdFile,
       el('div', { class: 'acts' }, el('button', { type: 'button', text: 'FILE', onclick: () => wdFile.click() }), el('button', { type: 'button', class: 'on', text: 'SAVE', onclick: async () => { let v = wdx.value.trim(); try { if (v) v = JSON.stringify(JSON.parse(v)); } catch (e) { wdSay.textContent = 'NOT JSON'; return; } await api('settings', { method: 'POST', body: JSON.stringify({ wild: v }) }); wdSay.textContent = 'SAVED'; } }), el('a', { href: '/wild', target: '_blank', rel: 'noopener', class: 'btn', text: 'OPEN', style: 'display:inline-block;padding:8px 14px;border:1px solid currentColor;text-decoration:none;color:inherit' })), wdSay);
     /* every section once; the pages (NAV) choose which they show, by heading */
-    main.replaceChildren(...head('Settings'), ...[printq, tuneSec, sends, gates, start, notice, country, events, lines, bclub, crsSec, wildSec, motion, styles, printing, gapSec, touchSec, making, blog, cur, sources, reset].flat());
+    main.replaceChildren(...head('Settings'), ...[printq, tuneSec, sends, gates, start, notice, country, events, lines, bclub, crsSec, wildSec, motion, styles, printing, gapSec, touchSec, making, notesSec, blog, cur, sources, reset].flat());
   }
 
   /* ───────── data: everything as one file, the places and stories as sheets, places brought in by the hundred ───────── */
