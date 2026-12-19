@@ -1740,6 +1740,8 @@ const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.k
 const OSM_Q = {
   places: { tile: 0.01, most: 8, keep: 14 * DAY, q: bb => `[out:json][timeout:25];(nwr["shop"]["name"](${bb});nwr["amenity"~"^(cafe|restaurant|fast_food|bar|pub|ice_cream|food_court|biergarten|fuel|car_wash|car_rental|pharmacy|bank|veterinary|marketplace|nightclub|theatre|arts_centre|music_venue|cinema|community_centre|events_venue|library|social_centre|townhall|coworking_space|studio)$"]["name"](${bb});nwr["craft"]["name"](${bb});nwr["office"]["name"](${bb});nwr["leisure"~"^(hackerspace|swimming_pool|sports_centre|garden)$"]["name"](${bb});nwr["tourism"~"^(gallery|museum)$"]["name"](${bb}););out center tags qt;` },
   water: { tile: 0.05, most: 1, keep: 30 * DAY, q: bb => `[out:json][timeout:25];(way["waterway"~"^(river|stream|canal)$"](${bb});way["natural"="water"](${bb});way["waterway"="riverbank"](${bb});relation["natural"="water"](${bb}););out geom(${bb}) qt;` },
+  /* the ground of a small walk (the conifer list's map): tracks and paths, fences, streams and ponds, woods, single trees and a named park's edge */
+  ground: { tile: 0.01, most: 4, keep: 30 * DAY, q: bb => `[out:json][timeout:25];(way["highway"](${bb});way["barrier"~"^(fence|wall|hedge|gate)$"](${bb});way["waterway"](${bb});way["natural"~"^(water|wood|tree_row|scrub)$"](${bb});way["landuse"~"^(forest|meadow|grass|farmland)$"](${bb});way["leisure"~"^(park|nature_reserve|garden)$"](${bb});way["boundary"="protected_area"](${bb});node["natural"="tree"](${bb});nwr["name"~"pinetum",i](${bb}););out geom qt;` },
 };
 const osmOut = elements => new Response(JSON.stringify({ elements }), { headers: { ...JSON_H, 'cache-control': 'public, max-age=3600' } });
 async function osmThrough(db, env, req, url) {
@@ -1760,13 +1762,25 @@ async function osmThrough(db, env, req, url) {
     if (!j || !Array.isArray(j.elements) || (j.remark && /error|time/i.test(j.remark))) continue;
     /* each element kept with the tile it stands in (water: its one tile, whole); a tile with nothing in it is kept too, as empty */
     const by = new Map(stale.map(k => [k, []]));
-    for (const el of j.elements) { if (K.most === 1) { by.get(stale[0]).push(el); continue; } const la = el.lat != null ? el.lat : el.center && el.center.lat, ln = el.lon != null ? el.lon : el.center && el.center.lon; if (la == null) continue;
+    for (const el of j.elements) { if (K.most === 1) { by.get(stale[0]).push(el); continue; } const bd = el.bounds, la = el.lat != null ? el.lat : el.center ? el.center.lat : bd && (bd.minlat + bd.maxlat) / 2, ln = el.lon != null ? el.lon : el.center ? el.center.lon : bd && (bd.minlon + bd.maxlon) / 2; if (la == null) continue;
       const k = keyOf(Math.floor(la / K.tile), Math.floor(ln / K.tile)); if (by.has(k)) by.get(k).push(el); }
     const ops = []; for (const [k, els] of by) { const body = JSON.stringify(els); have.set(k, { k, body, at: t }); if (body.length < 1.5e6) ops.push(db.prepare('INSERT OR REPLACE INTO osm (k, body, at) VALUES (?, ?, ?)').bind(k, body, t)); }
     if (ops.length) await db.batch(ops);
     return osmOut(all());
   }
   return have.size ? osmOut(all()) : fail(502, 'osm');
+}
+
+/* the height of the ground (Open-Meteo, from the Copernicus 90 m model), ten by ten points to a 0.01° tile, kept with the rest of OpenStreetMap: the conifer list's contours */
+async function elevThrough(db, env, req, url) {
+  const ij = (url.searchParams.get('t') || '').split(',').map(Number); if (ij.length !== 2 || !ij.every(Number.isInteger) || Math.abs(ij[0]) > 9000 || Math.abs(ij[1]) > 18000) return fail(400, 't');
+  const k = `elev:${ij[0]},${ij[1]}`, row = await db.prepare('SELECT body FROM osm WHERE k = ?').bind(k).first(); if (row) return osmOut(JSON.parse(row.body));
+  if (await tooMany(db, env, req, 'elev', 30, 10 * 60e3)) return fail(429, 'elev');
+  const la = [], lo = []; for (let a = 0; a < 10; a++) for (let b = 0; b < 10; b++) { la.push(((ij[0] + (a + 0.5) / 10) * 0.01).toFixed(5)); lo.push(((ij[1] + (b + 0.5) / 10) * 0.01).toFixed(5)); }
+  let j; try { const r = await fetch(`https://api.open-meteo.com/v1/elevation?latitude=${la.join(',')}&longitude=${lo.join(',')}`, { headers: UA, signal: AbortSignal.timeout(15000) }); if (r.ok) j = await r.json(); } catch (e) { /* none this time */ }
+  if (!j || !Array.isArray(j.elevation) || j.elevation.length !== 100 || !j.elevation.every(Number.isFinite)) return fail(502, 'elev');
+  const body = [{ t: ij, h: j.elevation.map(v => Math.round(v * 10) / 10) }]; await db.prepare('INSERT OR REPLACE INTO osm (k, body, at) VALUES (?, ?, ?)').bind(k, JSON.stringify(body), now()).run();
+  return osmOut(body);
 }
 
 /* ───────── stage 5, places and people: a place is its name, what kind of place (cat), what it does near a life (role), where it is
@@ -2346,6 +2360,7 @@ async function api(req, env, url, ctx) {
     const a = s => String(s == null ? '' : s).normalize('NFKD').replace(/[^\x20-\x7e]/g, '').slice(0, 42);
     return json({ on: w.on !== false, head: a(w.head || ''), url: /^https:\/\/[^\s]{1,200}$/.test(w.url || '') ? w.url : '', lines: (Array.isArray(w.lines) ? w.lines : []).slice(0, 40).map(a) }); }
   if (p[0] === 'osm' && !p[1] && m === 'GET') return osmThrough(db, env, req, url);
+  if (p[0] === 'elev' && !p[1] && m === 'GET') return elevThrough(db, env, req, url);
   if (p[0] === 'places' && !p[1] && m === 'GET') return listPlaces(db);
   if (p[0] === 'places' && !p[1] && m === 'POST') return suggestPlace(db, env, req);
   if (p[0] === 'posts' && !p[1] && m === 'GET') return listPosts(db);

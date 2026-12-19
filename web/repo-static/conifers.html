@@ -48,16 +48,67 @@ ul { list-style: none; margin: 0; padding: 0; }
 #add { border: 1px solid var(--ink); background: none; border-radius: 16px; height: 32px; padding: 0 14px; font: 500 11px Plex, ui-monospace, monospace; letter-spacing: .1em; cursor: pointer; }
 #addf input { height: 36px; width: min(320px, 70vw); padding: 0 12px; border: 1px solid var(--rule); border-radius: 18px; background: #EEF1EC; }
 :focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
-@media (max-width: 420px) { .nm span { display: none; } .bar { flex-wrap: wrap; } }
+/* a tree's records under its name: its photographs and where it stands */
+.rc { display: flex; gap: 4px; align-items: center; border: 1px solid var(--rule); background: #EEF1EC; border-radius: 6px; padding: 4px; text-align: left; cursor: pointer; }
+.rc img { width: 44px; height: 44px; object-fit: cover; border-radius: 3px; }
+.rc em { font: 500 11px Plex, ui-monospace, monospace; font-style: normal; letter-spacing: .06em; color: var(--ink2); padding-left: 6px; }
+#mapb, #out, #inl { border: 1px solid var(--ink); background: none; border-radius: 16px; height: 32px; padding: 0 12px; font: 500 11px Plex, ui-monospace, monospace; letter-spacing: .1em; cursor: pointer; display: inline-grid; place-items: center; }
+#mapb[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+.io { display: flex; gap: 8px; }
+#rec { position: fixed; right: 16px; bottom: calc(env(safe-area-inset-bottom) + 16px); z-index: 3; height: 52px; padding: 0 22px; border: 0; border-radius: 26px; background: var(--on); color: #EEF1EC; font: 500 13px Plex, ui-monospace, monospace; letter-spacing: .12em; box-shadow: 0 4px 14px rgba(20,33,26,.25); cursor: pointer; }
+body.in #rec { display: none; }
+main.off #list, main.off .foot { display: none; }
+#mp { position: fixed; left: 0; right: 0; bottom: 0; top: 0; z-index: 0; background: #E7ECE4; }
+#mc { width: 100%; height: 100%; display: block; touch-action: none; }
+#me { position: absolute; right: 16px; bottom: calc(env(safe-area-inset-bottom) + 84px); height: 32px; padding: 0 12px; border: 1px solid var(--ink); border-radius: 16px; background: #EEF1EC; font: 500 11px Plex, ui-monospace, monospace; letter-spacing: .1em; cursor: pointer; }
+#mph { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 140px); transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 7px 12px; border-radius: 16px; font: 500 11px Plex, ui-monospace, monospace; letter-spacing: .1em; }
+#sh { position: fixed; inset: 0; z-index: 4; background: var(--bg); overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.shb { max-width: 640px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 40px); display: grid; gap: 12px; }
+.sht { display: flex; justify-content: flex-end; }
+#shx { height: 36px; padding: 0 18px; border: 0; border-radius: 18px; background: var(--ink); color: var(--bg); font: 500 12px Plex, ui-monospace, monospace; letter-spacing: .12em; cursor: pointer; }
+#sp, #no, #nt { width: 100%; border: 1px solid var(--rule); border-radius: 10px; background: #EEF1EC; padding: 10px 12px; }
+#sp { font: 600 17px Pop, system-ui, sans-serif; }
+#no { font: 500 16px Plex, ui-monospace, monospace; letter-spacing: .08em; }
+#nt { font: 400 16px/1.4 Pop, system-ui, sans-serif; min-height: 80px; resize: vertical; }
+#sug { display: grid; gap: 2px; }
+#sug:empty { display: none; }
+#sug button { text-align: left; border: 0; border-bottom: 1px solid var(--rule); background: none; padding: 10px 2px; font-size: 14px; color: var(--ink2); cursor: pointer; }
+#sug b { color: var(--ink); font-weight: 600; }
+.gp { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+#gps { font: 500 13px Plex, ui-monospace, monospace; letter-spacing: .06em; flex: 1; }
+#gps.wait { animation: gw 1.2s ease-in-out infinite; }
+@keyframes gw { 50% { opacity: .45; } }
+#gpsr, #gpsm, #rdel { height: 32px; padding: 0 12px; border: 1px solid var(--ink); border-radius: 16px; background: none; font: 500 11px Plex, ui-monospace, monospace; letter-spacing: .1em; cursor: pointer; }
+#rdel { justify-self: start; border: 0; color: var(--ink2); padding: 0; }
+#phs { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+#phs figure { margin: 0; position: relative; display: grid; gap: 4px; }
+#phs img, #phs i { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 6px; background: var(--rule); display: block; }
+#phs .tg { height: 30px; border: 1px solid var(--ink); border-radius: 15px; background: #EEF1EC; font: 500 11px Plex, ui-monospace, monospace; letter-spacing: .08em; cursor: pointer; }
+#phs .px { position: absolute; top: 4px; right: 4px; width: 26px; height: 26px; border: 0; border-radius: 13px; background: rgba(20,33,26,.6); color: #EEF1EC; font-size: 15px; line-height: 1; cursor: pointer; }
+#phs .pa { aspect-ratio: 1; border: 1.5px dashed var(--ink2); border-radius: 6px; display: grid; place-items: center; font-size: 30px; color: var(--ink2); cursor: pointer; }
+@media (max-width: 420px) { .nm span { display: none; } .bar { flex-wrap: wrap; } .bar input { flex: 1 1 100%; } #mapb { margin-left: auto; } }
 </style>
 </head>
 <body>
 <a class="back" href="/" aria-label="Back">←</a>
-<main>
-  <div class="bar"><input id="q" type="search" placeholder="FIND" autocomplete="off" aria-label="Find a tree"><div class="seg" role="group"><button data-s="all" data-w="ALL">ALL</button><button data-s="want" data-w="TO FIND">TO FIND</button><button data-s="got" data-w="FOUND">FOUND</button></div><b id="n"></b></div>
+<main id="main">
+  <div class="bar"><input id="q" type="search" placeholder="FIND" autocomplete="off" aria-label="Find a tree"><div class="seg" role="group"><button data-s="all" data-w="ALL">ALL</button><button data-s="want" data-w="TO FIND">TO FIND</button><button data-s="got" data-w="FOUND">FOUND</button></div><b id="n"></b><button id="mapb" type="button" aria-pressed="false">MAP</button></div>
   <ul id="list"></ul>
-  <div class="foot"><button id="add" type="button">ADD</button><form id="addf" hidden><input maxlength="60" aria-label="A tree's name"></form></div>
+  <div class="foot"><button id="add" type="button">ADD</button><form id="addf" hidden><input maxlength="60" aria-label="A tree's name"></form>
+    <div class="io"><button id="out" type="button">EXPORT</button><label id="inl">IMPORT<input id="inp" type="file" accept=".zip,.json,application/zip,application/json" hidden></label></div></div>
 </main>
+<section id="mp" hidden><canvas id="mc"></canvas><button id="me" type="button">ME</button><b id="mph" hidden>TAP THE MAP</b></section>
+<button id="rec" type="button">RECORD</button>
+<section id="sh" hidden><div class="shb">
+  <div class="sht"><button id="shx" type="button">DONE</button></div>
+  <input id="sp" placeholder="NAME" autocomplete="off" autocapitalize="words" aria-label="Name">
+  <div id="sug"></div>
+  <div id="phs"></div>
+  <input id="no" placeholder="NO." inputmode="numeric" autocomplete="off" aria-label="Sign number">
+  <div class="gp"><b id="gps"></b><button id="gpsr" type="button">REDO</button><button id="gpsm" type="button">PLACE</button></div>
+  <textarea id="nt" placeholder="NOTE" aria-label="Note"></textarea>
+  <button id="rdel" type="button">DELETE</button>
+</div></section>
 <script src="conifers.js"></script>
 </body>
 </html>

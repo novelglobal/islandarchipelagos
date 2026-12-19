@@ -56,6 +56,10 @@ async function wire(ctx, { inat = true, config = BASE_CONFIG, tmax = 33, night =
     if (net.down) return route.abort('internetdisconnected');
     const ok = (body, type, extra = {}) => route.fulfill({ status: 200, body, headers: { 'content-type': type, 'access-control-allow-origin': '*', ...extra } });
     const json = o => ok(JSON.stringify(o), 'application/json');
+    /* the conifer list's map: a stand-in height grid, and a track and the pinetum's edge as the ground */
+    { const o0 = new URL(url); if (own && o0.pathname === '/api/elev') { const [ti, tj] = (o0.searchParams.get('t') || '0,0').split(',').map(Number); return json({ elements: [{ t: [ti, tj], h: Array.from({ length: 100 }, (_, k) => 400 + (ti + 4000) * 0 + Math.floor(k / 10) * 4 + (k % 10) * 2) }] }); }
+      if (own && o0.pathname === '/api/osm' && o0.searchParams.get('q') === 'ground') return json({ elements: [{ type: 'way', tags: { highway: 'track' }, geometry: [{ lat: -39.8860, lon: 175.9830 }, { lat: -39.8872, lon: 175.9862 }] },
+        { type: 'way', tags: { leisure: 'park', name: 'Ian McKean Pinetum' }, geometry: [{ lat: -39.8850, lon: 175.9830 }, { lat: -39.8850, lon: 175.9860 }, { lat: -39.8880, lon: 175.9860 }, { lat: -39.8880, lon: 175.9830 }, { lat: -39.8850, lon: 175.9830 }] }, { type: 'node', lat: -39.8862, lon: 175.9845, tags: { natural: 'tree' } }] }); }
     try {
       /* a photograph through novel.global: the same fake photograph, readable by the page */
       if ((u.host === 'oan.test' || u.host === 'novel.global') && u.pathname === '/api/img') {
@@ -1972,8 +1976,34 @@ if (run('notice')) try {
   c1.ph = await page.evaluate(() => !!document.querySelector('#list .nm .th') && !!document.querySelector('#list .open .ph'));
   await page.reload(); await sleep(400); await page.click('.seg [data-s="got"]'); await sleep(150); await sleep(500); const c2 = await page.evaluate(() => ({ found: [...document.querySelectorAll('#list .tr')].map(l => l.dataset.l).join(), n: document.getElementById('n').textContent, th: !!document.querySelector('#list .nm .th') }));
   check('CONIFER LIST: a tree found and ticked off stays ticked, with its one thing to know, a link, and a photo of it kept beside its name', c1.ph && c2.th && c1.rows === 1 && c1.got === 1 && /wikipedia\.org\/wiki\/Cathaya_argyrophylla/.test(c1.link) && c2.found === 'Cathaya argyrophylla' && /^1\//.test(c2.n), JSON.stringify({ c1, c2 }));
+  /* the pinetum walked: every species there to find (an older name or a letter out still finds it), a tree recorded with photographs marked
+     with what they show, its sign's number and where it stands; on the map; found by its number; and all of it given back as one .zip */
+  await ctx.grantPermissions(['geolocation'], { origin: 'https://oan.test' }); await ctx.setGeolocation({ latitude: -39.88655, longitude: 175.98452, accuracy: 4 });
+  await page.goto('https://oan.test/conifers'); await sleep(400);
+  const findN = async q => { await page.fill('#q', q); await sleep(120); return page.evaluate(() => [...document.querySelectorAll('#list .tr')].map(l => l.dataset.l)); };
+  const cf = { total: +(await page.evaluate(() => document.getElementById('n').textContent.split('/')[1])), dup: (await findN('dupreziana')).join(), typo: (await findN('cupresus duprezziana')).join(), old: (await findN('Chamaecyparis nootkatensis')).join() };
+  await page.fill('#q', ''); const png = c => ({ name: c + '.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEklEQVR4nGNgYGD4z0AAMBEgAABmIwH/0kX0ogAAAABJRU5ErkJggg==', 'base64') });
+  const [fc] = await Promise.all([page.waitForEvent('filechooser', { timeout: 5000 }), page.click('#rec')]); await fc.setFiles([png('sign'), png('tree'), png('cones')]); await sleep(1200);
+  await page.fill('#sp', 'dupre'); await sleep(150); await page.click('#sug button'); await page.fill('#no', '962568'); await page.fill('#nt', 'By the gate'); await sleep(1500);
+  await page.click('#phs figure:nth-child(3) .tg'); await sleep(100);
+  cf.sheet = await page.evaluate(() => ({ sp: document.getElementById('sp').value, tags: [...document.querySelectorAll('#phs .tg')].map(b => b.textContent).join(), gps: document.getElementById('gps').textContent }));
+  await page.click('#shx'); await sleep(300);
+  cf.rec = await page.evaluate(() => { const r = JSON.parse(localStorage.getItem('da.conifers.rec.v1') || '[]').find(x => x.no === '962568') || {}; return { l: r.l, no: r.no, lat: r.lat, acc: r.acc, ph: (r.ph || []).length, got: !!JSON.parse(localStorage.getItem('da.conifers.v1'))[r.l], rows: document.querySelectorAll('#list .open .rc img').length }; });
+  cf.byNo = (await findN('962568')).join(); await page.fill('#q', '');
+  await page.click('#mapb'); await sleep(800); const mb = await page.locator('#mc').boundingBox(); await page.mouse.click(mb.x + mb.width / 2, mb.y + mb.height / 2); await sleep(400);
+  cf.map = await page.evaluate(() => ({ open: !document.getElementById('sh').hidden, ground: (JSON.parse(localStorage.getItem('da.conifers.ground.v1') || '{}').e || []).length, elev: Object.keys(JSON.parse(localStorage.getItem('da.conifers.elev.v1') || '{}')).length }));
+  await page.click('#shx'); await sleep(200);
+  const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 8000 }), page.click('#out')]); const zp = await dl.path(); const zb = fs.readFileSync(zp);
+  const names = []; for (let o = 0; o < zb.length - 4; o++) if (zb.readUInt32LE(o) === 0x02014b50) { const nl = zb.readUInt16LE(o + 28); names.push(zb.slice(o + 46, o + 46 + nl).toString()); }
+  cf.zip = { name: dl.suggestedFilename(), files: names.length, csv: zb.includes(Buffer.from('962568')), photos: names.filter(n => /^photos\/962568_Cupressus-dupreziana_(SIGN|TREE|LEAVES)\.jpg$/.test(n)).length };
+  await page.evaluate(() => { localStorage.removeItem('da.conifers.rec.v1'); }); await page.reload(); await sleep(400); await page.setInputFiles('#inp', zp); await sleep(1500);
+  cf.back = await page.evaluate(() => { const r = JSON.parse(localStorage.getItem('da.conifers.rec.v1') || '[]'), m = r.find(x => x.no === '962568'); return r.length + ':' + (m && m.no) + ':' + (m && m.ph.length); });
+  check('CONIFER LIST: every species to find, an older name or a letter out still finding it; a tree recorded with its photographs marked, its sign\'s number and where it stands; on the map; found by its number; all of it out as a .zip and back in',
+    cf.total > 550 && cf.dup === 'Cupressus dupreziana' && cf.typo === 'Cupressus dupreziana' && cf.old === 'Cupressus nootkatensis' && cf.sheet.sp === 'Cupressus dupreziana' && cf.sheet.tags === 'SIGN,TREE,LEAVES' && /± 4 M/.test(cf.sheet.gps) &&
+    cf.rec.no === '962568' && Math.abs(cf.rec.lat + 39.88655) < 1e-6 && cf.rec.acc === 4 && cf.rec.ph === 3 && cf.rec.got && cf.rec.rows === 3 && cf.byNo === 'Cupressus dupreziana' && cf.map.open && cf.map.ground === 3 && cf.map.elev >= 1 &&
+    /^conifers-\d{4}-\d\d-\d\d\.zip$/.test(cf.zip.name) && cf.zip.files >= 7 && cf.zip.csv && cf.zip.photos === 3 && cf.back === '2:962568:3', JSON.stringify(cf));
   await ctx.close();
-} catch (e) { results.push(`FAIL  section notice: ${e.message.split('\n')[0]}`); }
+} catch (e) { results.push(`FAIL  section notice: ${e.message.split("\n")[0]} ${(e.stack.match(/run.mjs:\d+/) || [])[0]}`); }
 // ───────── the made cards: SPECIES LIST as a paper to tap, and a mixtape whose every sound leads back to where it was heard (ONLY=cards) ─────────
 if (run('cards')) try {
   const ctx = await newCtx(); await wire(ctx); const page = await ctx.newPage(); watch(page, 'cards');
