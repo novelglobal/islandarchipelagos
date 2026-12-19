@@ -869,6 +869,13 @@ try {
     check('KEEP with five phones: each phone\'s trees joined, the later edit kept, a delete carried to every phone, the whole sent back; unchanged reads answer 304; CONIFER PRINT is off until admin turns it on',
       ids(a.json) === 'a1,x1' && ids(b.json) === 'a1,b1,x1' && b.json.records.find(r => r.id === 'a1').l === 'Pinus pinea' && b.json.feat.length === 1 && b.json.found['Pinus pinea'] === 5 && ids(c.json) === 'a1,b1' && ids(d.json) === 'a1,b1' && e.status === 304 && st.json.coniferPrint === false,
       JSON.stringify({ a: ids(a.json), b: ids(b.json), c: ids(c.json), e: e.status, cp: st.json.coniferPrint })); }
+  /* notes on a list: kept with it, joined from every phone, read by a spreadsheet as rows, newest first */
+  { const K = 'notestestnotestestnotestes', put = (d, ip) => call('/api/keep/' + K + '/conifers.json', { method: 'PUT', ip, raw: JSON.stringify({ v: 2, records: [], ...d }) });
+    await put({ notes: [{ id: 'n1', t: 'Zoom jumps', at: 1000, ed: 1000, by: 'ab12', v: ['land', -39.8784, 175.9652] }] }, '10.9.1.1');
+    const b = await put({ notes: [{ id: 'n2', t: '=1+1, "two"', at: 2000, ed: 2000, by: 'cd34' }] }, '10.9.1.2'), cr = await server.fetch(new URL('/api/keep/' + K + '/notes.csv', O)), csv = await cr.text(), none = await server.fetch(new URL('/api/keep/zzzzzzzzzzzzzzzzzzzzzzzzzz/notes.csv', O)), nt = await none.text();
+    const L = csv.trim().split('\n');
+    check('notes on a list: every phone\'s kept together and read as rows by a spreadsheet, newest first, no formula let in', b.json.notes.length === 2 && cr.status === 200 && /text\/csv/.test(cr.headers.get('content-type')) && L[0] === 'DATE,PHONE,VIEW,LAT,LON,NOTE' && /cd34/.test(L[1]) && /"'=1\+1, ""two"""$/.test(L[1]) && /ab12,land,-39.8784,175.9652,Zoom jumps$/.test(L[2]) && none.status === 200 && nt.trim() === 'DATE,PHONE,VIEW,LAT,LON,NOTE',
+      JSON.stringify({ n: b.json.notes.length, s: cr.status, L, nt })); }
   /* the manual: the owner's book, in R2 and read only by a browser signed in to the approval page (a cookie for /admin/manual, never the key in an address).
      Sent file by file into a version of its own, made the one read when all is there; each file read as its kind, never a step outside it */
   { const F = (p, o = {}) => server.fetch(new URL(p, O), { redirect: 'manual', ...o, headers: { origin: O, ...(o.headers || {}) } }), K = { authorization: `Bearer ${KEY}` };

@@ -1809,6 +1809,12 @@ function keepMerge(o, n) { const g = {}, ok = x => x && typeof x === 'object' &&
 async function keepApi(db, env, req, key, name) { const m = req.method;
   if (!KEEPS.key.test(key || '')) return fail(404, 'not found'); if (!env.MEDIA) return fail(503, 'no store'); const base = `keep/${key}/`;
   if (!name && m === 'GET') { const l = await env.MEDIA.list({ prefix: base, limit: 1000 }); return json({ files: (l.objects || []).map(o => ({ n: o.key.slice(base.length), b: o.size })) }); }
+  /* the notes of a list, as rows a spreadsheet can read (=IMPORTDATA of this address): newest first */
+  if (name === 'notes.csv' && m === 'GET') { const o = await env.MEDIA.get(base + 'conifers.json'); let j = null; try { j = o ? JSON.parse(await o.text()) : null; } catch (e) { j = null; }
+    const q = v => { if (typeof v === 'number') return String(v); const t = String(v == null ? '' : v).replace(/\r?\n/g, ' '); return /[",]/.test(t) || /^[=+\-@]/.test(t) ? '"' + (/^[=+\-@]/.test(t) ? "'" : '') + t.replace(/"/g, '""') + '"' : t; };
+    const rows = (Array.isArray(j && j.notes) ? j.notes : []).filter(n => n && typeof n.t === 'string').sort((x, y) => (+y.at || 0) - (+x.at || 0))
+      .map(n => [new Date(+n.at || 0).toISOString().slice(0, 16).replace('T', ' '), n.by || '', Array.isArray(n.v) ? n.v[0] || '' : '', Array.isArray(n.v) ? n.v[1] || '' : '', Array.isArray(n.v) ? n.v[2] || '' : '', n.t].map(q).join(','));
+    return new Response(['DATE,PHONE,VIEW,LAT,LON,NOTE'].concat(rows).join('\n') + '\n', { headers: { 'content-type': 'text/csv; charset=utf-8', 'cache-control': 'private, no-store' } }); }
   if (!KEEPS.name.test(name || '')) return fail(404, 'not found'); const isJ = name.endsWith('.json');
   if (m === 'GET') { const o = await env.MEDIA.get(base + name); if (!o) return fail(404, 'not found'); if (isJ && req.headers.get('if-none-match') === o.httpEtag) return new Response(null, { status: 304, headers: { etag: o.httpEtag, 'cache-control': 'private, no-store' } });
     if (isJ) return new Response(o.body, { headers: { 'content-type': 'application/json', 'cache-control': 'private, no-store', etag: o.httpEtag } }); return new Response(o.body, { headers: { 'content-type': isJ ? 'application/json' : 'image/jpeg', 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' } }); }
