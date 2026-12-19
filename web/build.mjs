@@ -24,6 +24,8 @@ try { const { transformSync } = await import('esbuild'); if (!process.env.DA_NOM
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(path.join(out, 'vendor/fonts'), { recursive: true });
 fs.cpSync(path.join(root, 'repo-static'), out, { recursive: true });
+/* the conifer list on its own address too (/pinetum), to keep on a phone's home screen and pass on as a link */
+copy(path.join(out, 'conifers.html'), path.join(out, 'pinetum.html'));
 copy(path.join(root, 'README.md'), path.join(out, 'README.md'));
 copy(path.join(nm, 'maplibre-gl/dist/maplibre-gl.js'), path.join(out, 'vendor/maplibre-gl.js'));
 copy(path.join(nm, 'maplibre-gl/dist/maplibre-gl.css'), path.join(out, 'vendor/maplibre-gl.css'));

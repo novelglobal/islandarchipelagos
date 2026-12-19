@@ -859,6 +859,16 @@ try {
     const kList = await call('/api/keep/' + K), kOther = await call('/api/keep/zyxwvutsrqponmlkjihgfedcba/conifers.json');
     check('KEEP: a card\'s data and photographs kept under its own key, only known names, a JPEG or its json, read back with the key and never with another', k1.status === 200 && k2.status === 200 && k2.json.records[0].no === '962568' && k3.status === 200 && k4.status === 200 && kBadKey.status === 404 && kBadName.status === 404 && kNotJpeg.status === 400 && kNotDoc.status === 400 && kList.json.files.length === 2 && kOther.status === 404,
       JSON.stringify({ k1: k1.status, k2: k2.status, k3: k3.status, k4: k4.status, kBadKey: kBadKey.status, kBadName: kBadName.status, kNotJpeg: kNotJpeg.status, kNotDoc: kNotDoc.status, kList: kList.json, kOther: kOther.status })); }
+  /* five phones on one KEY: each keep is laid over what is kept, the later edit of a tree winning, a delete carried to the rest */
+  { const K = 'grouptestgrouptestgrouptes', put = (d, ip) => call('/api/keep/' + K + '/conifers.json', { method: 'PUT', ip, raw: JSON.stringify({ v: 2, ...d }) });
+    const a = await put({ records: [{ id: 'a1', l: 'Pinus pinea', ed: 10 }, { id: 'x1', l: 'Abies alba', ed: 10 }], found: { 'Pinus pinea': 5 } }, '10.9.0.1');
+    const b = await put({ records: [{ id: 'b1', l: 'Sequoia sempervirens', ed: 20 }, { id: 'a1', l: 'Pinus pineaa', ed: 5 }], feat: [{ id: 'f1', k: 'track', g: [[0, 0]], ed: 3 }] }, '10.9.0.2');
+    const c = await put({ records: [], gone: { x1: 30 } }, '10.9.0.3'), dr = await server.fetch(new URL('/api/keep/' + K + '/conifers.json', O)), d = { json: await dr.json() }, e = await server.fetch(new URL('/api/keep/' + K + '/conifers.json', O), { headers: { 'if-none-match': dr.headers.get('etag') || 'none' } });
+    const ids = j => (j.records || []).map(r => r.id).sort().join();
+    const st = await call('/api/settings');
+    check('KEEP with five phones: each phone\'s trees joined, the later edit kept, a delete carried to every phone, the whole sent back; unchanged reads answer 304; CONIFER PRINT is off until admin turns it on',
+      ids(a.json) === 'a1,x1' && ids(b.json) === 'a1,b1,x1' && b.json.records.find(r => r.id === 'a1').l === 'Pinus pinea' && b.json.feat.length === 1 && b.json.found['Pinus pinea'] === 5 && ids(c.json) === 'a1,b1' && ids(d.json) === 'a1,b1' && e.status === 304 && st.json.coniferPrint === false,
+      JSON.stringify({ a: ids(a.json), b: ids(b.json), c: ids(c.json), e: e.status, cp: st.json.coniferPrint })); }
   /* the manual: the owner's book, in R2 and read only by a browser signed in to the approval page (a cookie for /admin/manual, never the key in an address).
      Sent file by file into a version of its own, made the one read when all is there; each file read as its kind, never a step outside it */
   { const F = (p, o = {}) => server.fetch(new URL(p, O), { redirect: 'manual', ...o, headers: { origin: O, ...(o.headers || {}) } }), K = { authorization: `Bearer ${KEY}` };

@@ -1,0 +1,22 @@
+{
+  "name": "CONIFER LIST",
+  "short_name": "CONIFERS",
+  "start_url": "/pinetum",
+  "scope": "/pinetum",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#DDE3DA",
+  "theme_color": "#DDE3DA",
+  "icons": [
+    {
+      "src": "/tex-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/tex-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

@@ -564,7 +564,7 @@ const ON = 'on', ONE = 'one', TEXT = 'text', HIDE = 1;
 const SET = {
   /* ACCESS → SHOWING */ madeShow: [ON, false], sendLive: [ON, false], sandbox: [ON, true], exampleShow: [ON, true], exampleEdit: [ON, false],
   /* ACCESS → OPENING */ allOpen: [ON, true], freePrint: [ON, true], passOn: [ON, true], codeLen: [ONE, [3, 6]], ghostPrint: [ONE, ['approve', 'straight', 'off']],
-    openJoin: [ON, true], ghostOn: [ON, true], meshOn: [ON, false], access: [ONE, ['open', 'pop']], codeNotes: [TEXT, 3000],
+    openJoin: [ON, true], ghostOn: [ON, true], meshOn: [ON, false], coniferPrint: [ON, false], access: [ONE, ['open', 'pop']], codeNotes: [TEXT, 3000],
   /* ISLANDS */ builds: [TEXT, 4000, HIDE], touchOn: [ON, false], touchPass: [ONE, ['', 'show', 'type']], welcome: [TEXT, 3000],
     popOn: [ON, false], popKey: [TEXT, 40, HIDE], pops: [TEXT, 600000, HIDE], isles: [TEXT, 400000, HIDE],
   /* PRINT */ printq: [TEXT, 800], styles: [TEXT, 100000], printGap: [ONE, [0, 30, 60, 120, 300, 600]],
@@ -1796,15 +1796,32 @@ async function notePost(db, env, req) { if (await tooMany(db, env, req, 'notes',
 /* ───────── KEEP: a card's own data and photographs, off the phone, in R2 under a key the phone made (26 letters and numbers; no name, no
    account, no list of keys). Only someone holding the key reads it back; a new phone given the key brings it all back ───────── */
 const KEEPS = { key: /^[a-z0-9]{26}$/, name: /^(conifers\.json|p-[a-z0-9]{4,24}\.jpg)$/, json: 6 * 1024 * 1024, jpg: 3 * 1024 * 1024 };
+/* two keeps of the conifer list made one: each tree and each thing by its id, the later edit winning; what was deleted stays deleted
+   unless edited after; finds and own names joined; the longer walked line */
+function keepMerge(o, n) { const g = {}, ok = x => x && typeof x === 'object' && !Array.isArray(x);
+  for (const s of [o.gone, n.gone]) if (ok(s)) for (const k in s) if (+s[k] > (g[k] || 0)) g[k] = +s[k];
+  const by = (a, b) => { const m = new Map(); for (const x of [...(Array.isArray(a) ? a : []), ...(Array.isArray(b) ? b : [])]) { if (!ok(x) || typeof x.id !== 'string' || (g[x.id] && (+x.ed || 0) <= g[x.id])) continue; const h = m.get(x.id); if (!h || (+x.ed || 0) > (+h.ed || 0)) m.set(x.id, x); } return [...m.values()]; };
+  const found = ok(o.found) ? { ...o.found } : {}; if (ok(n.found)) for (const k in n.found) if (!found[k] || +n.found[k] < +found[k]) found[k] = n.found[k];
+  const mine = Array.isArray(o.mine) ? o.mine.filter(Array.isArray) : []; for (const x of Array.isArray(n.mine) ? n.mine : []) if (Array.isArray(x) && x[0] && !mine.some(y => y[0] === x[0])) mine.push(x);
+  const track = Array.isArray(n.track) && n.track.length > (Array.isArray(o.track) ? o.track.length : 0) ? n.track : Array.isArray(o.track) ? o.track : [];
+  return { v: 2, at: Date.now(), records: by(o.records, n.records), feat: by(o.feat, n.feat), found, mine, track, site: Array.isArray(o.site) ? o.site : Array.isArray(n.site) ? n.site : null, gone: g }; }
 async function keepApi(db, env, req, key, name) { const m = req.method;
   if (!KEEPS.key.test(key || '')) return fail(404, 'not found'); if (!env.MEDIA) return fail(503, 'no store'); const base = `keep/${key}/`;
   if (!name && m === 'GET') { const l = await env.MEDIA.list({ prefix: base, limit: 1000 }); return json({ files: (l.objects || []).map(o => ({ n: o.key.slice(base.length), b: o.size })) }); }
   if (!KEEPS.name.test(name || '')) return fail(404, 'not found'); const isJ = name.endsWith('.json');
-  if (m === 'GET') { const o = await env.MEDIA.get(base + name); if (!o) return fail(404, 'not found'); return new Response(o.body, { headers: { 'content-type': isJ ? 'application/json' : 'image/jpeg', 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' } }); }
+  if (m === 'GET') { const o = await env.MEDIA.get(base + name); if (!o) return fail(404, 'not found'); if (isJ && req.headers.get('if-none-match') === o.httpEtag) return new Response(null, { status: 304, headers: { etag: o.httpEtag, 'cache-control': 'private, no-store' } });
+    if (isJ) return new Response(o.body, { headers: { 'content-type': 'application/json', 'cache-control': 'private, no-store', etag: o.httpEtag } }); return new Response(o.body, { headers: { 'content-type': isJ ? 'application/json' : 'image/jpeg', 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' } }); }
   if (m === 'PUT') { if (await tooMany(db, env, req, 'keep', 600, 10 * 60e3)) return fail(429, 'slow down');
     const b = new Uint8Array(await req.arrayBuffer()); if (!b.length || b.length > (isJ ? KEEPS.json : KEEPS.jpg)) return fail(400, 'size');
-    if (isJ) { try { const j = JSON.parse(new TextDecoder().decode(b)); if (!j || typeof j !== 'object' || !Array.isArray(j.records)) return fail(400, 'json'); } catch (e) { return fail(400, 'json'); } }
-    else if (b[0] !== 0xFF || b[1] !== 0xD8) return fail(400, 'jpeg');
+    if (isJ) { let j; try { j = JSON.parse(new TextDecoder().decode(b)); } catch (e) { return fail(400, 'json'); } if (!j || typeof j !== 'object' || !Array.isArray(j.records)) return fail(400, 'json');
+      /* several phones on one KEY: what comes in is laid over what is kept, the newer of each tree winning, and kept only if no other phone
+         kept in between (else read again and laid again); the whole goes back, so each phone has everyone's */
+      for (let i = 0; i < 6; i++) { const cur = await env.MEDIA.get(base + name); let old = {}; if (cur) { try { old = await cur.json(); } catch (e) { old = {}; } }
+        const out = JSON.stringify(keepMerge(old, j)); if (out.length > KEEPS.json) return fail(400, 'size');
+        const done = await env.MEDIA.put(base + name, out, { httpMetadata: { contentType: 'application/json' }, ...(cur ? { onlyIf: { etagMatches: cur.etag } } : {}) });
+        if (done) return new Response(out, { headers: { 'content-type': 'application/json', 'cache-control': 'private, no-store', etag: done.httpEtag } }); }
+      return fail(409, 'busy'); }
+    if (b[0] !== 0xFF || b[1] !== 0xD8) return fail(400, 'jpeg');
     await env.MEDIA.put(base + name, b, { httpMetadata: { contentType: isJ ? 'application/json' : 'image/jpeg' } }); return json({ ok: true }); }
   return fail(405, 'method'); }
 async function terrainThrough(db, env, req, url) {

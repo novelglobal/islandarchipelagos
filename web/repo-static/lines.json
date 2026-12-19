@@ -317,6 +317,8 @@
   "ROUTE",
   "PRINT",
   "SAVE",
+  "NATIVE",
+  "WILDING",
   "MIN",
   "DOING",
   "PRIORITY",

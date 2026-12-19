@@ -202,6 +202,8 @@
   var recOf = function (id) { return REC.filter(function (r) { return r.id === id; })[0]; };
   var recsFor = function (l) { return REC.filter(function (r) { return r.l === l; }); };
   var saveRec0 = saveRec; saveRec = function () { BYL = null; IX = null; saveRec0(); keepSoon(); };
+  /* which phone made a tree: four letters of its own, so five phones on one KEY can be told apart in the table */
+  var ME = get('da.conifers.me.v1', ''); if (!/^[a-z0-9]{4}$/.test(ME)) { ME = Math.random().toString(36).slice(2, 6).padEnd(4, '0'); put('da.conifers.me.v1', ME); }
   var uid = function () { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); };
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* kept as the browser sees fit */ }
 
@@ -229,11 +231,11 @@
       if (f.slice && f.arrayBuffer) f.slice(0, 262144).arrayBuffer().then(function (b) { o.at = exifAt(b); res(o); }, function () { res(o); }); else res(o); }; im.onerror = function () { URL.revokeObjectURL(u); res(null); }; im.src = u; }); }
   function speciesThumb(l, o) { if (TH[l]) return; TH[l] = o.th; keep('t', { l: l, th: o.th }); keep('p', { l: l, src: o.src, at: Date.now() }); }
   function dropPhoto(l) { var th = TH[l]; full(l).then(function (src) { snap(function () { TH[l] = th; keep('t', { l: l, th: th }); if (src) keep('p', { l: l, src: src, at: Date.now() }); }); delete TH[l]; drop('t', l); drop('p', l); draw(); }); }
-  function addPhotos(r, files) { PEND[r.id] = (PEND[r.id] || 0) + 1; return [].reduce.call(files, function (p, f) { return p.then(function () { return readPhoto(f).then(function (o) { if (!o) return; var id = uid(), n = (r.ph || []).length;
+  function addPhotos(r, files) { PHP[r.id] = (PHP[r.id] || 0) + 1; return [].reduce.call(files, function (p, f) { return p.then(function () { return readPhoto(f).then(function (o) { if (!o) return; var id = uid(), n = (r.ph || []).length;
       r.ph = (r.ph || []).concat([{ id: id, tag: TAGS[Math.min(n, TAGS.length - 1)] }]); FT[id] = o.th; keep('f', { id: id, src: o.src, th: o.th, at: Date.now() });
       if (o.at && (r.lat == null || (r.src !== 'map' && r.acc > 30))) { r.lat = o.at.lat; r.lon = o.at.lon; r.acc = null; r.src = 'photo'; }
-      if (r.l) speciesThumb(r.l, o); r.ed = Date.now(); saveRec(); }); }); }, Promise.resolve()).then(function () { if (!--PEND[r.id]) delete PEND[r.id]; drawSheet(); draw(); }); }
-  var PEND = {};
+      if (r.l) speciesThumb(r.l, o); r.ed = Date.now(); saveRec(); }); }); }, Promise.resolve()).then(function () { if (!--PHP[r.id]) delete PHP[r.id]; drawSheet(); draw(); }); }
+  var PHP = {};
 
   /* ───────── finding a name: any word of it, the common name, where it comes from, an older name on a sign, a sign's number, a letter out ───────── */
   var norm = function (s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/×/g, ' ').replace(/\b(x|var|subsp|ssp|f|cv)\b\.?/g, ' ').replace(/[^a-z0-9-]+/g, ' ').trim(); };
@@ -259,6 +261,17 @@
   var fresh = function () { IX = null; BYL = null; };
   var MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'], day = function (t) { var d = new Date(t); return d.getDate() + ' ' + MON[d.getMonth()] + ' ' + d.getFullYear(); };
   var wiki = function (l) { return 'https://en.wikipedia.org/wiki/' + encodeURIComponent(l.replace(/ /g, '_')); };
+  /* the conifers New Zealand fights as wildings (the national wilding conifer programme's ten) */
+  var WILD = {}; ['Pinus contorta', 'Pseudotsuga menziesii', 'Pinus nigra', 'Pinus sylvestris', 'Pinus ponderosa', 'Pinus mugo', 'Pinus uncinata', 'Larix decidua', 'Pinus pinaster', 'Pinus radiata'].forEach(function (l) { WILD[l] = 1; });
+  /* how far the nearest of a kind is from where one stands */
+  var nearOf = function (rs) { if (!G.at) return ''; var d = rs.filter(function (r) { return r.lat != null; }).map(function (r) { return metres([G.at.lat, G.at.lon], [r.lat, r.lon]); }); if (!d.length) return ''; var m = Math.min.apply(0, d); return m < 3000 ? Math.round(m) + ' M' : ''; };
+  /* WALK from a kind: a walk through every one of its trees, in the shortest order, ready to change or keep */
+  function walkOf(l) { var rs = recsFor(l).filter(function (r) { return r.lat != null; }); if (rs.length < 2) return; snap(); var t = info(l), f = { id: uid(), k: 'walk', n: (t[1] || l).slice(0, 60), note: '', at: Date.now(), ed: Date.now(), ph: [], g: rs.map(function (r) { return [r.lat, r.lon]; }), pi: rs.map(function (r) { return r.id; }) };
+    f.ss = ssOf(f); FEAT.push(f); route(f, 1); f.ss = ssOf(f); saveFeat(); showMap(true); openFeat(f.id); }
+  /* PRINT to an island's paper: only while online, and only once switched on in admin (CONIFER PRINT); SAVE always */
+  var PRN = get('da.conifers.prn.v1', false), canPrint = function () { return !!PRN && navigator.onLine !== false; };
+  var prnAt = 0, prnCheck = function () { if (navigator.onLine === false || Date.now() - prnAt < 20000) { if (FC) drawFeat(); return; } prnAt = Date.now(); fetch('/api/settings', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (!j) return; PRN = !!j.coniferPrint; put('da.conifers.prn.v1', PRN); if (FC) drawFeat(); if (MAP.fsel && !$('#pk').hidden) peekF(MAP.fsel); }).catch(function () {}); };
+  prnCheck(); window.addEventListener('online', function () { prnAt = 0; prnCheck(); }); window.addEventListener('offline', function () { if (FC) drawFeat(); if (MAP.fsel && !$('#pk').hidden) peekF(MAP.fsel); });
   var acc = function (r) { return r.src === 'map' ? say('PLACED') : r.lat == null ? say('NO GPS') : r.acc == null ? say('GPS') : '± ' + Math.round(r.acc) + ' M'; };
   function draw() {
     fresh(); var L = all(), n = L.filter(function (t) { return GOT[t[0]]; }).length, q = norm(Q);
@@ -268,12 +281,13 @@
     $('#list').innerHTML = rows.map(function (t) { var g = GOT[t[0]], o = OPEN === t[0], all1 = recsFor(t[0]), nt = all1.length, rs = o ? all1 : [], al = also(t, q), rf = REF[t[0]];
       return '<li class="tr' + (g ? ' got' : '') + (o ? ' open' : '') + '" data-l="' + esc(t[0]) + '"><button class="tick" aria-pressed="' + !!g + '" aria-label="' + esc(t[1] || t[0]) + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12.5l4 4 8-9"/></svg></button>' +
         '<button class="nm" aria-expanded="' + o + '"><b>' + esc(t[1] || t[0]) + (nt ? '<sup>' + nt + '</sup>' : '') + '</b><i>' + esc(al || (t[5] || !t[1] ? '' : t[0])) + '</i>' + (TH[t[0]] ? '<img class="th" src="' + TH[t[0]] + '" alt="">' : rf && rf.th ? '<img class="th rth" src="' + rf.th + '" alt="">' : '<span>' + esc(t[3]) + '</span>') + '</button>' +
-        (o ? '<div class="more">' + (TH[t[0]] ? '<img class="ph" alt="" src="' + TH[t[0]] + '">' : '') + (t[4] ? '<p>' + esc(t[4]) + '</p>' : '') + '<small>' + [t[2], g ? day(g) : ''].filter(Boolean).map(esc).join(' · ') + '</small>' + (t[5] ? '' : '<a href="' + wiki(t[0]) + '" target="_blank" rel="noopener">WIKIPEDIA ↗</a>') +
+        (o ? '<div class="more">' + (TH[t[0]] ? '<img class="ph" alt="" src="' + TH[t[0]] + '">' : '') + (t[4] ? '<p>' + esc(t[4]) + '</p>' : '') + '<small>' + [t[2], t[3], /New Zealand/.test(t[3] || '') ? say('NATIVE') : WILD[t[0]] ? say('WILDING') : '', g ? day(g) : ''].filter(Boolean).map(esc).join(' · ') + '</small>' + ((ALSO[t[0]] || []).length ? '<small class="was">= <i>' + ALSO[t[0]].slice(0, 3).map(esc).join(', ') + '</i></small>' : '') + (t[5] ? '' : '<a href="' + wiki(t[0]) + '" target="_blank" rel="noopener">WIKIPEDIA ↗</a>') +
           rs.map(function (r) { var dm = G.at && r.lat != null ? Math.round(metres([G.at.lat, G.at.lon], [r.lat, r.lon])) + ' M' : ''; return '<button class="rc" type="button" data-r="' + r.id + '">' + (r.ph || []).slice(0, 4).map(function (p) { return FT[p.id] ? '<img src="' + FT[p.id] + '" alt="">' : ''; }).join('') + '<em>' + esc([r.no ? say('NO.') + ' ' + r.no : '', acc(r), dm].filter(Boolean).join(' · ')) + '</em></button>'; }).join('') +
-          '<div class="acts"><label class="pk">' + esc(say('PHOTO')) + '<input type="file" accept="image/*" multiple hidden></label>' + (rs.some(function (r) { return r.lat != null; }) ? '<button class="mp" type="button">' + esc(say('MAP')) + '</button>' : '') + (TH[t[0]] ? '<button class="dl" type="button">' + esc(say('DELETE')) + '</button>' : '') + '</div>' +
+          '<div class="acts"><label class="pk">' + esc(say('PHOTO')) + '<input type="file" accept="image/*" multiple hidden></label>' + (rs.some(function (r) { return r.lat != null; }) ? '<button class="mp" type="button">' + esc(say('MAP')) + (nearOf(rs) ? ' · ' + nearOf(rs) : '') + '</button>' : '') + (rs.filter(function (r) { return r.lat != null; }).length > 1 ? '<button class="mp wk" type="button">' + esc(say('WALK')) + '</button>' : '') + (TH[t[0]] ? '<button class="dl" type="button">' + esc(say('DELETE')) + '</button>' : '') + '</div>' +
           (rf && !rf.none && (rf.th || rf.ex) ? '<div class="rf">' + (rf.th ? '<figure class="ref"><img src="' + rf.th + '" alt=""><figcaption>' + esc(say('WIKIPEDIA')) + '</figcaption></figure>' : '') + '<p>' + esc(rf.ex) + ' <a href="' + esc(rf.u || wiki(t[0])) + '" target="_blank" rel="noopener">↗</a></p></div>' : '') + '</div>' : '') + '</li>'; }).join('');
     if (OPEN && !REF[OPEN] && all().some(function (t) { return t[0] === OPEN && !t[5]; })) refOf(OPEN).then(function (o) { if (o && OPEN) draw(); });
     if (OPEN) loadFT(recsFor(OPEN));
+    var hw = $('#hero').hidden; $('#hero').hidden = !!Q; if (HL) { heroPanels(); if (hw && !Q) heroSoon(); }
     $('#out').textContent = say('EXPORT') + (since() ? ' ' + since() : ''); $('#out').classList.toggle('due', since() >= 25);
   }
   function loadFT(rs) { var want = []; rs.forEach(function (r) { (r.ph || []).forEach(function (p) { if (!FT[p.id]) want.push(p.id); }); }); if (!want.length) return;
@@ -282,6 +296,7 @@
   var drawn = draw; draw = function () { drawn(); var ph = OPEN && TH[OPEN] && D.querySelector('.open .ph'); if (ph) full(OPEN).then(function (u) { if (u && ph.isConnected) ph.src = u; }); };
   $('#list').addEventListener('click', function (e) { var li = e.target.closest('.tr'); if (!li) return; var l = li.dataset.l;
     var rc = e.target.closest('.rc'); if (rc) { openSheet(rc.dataset.r); return; }
+    if (e.target.closest('.wk')) { walkOf(l); return; }
     if (e.target.closest('.mp')) { mapFor(l); return; }
     if (e.target.closest('.rf a')) return;
     var dl = e.target.closest('.dl'); if (dl) { if (dl.dataset.sure !== '1') { dl.dataset.sure = '1'; dl.textContent = say('DELETE') + '?'; return; } dropPhoto(l); return; }
@@ -289,6 +304,9 @@
     if (e.target.closest('.nm')) { OPEN = OPEN === l ? null : l; draw(); } });
   $('.seg').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; SHOW = b.dataset.s; draw(); });
   $('#q').addEventListener('input', function () { Q = this.value.trim(); draw(); });
+  /* FIND on the map: the first kind it finds, lit and fitted, once the typing stops */
+  (function () { var t = 0; $('#q').addEventListener('input', function () { if ($('#mp').hidden) return; clearTimeout(t); var q = norm(this.value); t = setTimeout(function () { if (q.length < 2) { if (MAP.focus) { MAP.focus = null; $('#fo').hidden = true; MAP.dirty = 1; } return; }
+      var hit = pick(all(), q).filter(function (x) { return recsFor(x[0]).some(function (r) { return r.lat != null; }); })[0]; if (hit) mapFor(hit[0]); }, 450); }); })();
   /* a tree not on the list: its name, kept here beside the rest */
   $('#add').addEventListener('click', function () { var f = $('#addf'); f.hidden = !f.hidden; if (!f.hidden) f.querySelector('input').focus(); });
   $('#addf').addEventListener('submit', function (e) { e.preventDefault(); var v = this.querySelector('input').value.trim().slice(0, 60); if (!v) return;
@@ -312,7 +330,6 @@
     if (!G.want && G.w != null) { try { navigator.geolocation.clearWatch(G.w); } catch (e) { /* stopped */ } G.w = null; put('da.conifers.trk.v1', TRK); } }
   var metres = function (a, b) { var k = 111320, dx = (b[1] - a[1]) * k * Math.cos(a[0] * Math.PI / 180), dy = (b[0] - a[0]) * k; return Math.sqrt(dx * dx + dy * dy); };
   function fix(p) { var c = p.coords; G.err = 0; G.at = { lat: c.latitude, lon: c.longitude, acc: c.accuracy, alt: c.altitude, aacc: c.altitudeAccuracy, t: p.timestamp || Date.now() };
-    if (!get('da.conifers.here.v1', null) && c.accuracy < 200 && atSite(c.latitude, c.longitude)) put('da.conifers.here.v1', [c.latitude, c.longitude]);
     var L = TRK[TRK.length - 1]; if (c.accuracy <= 25 && (!L || metres(L, [c.latitude, c.longitude]) >= 4)) { TRK.push([+c.latitude.toFixed(6), +c.longitude.toFixed(6), Math.round(G.at.t / 1000)]); if (TRK.length > 30000) TRK.splice(0, TRK.length - 30000); if (++trkN % 10 === 0) put('da.conifers.trk.v1', TRK); }
     /* under trees one fix jumps metres: every fix of the first 45 s is kept, the poor ones (over twice the middle one) let go, the rest
        averaged by how sure each is; the radius kept is twice the phone's own (it says 68 in 100; this says 95), never under 3 m */
@@ -327,11 +344,11 @@
   function settled() { try { if (navigator.vibrate) navigator.vibrate([10, 60, 10]); } catch (e) { /* none */ } var g = $('#gps'); g.classList.add('set'); setTimeout(function () { g.classList.remove('set'); }, 600); }
   /* ───────── one tree: RECORD opens it with the camera; its photographs each say what they show (tap to change); the number on its sign; a note ───────── */
   var CUR = null, RET = null;
-  function newRec(l) { var r = { id: uid(), l: l || '', no: '', at: Date.now(), ed: Date.now(), ph: [], note: '', gx: Date.now() + 45000 }; REC.push(r); saveRec(); return r; }
+  function newRec(l) { var r = { id: uid(), by: ME, l: l || '', no: '', at: Date.now(), ed: Date.now(), ph: [], note: '', gx: Date.now() + 45000 }; REC.push(r); saveRec(); return r; }
   function openSheet(id, from) { var r = recOf(id); if (!r) return; RET = from || null; if (CUR !== id) { if (CUR) closeSheet(true); CUR = id; gps(true); } $('#sh').hidden = false; D.body.classList.add('in'); $('#rdel').dataset.sure = ''; $('#rec').textContent = say('DONE'); $('#sp').value = r.l || ''; $('#no').value = r.no || ''; $('#nt').value = r.note || ''; $('#sug').innerHTML = ''; loadFT([r]); drawSheet(); }
   function closeSheet(quiet) { var r = CUR && recOf(CUR), back = RET; gps(false); CUR = null; $('#rec').textContent = say('RECORD'); RET = null; $('#sh').hidden = true; D.body.classList.remove('in'); if (r) { r.gx = 0;
       var hit = r.l && all().filter(function (t) { return norm(t[0]) === norm(r.l); })[0]; if (hit && hit[0] !== r.l) r.l = hit[0];
-      if (!r.l && !r.no && !(r.ph || []).length && !r.note && !PEND[r.id]) REC = REC.filter(function (x) { return x !== r; }); else if (r.l) { if (!GOT[r.l]) { GOT[r.l] = r.at; put('da.conifers.v1', GOT); } OPEN = r.l; } saveRec(); }
+      if (!r.l && !r.no && !(r.ph || []).length && !r.note && !PHP[r.id]) REC = REC.filter(function (x) { return x !== r; }); else if (r.l) { if (!GOT[r.l]) { GOT[r.l] = r.at; put('da.conifers.v1', GOT); } OPEN = r.l; } saveRec(); }
     if (!quiet) { draw(); MAP.dirty = 1; if (back === 'map' && r && recOf(r.id)) { showMap(true); peek(r.id); } } }
   var ground = function (r) { var h = r && r.lat != null ? hAt(r.lat, r.lon) : null; return h == null ? '' : Math.round(h) + ' M'; };
   function drawSheet(gpsOnly) { var r = CUR && recOf(CUR); if (!r || $('#sh').hidden) return;
@@ -398,26 +415,25 @@
      drawn). The trees met as dots in their family's colour, never on top of each other (pushed apart, a line back to where each stands);
      the way walked; the area the trees cover, with 200 m around it; a tap shows a tree, MOVE places it with the cross in the middle ───────── */
   var HOME0 = [-39.8865, 175.9845], VIEWS = ['photo', 'land', 'plan'], VN = { photo: 'PHOTO', land: 'TERRAIN', plan: 'PLAN' };
-  var MAP = { s: 0, x: 0, y: 0, dirty: 1, ground: null, elev: null, view: VIEWS.indexOf(get('da.conifers.view.v1', 'photo')) >= 0 ? get('da.conifers.view.v1', 'photo') : 'photo', focus: null, sel: null, mode: null, pid: null, ret: null, fam: {} };
+  var MAP = { s: 0, x: 0, y: 0, dirty: 1, ground: null, elev: null, view: VIEWS.indexOf(get('da.conifers.view.v1', 'land')) >= 0 ? get('da.conifers.view.v1', 'land') : 'land', focus: null, sel: null, mode: null, pid: null, ret: null, fam: {}, fc: [0, 0] };
   var FAM = { Pinaceae: '#1F3D29', Cupressaceae: '#7A8A2E', Podocarpaceae: '#8A6236', Araucariaceae: '#6A5A86', Taxaceae: '#4C807A', Sciadopityaceae: '#8C8571', '': '#56655B' };
   var famOf = function (l) { var t = info(l); return t && FAM[t[2]] ? t[2] : ''; };
-  /* the pinetum is the middle, always: its own place (set from the map's middle with CENTRE), else the trees met there, else the first GPS fix
-     there; anything further than 12 km (a tree tried at home, a fix on the drive) never moves the map */
+  /* the pinetum is the middle, always: its own place (set from the map's middle with CENTRE), else Renfrew Road; the map opens on the named
+     trees within 3 km of it, and a tree tried at home or a fix on the drive never moves it */
   var site = function () { var s = get('da.conifers.site.v1', null); return Array.isArray(s) && s.length === 2 ? s : HOME0; };
-  var atSite = function (la, lo) { var s = site(); return la != null && metres(s, [la, lo]) < 12000; };
+  var atSite = function (la, lo) { var s = site(); return la != null && metres(s, [la, lo]) < 3000; };
   var here = function () { return REC.filter(function (r) { return r.lat != null && atSite(r.lat, r.lon); }); };
-  var centre = function () { if (get('da.conifers.site.v1', null)) return site(); var p = here(); if (p.length) return [p.reduce(function (a, r) { return a + r.lat; }, 0) / p.length, p.reduce(function (a, r) { return a + r.lon; }, 0) / p.length];
-    var h = get('da.conifers.here.v1', null); return h && atSite(h[0], h[1]) ? h : HOME0; };
+  var centre = function () { return site(); };
   var C0 = null, KX = 0, KY = 111320;
   function frame() { C0 = C0 || centre(); KX = 111320 * Math.cos(C0[0] * Math.PI / 180); }
   var toM = function (la, lo) { return [(lo - C0[1]) * KX, (C0[0] - la) * KY]; };
   var toLL = function (x, y) { return [C0[0] - y / KY, C0[1] + x / KX]; };
-  function box() { frame(); var t = 0.01, s = Math.floor((C0[0] - 0.007) / t), n = Math.ceil((C0[0] + 0.007) / t), w = Math.floor((C0[1] - 0.009) / t), e = Math.ceil((C0[1] + 0.009) / t); return [s, w, n, e]; }
+  function box() { frame(); var c = toLL(MAP.fc[0], MAP.fc[1]), t = 0.01, s = Math.floor((c[0] - 0.007) / t), n = Math.ceil((c[0] + 0.007) / t), w = Math.floor((c[1] - 0.009) / t), e = Math.ceil((c[1] + 0.009) / t); return [s, w, n, e]; }
   function osm() { var b = box(), k = b.join(','), have = get('da.conifers.ground.v1', null); if (have && have.k === k) { MAP.ground = have.e; MAP.dirty = 1; }
     if (have && have.k === k && Date.now() - have.at < 7 * 864e5 && have.e.length) return;
     fetch('/api/osm?q=ground&bb=' + b.map(function (v) { return (v * 0.01).toFixed(2); }).join(',')).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (!j || !Array.isArray(j.elements)) return;
       var e = j.elements.map(function (el) { var tg = el.tags || {}; return { t: tg, g: el.geometry ? el.geometry.map(function (p) { return [+p.lat.toFixed(6), +p.lon.toFixed(6)]; }) : el.lat != null ? [[el.lat, el.lon]] : [] }; }).filter(function (x) { return x.g.length; });
-      MAP.ground = e; put('da.conifers.ground.v1', { k: k, at: Date.now(), e: e }); MAP.dirty = 1; }).catch(function () {});
+      MAP.ground = e; put('da.conifers.ground.v1', { k: k, at: Date.now(), e: e }); MAP.dirty = 1; heroSoon(); }).catch(function () {});
     var hv = get('da.conifers.elev.v1', {}), need = []; for (var i = b[0]; i < b[2]; i++) for (var j = b[1]; j < b[3]; j++) if (!hv[i + ',' + j]) need.push(i + ',' + j);
     MAP.elev = hv; need.forEach(function (ij) { fetch('/api/elev?t=' + ij).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (!j || !j.elements || !j.elements[0]) return; hv[ij] = j.elements[0].h; put('da.conifers.elev.v1', hv); MAP.elev = hv; MAP.field = null; MAP.dirty = 1; }).catch(function () {}); }); }
   /* ───────── the lie of the land: heights from the open terrain tiles (in New Zealand, LINZ's 8 m model; through novel.global, kept on this
@@ -442,18 +458,19 @@
   var D3P = null;
   function d3c() { if (window.d3 && window.d3.contours) return Promise.resolve(window.d3); if (!D3P) D3P = new Promise(function (res) { var sc = D.createElement('script'); sc.src = '/vendor/d3-contour.js'; sc.onload = function () { res(window.d3 && window.d3.contours ? window.d3 : null); }; sc.onerror = function () { D3P = null; res(null); }; D.head.appendChild(sc); }); return D3P; }
   function fieldSoon() { if (MAP.field || MAP.fq) return; MAP.fq = setTimeout(function () { MAP.fq = 0; if (MAP.field) return; field(); MAP.dirty = 1; }, 60); }
-  function field() { if (MAP.field) return MAP.field; frame(); var R0 = 700, fine = Object.keys(TT).length, st = fine ? 4 : 15, nx = Math.ceil(2 * R0 / st) + 1, ny = nx, x0 = -R0, y0 = -R0;
+  function field() { if (MAP.field) return MAP.field; frame(); var R0 = 700, fine = Object.keys(TT).length, st = fine ? 4 : 15, nx = Math.ceil(2 * R0 / st) + 1, ny = nx, x0 = MAP.fc[0] - R0, y0 = MAP.fc[1] - R0;
     var H = new Float32Array(nx * ny), lo = 1e9, hi = -1e9, got = 0, i, j;
     for (j = 0; j < ny; j++) for (i = 0; i < nx; i++) { var ll = toLL(x0 + i * st, y0 + j * st), h = hAt(ll[0], ll[1]); H[j * nx + i] = h == null ? NaN : h; if (h != null) { got++; if (h < lo) lo = h; if (h > hi) hi = h; } }
     if (got < 4) return (MAP.field = { none: 1 });
-    var img = new ImageData(nx, ny), ex = 2, dd = img.data;
+    var img = new ImageData(nx, ny), ex = 2, dd = img.data, shd = new ImageData(nx, ny), sd = shd.data;
     for (j = 0; j < ny; j++) for (i = 0; i < nx; i++) { var o = j * nx + i, hh = H[o], q = o * 4; if (hh !== hh) continue;
       var hl = H[o - (i > 0 ? 1 : 0)], hr = H[o + (i < nx - 1 ? 1 : 0)], hu = H[o - (j > 0 ? nx : 0)], hd = H[o + (j < ny - 1 ? nx : 0)];
       var gx = ((hr === hr ? hr : hh) - (hl === hl ? hl : hh)) / (2 * st) * ex, gy = ((hd === hd ? hd : hh) - (hu === hu ? hu : hh)) / (2 * st) * ex;
       var sh = Math.max(0, (gx * 0.5 + gy * 0.5 + 0.707) / Math.sqrt(gx * gx + gy * gy + 1)), t = (hh - lo) / ((hi - lo) || 1), k = 0.5 + 0.62 * sh;
-      dd[q] = Math.min(255, (233 - 40 * t) * k); dd[q + 1] = Math.min(255, (238 - 30 * t) * k); dd[q + 2] = Math.min(255, (228 - 42 * t) * k); dd[q + 3] = 255; }
-    var cvs = D.createElement('canvas'); cvs.width = nx; cvs.height = ny; cvs.getContext('2d').putImageData(img, 0, 0);
-    var iv = [1, 2, 5, 10, 20, 25, 50].filter(function (v) { return (hi - lo) / v <= 30; })[0] || 50, F = { img: cvs, x0: x0 - st / 2, y0: y0 - st / 2, w: nx * st, h: ny * st, lines: null, lo: lo, hi: hi }; MAP.iv = iv; MAP.field = F;
+      dd[q] = Math.min(255, (233 - 40 * t) * k); dd[q + 1] = Math.min(255, (238 - 30 * t) * k); dd[q + 2] = Math.min(255, (228 - 42 * t) * k); dd[q + 3] = 255;
+      var gy0 = Math.min(255, 255 * (0.62 + 0.42 * sh) - 14 * t); sd[q] = gy0; sd[q + 1] = gy0 + 2; sd[q + 2] = gy0 - 2; sd[q + 3] = 255; }
+    var cvs = D.createElement('canvas'); cvs.width = nx; cvs.height = ny; cvs.getContext('2d').putImageData(img, 0, 0); var scv = D.createElement('canvas'); scv.width = nx; scv.height = ny; scv.getContext('2d').putImageData(shd, 0, 0);
+    var iv = [1, 2, 5, 10, 20, 25, 50].filter(function (v) { return (hi - lo) / v <= 30; })[0] || 50, F = { img: cvs, sh: scv, cover: null, x0: x0 - st / 2, y0: y0 - st / 2, w: nx * st, h: ny * st, nx: nx, ny: ny, st: st, lines: null, lo: lo, hi: hi }; MAP.iv = iv; MAP.field = F; coverOf(F); heroSoon();
     /* the contour lines: each ring of d3's contours as metres, broken where it only runs along the edge of the field */
     d3c().then(function (d3) { if (!d3 || MAP.field !== F) return; var v = new Float64Array(nx * ny), lv = [], L = [], lab = [];
       for (var n = 0; n < v.length; n++) v[n] = H[n] === H[n] ? H[n] : lo - 1; for (var z = Math.ceil(lo / iv) * iv; z <= hi; z += iv) lv.push(z);
@@ -462,7 +479,22 @@
         c.coordinates.forEach(function (poly) { poly.forEach(function (ring) { var cur = [], run = 0, put0 = function () { if (cur.length > 1) { L.push({ m: major, p: cur }); } cur = []; };
           for (var r = 0; r < ring.length; r++) { var p = ring[r]; if (edge(p) && r && edge(ring[r - 1])) { put0(); continue; } var m = M(p); if (cur.length) { var a = cur[cur.length - 1]; run += Math.hypot(m[0] - a[0], m[1] - a[1]); if (major && run > 260) { run = 0; lab.push({ h: c.value, p: m, a: Math.atan2(m[1] - a[1], m[0] - a[0]) }); } } cur.push(m); }
           put0(); }); }); });
-      F.lines = L; F.lab = lab; MAP.dirty = 1; }); return F; }
+      F.lines = L; F.lab = lab; MAP.dirty = 1; heroSoon(); }); return F; }
+  /* the canopy: read from the aerial photograph (dark and green is tree), laid on the field's own grid, softened at its edges */
+  var COV = {};
+  function coverOf(F) { var z = 16, c0 = toLL(F.x0, F.y0), c1 = toLL(F.x0 + F.w, F.y0 + F.h), a = tXY(c0[0], c0[1], z), b = tXY(c1[0], c1[1], z), q = D.createElement('canvas'), g = q.getContext('2d'), jobs = [];
+    q.width = F.nx; q.height = F.ny; var k = F.nx / F.w;
+    for (var x = Math.floor(a[0]); x <= Math.floor(b[0]); x++) for (var y = Math.floor(a[1]); y <= Math.floor(b[1]); y++) (function (x, y) { var key = z + '/' + y + '/' + x;
+      jobs.push((COV[key] || (COV[key] = new Promise(function (res) { var im = new Image(); im.crossOrigin = 'anonymous'; im.onload = function () { res(im); }; im.onerror = function () { delete COV[key]; res(null); }; im.src = ESRI + key; })))
+        .then(function (im) { if (!im) return; var p0 = toM(t2la(y, z), t2lo(x, z)), p1 = toM(t2la(y + 1, z), t2lo(x + 1, z)); g.drawImage(im, (p0[0] - F.x0) * k, (p0[1] - F.y0) * k, (p1[0] - p0[0]) * k + 0.5, (p1[1] - p0[1]) * k + 0.5); })); })(x, y);
+    Promise.all(jobs).then(function () { if (MAP.field !== F) return; var d; try { d = g.getImageData(0, 0, F.nx, F.ny); } catch (e) { return; } var px = d.data, n = F.nx * F.ny, v = new Float32Array(n), i;
+      for (i = 0; i < n; i++) { var r = px[i * 4], gg = px[i * 4 + 1], bb = px[i * 4 + 2], al = px[i * 4 + 3], lum = 0.3 * r + 0.59 * gg + 0.11 * bb; v[i] = al && gg + 4 >= bb && lum < 92 ? Math.min(1, (92 - lum) / 34) : 0; }
+      var w = F.nx, out = g.createImageData(w, F.ny), o = out.data; for (i = 0; i < n; i++) { var x0 = i % w, y0 = (i / w) | 0, s = 0, m = 0; for (var dy = -2; dy <= 2; dy++) for (var dx = -2; dx <= 2; dx++) { var xx = x0 + dx, yy = y0 + dy; if (xx < 0 || yy < 0 || xx >= w || yy >= F.ny) continue; s += v[yy * w + xx]; m++; }
+        var c = s / m, aa = Math.max(0, Math.min(1, (c - 0.28) / 0.3)); o[i * 4] = 150; o[i * 4 + 1] = 176; o[i * 4 + 2] = 140; o[i * 4 + 3] = Math.round(aa * 235); }
+      g.clearRect(0, 0, w, F.ny); g.putImageData(out, 0, 0); F.cover = q; MAP.dirty = 1; heroSoon(); }); }
+  /* the land, drawn: pale open ground, the canopy in sage, the hills lit from the north-west laid over both */
+  function landBase(g, X, Y, S, W2, H2, F) { g.fillStyle = '#E6EBDD'; g.fillRect(0, 0, W2, H2); if (!F) return; var x = X([F.x0, 0]), y = Y([0, F.y0]), w = F.w * S, h = F.h * S; g.imageSmoothingEnabled = true;
+    if (F.cover) g.drawImage(F.cover, x, y, w, h); if (F.sh) { g.save(); g.globalCompositeOperation = 'multiply'; g.drawImage(F.sh, x, y, w, h); g.restore(); } }
   /* the aerial photograph, a tile at a time (held while the page is open); a missing tile drawn from the one above it */
   var IMG = {}, IMGN = [], ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/';
   var t2lo = function (x, z) { return x / (1 << z) * 360 - 180; }, t2la = function (y, z) { var n = Math.PI - 2 * Math.PI * y / (1 << z); return 180 / Math.PI * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n))); };
@@ -489,23 +521,26 @@
   function paint() { requestAnimationFrame(paint); if (!MAP.dirty || $('#mp').hidden) return; MAP.dirty = 0; frame(); var d = window.devicePixelRatio || 1, W2 = cv.width / d, H2 = cv.height / d;
     if (!MAP.s) MAP.s = Math.min(W2, H2) / 700; var S = MAP.s, X = function (m) { return (m[0] - MAP.x) * S + W2 / 2; }, Y = function (m) { return (m[1] - MAP.y) * S + H2 / 2; }, V = MAP.view, onPhoto = V === 'photo';
     cx.setTransform(d, 0, 0, d, 0, 0); cx.fillStyle = V === 'photo' ? '#3A4239' : '#E7ECE4'; cx.fillRect(0, 0, W2, H2);
+    /* the land, its heights and the paths follow the eye: looked at more than 450 m from where they were made, they are made again there */
+    if (Math.hypot(MAP.x - MAP.fc[0], MAP.y - MAP.fc[1]) > 450) { MAP.fc = [Math.round(MAP.x / 100) * 100, Math.round(MAP.y / 100) * 100]; MAP.field = null; terrain(); osm(); }
     var tilesN = onPhoto ? photo(W2, H2, S, X, Y) : 0, F = MAP.field && !MAP.field.none ? MAP.field : null; if (!MAP.field) fieldSoon();
-    if (V === 'land' && F && F.img) { cx.imageSmoothingEnabled = true; cx.drawImage(F.img, X([F.x0, 0]), Y([0, F.y0]), F.w * S, F.h * S); }
+    if (V === 'land') landBase(cx, X, Y, S, W2, H2, F);
     paintBoard(cx, X, Y, S, MAP.mode === 'ref');
     var line = function (g, close) { cx.beginPath(); g.forEach(function (p, i) { var m = toM(p[0], p[1]); cx[i ? 'lineTo' : 'moveTo'](X(m), Y(m)); }); if (close) cx.closePath(); };
     var ink = onPhoto ? 'rgba(255,255,255,' : 'rgba(20,33,26,';
     if (V !== 'photo') (MAP.ground || []).forEach(function (e) { var t = e.t, g = e.g, closed = g.length > 2 && g[0][0] === g[g.length - 1][0] && g[0][1] === g[g.length - 1][1];
-      if (closed && (t.natural === 'wood' || t.landuse === 'forest' || t.natural === 'scrub')) { line(g, 1); cx.fillStyle = 'rgba(47,74,54,.10)'; cx.fill(); } });
+      if (closed && (t.natural === 'wood' || t.landuse === 'forest' || t.natural === 'scrub')) { if (V === 'land' && F && F.cover) return; line(g, 1); cx.fillStyle = V === 'land' ? 'rgba(150,176,140,.75)' : 'rgba(47,74,54,.10)'; cx.fill(); } });
     /* the contours: all of them on TERRAIN, every fifth on the photograph and the plan, each with its height now and then */
     if (F && F.lines) { var every = V === 'land'; cx.lineJoin = 'round'; [0, 1].forEach(function (mj) { cx.beginPath(); F.lines.forEach(function (q) { if (q.m !== !!mj || (!q.m && (!every || S < 0.35))) return; q.p.forEach(function (m, i) { cx[i ? 'lineTo' : 'moveTo'](X(m), Y(m)); }); });
-        cx.strokeStyle = onPhoto ? (mj ? 'rgba(255,255,255,.55)' : 'rgba(255,255,255,.3)') : mj ? 'rgba(60,52,40,.62)' : 'rgba(60,52,40,.30)'; cx.lineWidth = mj ? 1.2 : 0.7; cx.stroke(); });
+        cx.strokeStyle = onPhoto ? (mj ? 'rgba(255,255,255,.55)' : 'rgba(255,255,255,.3)') : V === 'land' ? (mj ? 'rgba(60,52,40,.34)' : 'rgba(60,52,40,.16)') : mj ? 'rgba(60,52,40,.62)' : 'rgba(60,52,40,.30)'; cx.lineWidth = mj ? 1.1 : 0.6; cx.stroke(); });
       cx.font = '500 10px Plex, ui-monospace, monospace'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; var used = [];
       F.lab.forEach(function (l) { var x = X(l.p), y = Y(l.p); if (x < 20 || y < (MAP.barB || 62) + 48 || x > W2 - 20 || y > H2 - 120 || used.some(function (u) { return Math.abs(u[0] - x) < 110 && Math.abs(u[1] - y) < 70; })) return; used.push([x, y]);
         var a = l.a; if (a > Math.PI / 2) a -= Math.PI; if (a < -Math.PI / 2) a += Math.PI; cx.save(); cx.translate(x, y); cx.rotate(a); halo(cx, Math.round(l.h) + '', 0, 0, onPhoto, onPhoto ? '#EEF1EC' : 'rgba(60,52,40,.9)'); cx.restore(); });
       cx.textBaseline = 'alphabetic'; }
     (MAP.ground || []).forEach(function (e) { var t = e.t, g = e.g; if (g.length === 1) { if (t.natural === 'tree' && !onPhoto) { var m = toM(g[0][0], g[0][1]); cx.beginPath(); cx.arc(X(m), Y(m), 2.5, 0, 7); cx.fillStyle = 'rgba(47,74,54,.45)'; cx.fill(); } return; }
       if (/pinetum/i.test(t.name || '') && g.length > 2) { line(g, 1); cx.strokeStyle = ink + '.9)'; cx.lineWidth = 1.2; cx.setLineDash([10, 3, 2, 3]); cx.stroke(); cx.setLineDash([]); return; }
-      if (t.waterway || t.natural === 'water') { line(g, t.natural === 'water'); cx.strokeStyle = onPhoto ? 'rgba(220,230,225,.8)' : '#8FA69A'; cx.lineWidth = t.waterway === 'river' ? 4 : 2; cx.stroke(); }
+      if (t.waterway || t.natural === 'water') { line(g, t.natural === 'water'); if (V === 'land' && t.natural === 'water') { cx.fillStyle = '#BCD0CB'; cx.fill(); } cx.strokeStyle = onPhoto ? 'rgba(220,230,225,.8)' : V === 'land' ? '#9DB8B1' : '#8FA69A'; cx.lineWidth = t.waterway === 'river' ? 4 : 2; cx.stroke(); }
+      else if (t.highway && V === 'land') { line(g); var bg = /^(primary|secondary|tertiary|unclassified|residential|service)$/.test(t.highway); cx.lineCap = 'round'; cx.lineJoin = 'round'; cx.strokeStyle = 'rgba(20,33,26,.22)'; cx.lineWidth = bg ? 6.5 : 4.2; cx.stroke(); cx.strokeStyle = '#FBFCF8'; cx.lineWidth = bg ? 4.5 : 2.6; cx.stroke(); cx.lineCap = 'butt'; }
       else if (t.highway) { line(g); var big = /^(primary|secondary|tertiary|unclassified|residential|service)$/.test(t.highway); cx.strokeStyle = ink + (onPhoto ? '.85)' : big ? '1)' : '.7)'); cx.lineWidth = big ? 2.4 : 1; cx.setLineDash(big ? [] : [3, 3]); cx.stroke(); cx.setLineDash([]); }
       else if (t.barrier) { line(g); cx.strokeStyle = ink + '.6)'; cx.lineWidth = 2; cx.lineCap = 'round'; cx.setLineDash([0, 5]); cx.stroke(); cx.setLineDash([]); cx.lineCap = 'butt'; } });
     paintFeat(cx, X, Y, onPhoto, S);
@@ -525,7 +560,7 @@
     P.forEach(function (p) { var r = p.r, dim = MAP.focus && r.l !== MAP.focus, sel = r.id === MAP.sel || r.id === CUR || r.id === MAP.pid; cx.globalAlpha = dim ? 0.3 : 1;
       cx.beginPath(); cx.arc(p.x, p.y, sel ? R + 2.5 : R, 0, 7); cx.fillStyle = FAM[famOf(r.l)]; cx.fill(); cx.strokeStyle = sel ? '#14211A' : '#EEF1EC'; cx.lineWidth = sel ? 2.5 : onPhoto ? 2 : 1.5; cx.stroke(); if (onPhoto && !sel) { cx.beginPath(); cx.arc(p.x, p.y, R + 1.5, 0, 7); cx.strokeStyle = 'rgba(20,33,26,.85)'; cx.lineWidth = 1; cx.stroke(); }
       if (!r.l) { cx.fillStyle = '#EEF1EC'; cx.fillText('?', p.x - 3, p.y + 0.5); }
-      if (S > 1.1 || sel || (MAP.focus && !dim)) { var tx = r.no || shortName(r.l), w = cx.measureText(tx).width + 6, bx = p.x + R + 3, by = p.y - 7;
+      if ((S > 1.1 || sel || (MAP.focus && !dim)) && (r.no || r.l)) { var tx = r.no || shortName(r.l), w = cx.measureText(tx).width + 6, bx = p.x + R + 3, by = p.y - 7;
         if (!boxes.some(function (b) { return bx < b[0] + b[2] && bx + w > b[0] && by < b[1] + 14 && by + 14 > b[1]; })) { boxes.push([bx, by, w]); halo(cx, tx, bx + 3, p.y + 0.5, onPhoto); } }
       cx.globalAlpha = 1; });
     cx.textBaseline = 'alphabetic'; paintStops(cx, X, Y);
@@ -536,13 +571,13 @@
     var sp = {}; placed.forEach(function (r) { if (r.l) sp[r.l] = 1; });
     $('#st').textContent = [placed.length + ' ' + say('TREES'), Object.keys(sp).length + ' ' + say('KINDS'), ha ? (ha >= 0.1 ? ha.toFixed(1) + ' HA' : Math.round(ha * 1e4) + ' M²') : '', F ? Math.round(F.lo) + '–' + Math.round(F.hi) + ' M' : '', F && F.lines && V !== 'photo' ? say('CONTOURS') + ' ' + MAP.iv + ' M' : ''].filter(Boolean).join(' · ');
     var mp = $('#mp'); mp.dataset.tiles = tilesN; mp.dataset.field = F && F.img ? '1' : ''; mp.dataset.dots = P.length; mp.dataset.shifted = shifted; mp.dataset.view = V; }
-  var shortName = function (l) { return (l || '').split(' ').map(function (w, i) { return i ? w.slice(0, 5) : w[0] + '.'; }).join(' '); };
+  var shortName = function (l) { if (!l) return ''; return l.split(' ').map(function (w, i) { return i ? w.slice(0, 5) : w[0] + '.'; }).join(' '); };
 
-  function showMap(on) { $('#mp').hidden = !on; $('#main').classList.toggle('off', on); D.body.classList.toggle('onmap', on); $('#mapb').setAttribute('aria-pressed', String(on)); $('#mapb').textContent = say(on ? 'LIST' : 'MAP');
+  function showMap(on) { if (!on && HL) setTimeout(heroSoon, 0); $('#mp').hidden = !on; $('#main').classList.toggle('off', on); D.body.classList.toggle('onmap', on); $('#mapb').setAttribute('aria-pressed', String(on)); $('#mapb').textContent = say(on ? 'LIST' : 'MAP');
     if (on) { MAP.barB = Math.round($('.bar').getBoundingClientRect().bottom); $('#mp').style.setProperty('--bar', MAP.barB + 'px'); }
     if (on && !MAP.gon) { gps(true); MAP.gon = 1; size(); osm(); terrain(); legend(); boardLoad(); if (!MAP.fit) { MAP.fit = 1; fitAll(); } } if (!on) { if (MAP.gon) { MAP.gon = 0; gps(false); } peek(null); menu(false); if (MAP.mode === 'draw') drawEnd(); else if (MAP.mode === 'ref') boardEnd(false); else if (MAP.mode) placeEnd(); } MAP.dirty = 1; }
   /* the map opened the first time: fitted to the trees met (and 40 m about them), else 700 m about the pinetum */
-  function fitAll() { frame(); var ms = here().map(function (r) { return toM(r.lat, r.lon); }), w = cv.clientWidth || 360, h = (cv.clientHeight || 640) - 200;
+  function fitAll() { frame(); var ms = here().filter(function (r) { return r.l; }).map(function (r) { return toM(r.lat, r.lon); }), w = cv.clientWidth || 360, h = (cv.clientHeight || 640) - 200;
     if (!ms.length) { var c = toM(site()[0], site()[1]); MAP.x = c[0]; MAP.y = c[1]; MAP.s = Math.min(w, h) / 700; MAP.dirty = 1; return; } var xs = ms.map(function (m) { return m[0]; }), ys = ms.map(function (m) { return m[1]; }), x0 = Math.min.apply(0, xs), x1 = Math.max.apply(0, xs), y0 = Math.min.apply(0, ys), y1 = Math.max.apply(0, ys);
     MAP.x = (x0 + x1) / 2; MAP.y = (y0 + y1) / 2; MAP.s = Math.max(0.2, Math.min(6, Math.min(w / (x1 - x0 + 80), h / (y1 - y0 + 80)))); MAP.dirty = 1; }
   /* a kind shown on the map from the list: its trees lit, the rest dim, the map fitted to them */
@@ -573,7 +608,7 @@
       '<div class="pka"><button type="button" data-a="move">' + esc(say('MOVE')) + '</button><button type="button" data-a="open">' + esc(say('OPEN')) + '</button></div>';
     p.hidden = false; MAP.dirty = 1; }
   $('#pk').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; var id = MAP.sel;
-    if (b.dataset.a === 'fopen') { var fid = MAP.fsel; peek(null); openFeat(fid); return; } if (b.dataset.a === 'fprint') { var fw = featOf(MAP.fsel); if (fw) printWalk(fw, b); return; }
+    if (b.dataset.a === 'fopen') { var fid = MAP.fsel; peek(null); openFeat(fid); return; } if (b.dataset.a === 'fprint' || b.dataset.a === 'fsave') { var fw = featOf(MAP.fsel); if (fw) printWalk(fw, b, b.dataset.a === 'fsave'); return; }
     if (b.dataset.a === 'x') peek(null); else if (b.dataset.a === 'open') { peek(null); showMap(false); openSheet(id, 'map'); } else if (b.dataset.a === 'move') { peek(null); placeStart(id, 'map'); } });
 
   /* ───────── placing a tree: the map moves under a cross in the middle; the height there and how far from the GPS fix; SET puts the tree there ───────── */
@@ -647,13 +682,13 @@
   function walkFix(c) { if (!DR || !DR.gps || c.accuracy > 25) return; var L = DR.g[DR.g.length - 1]; if (!L || metres(L, [c.latitude, c.longitude]) >= 4) { drawAdd([c.latitude, c.longitude]); var m = toM(c.latitude, c.longitude); MAP.x = m[0]; MAP.y = m[1]; } }
 
   /* the shortest order through a walk's trees: nearest first, then any two legs that cross uncrossed (2-opt), from where one stands if at the pinetum */
-  function route(f) { var S0 = stopsOf(f); if (S0.length < 3) return; frame(); var P = S0.map(function (s) { return toM(s.lat, s.lon); }), n = P.length, d = function (a, b) { return Math.hypot(P[a][0] - P[b][0], P[a][1] - P[b][1]); };
+  function route(f, quiet) { var S0 = stopsOf(f); if (S0.length < 3) return; frame(); var P = S0.map(function (s) { return toM(s.lat, s.lon); }), n = P.length, d = function (a, b) { return Math.hypot(P[a][0] - P[b][0], P[a][1] - P[b][1]); };
     var st = 0; if (G.at && atSite(G.at.lat, G.at.lon)) { var me = toM(G.at.lat, G.at.lon), bd = 1e12; P.forEach(function (p, i) { var x = Math.hypot(p[0] - me[0], p[1] - me[1]); if (x < bd) { bd = x; st = i; } }); }
     var ord = [st], left = P.map(function (p, i) { return i; }).filter(function (i) { return i !== st; });
     while (left.length) { var a = ord[ord.length - 1], bi = 0; left.forEach(function (j, k) { if (d(a, j) < d(a, left[bi])) bi = k; }); ord.push(left.splice(bi, 1)[0]); }
     for (var better = 1, it = 0; better && it < 60; it++) { better = 0; for (var i = 1; i < n - 1; i++) for (var j = i + 1; j < n; j++) { var A = ord[i - 1], B = ord[i], C = ord[j], E = j + 1 < n ? ord[j + 1] : null;
         if (d(A, C) + (E == null ? 0 : d(B, E)) < d(A, B) + (E == null ? 0 : d(C, E)) - 0.01) { ord = ord.slice(0, i).concat(ord.slice(i, j + 1).reverse(), ord.slice(j + 1)); better = 1; } } }
-    snap(); f.g = ord.map(function (i) { return [S0[i].lat, S0[i].lon]; }); f.pi = ord.map(function (i) { return S0[i].id; }); f.ed = Date.now(); saveFeat(); }
+    if (!quiet) snap(); f.g = ord.map(function (i) { return [S0[i].lat, S0[i].lon]; }); f.pi = ord.map(function (i) { return S0[i].id; }); f.ed = Date.now(); saveFeat(); }
 
   /* one thing: its kind, name, size, status and priority (a job), how much of the ground (a weed), its stops (a walk), photographs, a note */
   var FC = null;
@@ -667,7 +702,7 @@
     $('#fsc').innerHTML = walk ? (S1.length > 2 ? '<button type="button" data-a="route">' + esc(say('ROUTE')) + '</button>' : '') :
       '<button type="button" class="on" data-a="s">' + esc(say(f.s || 'OPEN')) + '</button><button type="button" data-a="p"' + (f.p ? ' class="on"' : '') + '>' + esc(say(f.p || 'PRIORITY')) + '</button>' + (f.k === 'weed' ? '<button type="button" data-a="c"' + (f.c ? ' class="on"' : '') + '>' + esc(f.c || say('COVER')) + '</button>' : '');
     $('#fph').innerHTML = (f.ph || []).map(function (p, i) { return '<figure data-i="' + i + '" style="margin:0;position:relative">' + (FT[p.id] ? '<img src="' + FT[p.id] + '" alt="">' : '<i></i>') + '<button class="px" type="button" aria-label="' + esc(say('DELETE')) + '">×</button></figure>'; }).join('') + '<label class="pa">+<input type="file" accept="image/*" multiple hidden></label>';
-    loadFT([f]); $('#fsp').hidden = $('#fsv').hidden = !walk || !S1.length; $('#fsp').textContent = say('PRINT'); $('#fsv').textContent = say('SAVE'); $('#fsh').textContent = say('MOVE'); if ($('#fdel').dataset.sure !== '1') $('#fdel').textContent = say('DELETE'); $('#fsx').textContent = say('DONE'); $('#fn').placeholder = say('NAME'); $('#fnt').placeholder = say('NOTE'); }
+    loadFT([f]); $('#fsv').hidden = !walk || !S1.length; $('#fsp').hidden = $('#fsv').hidden || !canPrint(); $('#fsp').textContent = say('PRINT'); $('#fsv').textContent = say('SAVE'); $('#fsh').textContent = say('MOVE'); if ($('#fdel').dataset.sure !== '1') $('#fdel').textContent = say('DELETE'); $('#fsx').textContent = say('DONE'); $('#fn').placeholder = say('NAME'); $('#fnt').placeholder = say('NOTE'); }
   $('#fsk').addEventListener('click', function (e) { var b = e.target.closest('button'), f = featOf(FC); if (!b || !f) return; if (this.dataset.all !== '1') { this.dataset.all = '1'; drawFeat(); return; }
     if (b.dataset.k !== f.k) { snap(); f = featOf(FC); f.k = b.dataset.k; if (f.k === 'walk') delete f.s; else f.s = f.s || 'OPEN'; f.ed = Date.now(); saveFeat(); } this.dataset.all = ''; drawFeat(); });
   $('#fsc').addEventListener('click', function (e) { var b = e.target.closest('button'), f = featOf(FC); if (!b || !f) return; var a = b.dataset.a, nx = function (L, v, none) { var i = L.indexOf(v); return i + 1 < L.length ? L[i + 1] : none ? '' : L[0]; };
@@ -690,7 +725,7 @@
   function peekF(id) { var f = featOf(id), p = $('#pk'); if (!f) { p.hidden = true; return; } MAP.sel = null; MAP.fsel = id; var ph = f.ph && f.ph[0] && FT[f.ph[0].id]; loadFT([f]);
     p.innerHTML = '<button class="pkb" type="button" data-a="x" aria-label="Back">←</button>' + (ph ? '<img class="own" src="' + ph + '" alt="">' : '<i class="none kd">' + esc(say(f.k.toUpperCase())) + '</i>') +
       '<div class="pki"><b>' + esc(f.n || say(f.k.toUpperCase())) + '</b><em>' + esc([f.n ? say(f.k.toUpperCase()) : '', sizeOf(f), f.k === 'walk' ? stopsOf(f).length + ' ' + say('TREES') : ''].filter(Boolean).join(' · ')) + '</em><em>' + esc([f.s ? say(f.s) : '', f.p ? say(f.p) : '', f.c || ''].filter(Boolean).join(' · ')) + '</em></div>' +
-      '<div class="pka">' + (f.k === 'walk' && stopsOf(f).length ? '<button type="button" data-a="fprint">' + esc(say('PRINT')) + '</button>' : '') + '<button type="button" data-a="fopen">' + esc(say('OPEN')) + '</button></div>';
+      '<div class="pka">' + (f.k === 'walk' && stopsOf(f).length ? (canPrint() ? '<button type="button" data-a="fprint">' + esc(say('PRINT')) + '</button>' : '<button type="button" data-a="fsave">' + esc(say('SAVE')) + '</button>') : '') + '<button type="button" data-a="fopen">' + esc(say('OPEN')) + '</button></div>';
     p.hidden = false; MAP.dirty = 1; }
   /* the nearest thing to a tap: a point, a line, the inside of an area */
   function featAt(x, y, X, Y) { var best = null, bd = 24; FEAT.forEach(function (f) { var g = (f.g || []).map(function (p) { var m = toM(p[0], p[1]); return [X(m), Y(m)]; }); if (!g.length) return; var k = geomOf(f), dd = 1e9;
@@ -706,9 +741,10 @@
     var path = function (g, close) { cx.beginPath(); g.forEach(function (p, i) { var m = toM(p[0], p[1]); cx[i ? 'lineTo' : 'moveTo'](X(m), Y(m)); }); if (close) cx.closePath(); };
     var one = function (f, live) { var g = f.g || [], k = geomOf(f), sel = f.id === MAP.fsel || live; if (!g.length) return; cx.globalAlpha = f.s === 'DONE' && !sel ? 0.4 : 1; cx.setLineDash([]); cx.lineJoin = 'round'; cx.lineCap = 'round';
       if (k === 'point') { var m = toM(g[0][0], g[0][1]), x = X(m), y = Y(m), r = sel ? 7 : 5; cx.save(); cx.translate(x, y); cx.rotate(Math.PI / 4); if (f.k === 'weed') { cx.strokeStyle = onPhoto ? '#14211A' : '#EEF1EC'; cx.lineWidth = 4; cx.strokeRect(-r, -r, r * 2, r * 2); cx.strokeStyle = ink; cx.lineWidth = 1.6; cx.strokeRect(-r, -r, r * 2, r * 2); } else { cx.fillStyle = f.k === 'pond' || f.k === 'drain' ? wat : ink; cx.fillRect(-r, -r, r * 2, r * 2); cx.strokeStyle = onPhoto ? '#14211A' : '#EEF1EC'; cx.lineWidth = 1.5; cx.strokeRect(-r, -r, r * 2, r * 2); } cx.restore(); }
-      else if (k === 'area') { path(g, 1); cx.fillStyle = f.k === 'pond' ? (onPhoto ? 'rgba(214,228,222,.35)' : 'rgba(111,140,128,.35)') : f.k === 'weed' ? hatch(cx, onPhoto) : onPhoto ? 'rgba(255,255,255,.12)' : 'rgba(20,33,26,.07)'; cx.fill();
+      else if (k === 'area') { path(g, 1); cx.fillStyle = f.k === 'pond' ? (onPhoto ? 'rgba(214,228,222,.35)' : MAP.view === 'land' ? '#BCD0CB' : 'rgba(111,140,128,.35)') : f.k === 'weed' ? hatch(cx, onPhoto) : onPhoto ? 'rgba(255,255,255,.12)' : 'rgba(20,33,26,.07)'; cx.fill();
         cx.strokeStyle = f.k === 'pond' ? wat : f.k === 'weed' ? wd : ink; cx.lineWidth = sel ? 2.5 : f.k === 'weed' ? 1 : 1.5; if (f.k === 'weed') cx.setLineDash([2, 2]); cx.stroke(); }
       else { path(g); if (f.k === 'walk') { cx.strokeStyle = onPhoto ? 'rgba(20,33,26,.55)' : 'rgba(238,241,236,.9)'; cx.lineWidth = sel ? 8 : 6; cx.stroke(); cx.strokeStyle = onPhoto ? '#EEF1EC' : '#2F4A36'; cx.lineWidth = sel ? 4 : 3; }
+        else if (f.k === 'track' && MAP.view === 'land') { cx.strokeStyle = 'rgba(20,33,26,.25)'; cx.lineWidth = sel ? 6.5 : 5; cx.stroke(); cx.strokeStyle = '#FBFCF8'; cx.lineWidth = sel ? 4.5 : 3.2; }
         else if (f.k === 'track') { cx.strokeStyle = ink; cx.lineWidth = sel ? 3 : 2; cx.setLineDash([8, 4]); } else if (f.k === 'fence') { cx.strokeStyle = ink; cx.lineWidth = sel ? 2.6 : 2; cx.setLineDash([0, 5]); }
         else if (f.k === 'drain') { cx.strokeStyle = wat; cx.lineWidth = sel ? 3.5 : 2.5; } else if (f.k === 'weed') { cx.strokeStyle = wd; cx.lineWidth = sel ? 2.5 : 1.6; cx.setLineDash([2, 2]); } else { cx.strokeStyle = ink; cx.lineWidth = sel ? 2.5 : 1.5; } cx.stroke(); }
       cx.setLineDash([]); cx.globalAlpha = 1;
@@ -746,7 +782,7 @@
   $('#ad').addEventListener('click', function () { menu(); });
   $('#am').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return;
     if (b.dataset.k) { drawStart(b.dataset.k); return; } if (b.dataset.r) { boardStart(); return; } if (b.dataset.l) { menu(false); listF(b.dataset.l); return; }
-    if (b.dataset.c) { if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = say('CENTRE') + '?'; return; } var ll = toLL(MAP.x, MAP.y); put('da.conifers.site.v1', [+ll[0].toFixed(6), +ll[1].toFixed(6)]); C0 = null; frame(); MAP.x = 0; MAP.y = 0; MAP.field = null; TT = {}; osm(); terrain(); menu(false); MAP.dirty = 1; } });
+    if (b.dataset.c) { if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = say('CENTRE') + '?'; return; } var ll = toLL(MAP.x, MAP.y); put('da.conifers.site.v1', [+ll[0].toFixed(6), +ll[1].toFixed(6)]); C0 = null; frame(); MAP.x = 0; MAP.y = 0; MAP.fc = [0, 0]; MAP.field = null; TT = {}; osm(); terrain(); menu(false); MAP.dirty = 1; } });
   /* JOBS (open first, then by priority, the done ones last) and WALKS, as a list; a tap shows it on the map */
   function listF(w) { var PR = { SAFETY: 0, SOON: 1, ROUTINE: 2 }, L = FEAT.filter(function (f) { return w === 'walks' ? f.k === 'walk' : f.k !== 'walk'; }).sort(function (a, b) { return ((a.s === 'DONE') - (b.s === 'DONE')) || ((a.p ? PR[a.p] : 3) - (b.p ? PR[b.p] : 3)) || (b.ed || 0) - (a.ed || 0); });
     $('#fll').innerHTML = L.map(function (f) { return '<li class="' + (f.s === 'DONE' ? 'done' : '') + '"><button type="button" data-id="' + f.id + '"><b>' + esc(f.n || say(f.k.toUpperCase())) + '</b><em>' + esc(f.s ? say(f.s) : '') + '</em><i>' + esc([f.n ? say(f.k.toUpperCase()) : '', sizeOf(f), f.p ? say(f.p) : '', f.c || ''].filter(Boolean).join(' · ')) + '</i><i>' + esc(day(f.ed || f.at)) + '</i></button></li>'; }).join('');
@@ -831,8 +867,8 @@
     feats.forEach(function (o) { (o.ph || []).forEach(function (p, i) { p.f = 'photos/' + o.k + '_' + safe(o.n || o.id) + '_' + (i + 1) + '.jpg'; if (withPhotos) jobs.push(one('f', p.id).then(function (v) { if (v) files.push({ n: p.f, d: b64(v.src) }); })); }); });
     if (withPhotos) jobs.push(each('p', function (v) { var f = 'photos/species_' + safe(v.l) + '.jpg'; sp.push({ l: v.l, f: f }); files.push({ n: f, d: b64(v.src) }); }));
     return Promise.all(jobs).then(function () {
-      var head = ['id', 'latin', 'common', 'family', 'sign_no', 'lat', 'lon', 'gps_m', 'alt_m', 'ground_m', 'where_from', 'met', 'note', 'photos', 'nztm_e', 'nztm_n', 'status', 'health', 'label', 'id_by', 'girth_cm', 'sign_name'];
-      var rows = recs.map(function (r) { var t = info(r.l), g = r.lat != null ? nztm(r.lat, r.lon) : ['', '']; return [r.id, r.l, t[1], t[2], r.no, r.lat, r.lon, r.acc, r.alt, gnd(r), r.src || '', iso(r.at), r.note, (r.ph || []).map(function (p) { return p.tag + ':' + p.f; }).join(' '), g[0], g[1], r.st, r.cd, r.lb, r.vf, r.gi, r.vt].map(csvq).join(','); });
+      var head = ['id', 'latin', 'common', 'family', 'sign_no', 'lat', 'lon', 'gps_m', 'alt_m', 'ground_m', 'where_from', 'met', 'note', 'photos', 'nztm_e', 'nztm_n', 'status', 'health', 'label', 'id_by', 'girth_cm', 'sign_name', 'phone'];
+      var rows = recs.map(function (r) { var t = info(r.l), g = r.lat != null ? nztm(r.lat, r.lon) : ['', '']; return [r.id, r.l, t[1], t[2], r.no, r.lat, r.lon, r.acc, r.alt, gnd(r), r.src || '', iso(r.at), r.note, (r.ph || []).map(function (p) { return p.tag + ':' + p.f; }).join(' '), g[0], g[1], r.st, r.cd, r.lb, r.vf, r.gi, r.vt, r.by].map(csvq).join(','); });
       /* Darwin Core: one living specimen a row; the radius is what this phone was 95 in 100 sure of */
       var dh = ['occurrenceID', 'basisOfRecord', 'catalogNumber', 'scientificName', 'verbatimIdentification', 'identificationQualifier', 'identificationVerificationStatus', 'vernacularName', 'family', 'eventDate', 'decimalLatitude', 'decimalLongitude', 'geodeticDatum', 'coordinateUncertaintyInMeters', 'georeferenceSources', 'georeferencedDate', 'minimumElevationInMeters', 'maximumElevationInMeters', 'occurrenceStatus', 'degreeOfEstablishment', 'pathway', 'country', 'countryCode', 'stateProvince', 'locality', 'occurrenceRemarks', 'associatedMedia', 'verbatimCoordinates', 'verbatimCoordinateSystem'];
       var dw = recs.map(function (r) { var t = info(r.l), h = gnd(r), g = r.lat != null ? nztm(r.lat, r.lon) : null, src = { gps: 'GPS (phone, averaged)', map: 'aerial photograph (Esri World Imagery)', photo: 'photograph EXIF GPS' }[r.src] || '';
@@ -873,20 +909,31 @@
   var goneM = function () { var g = get('da.conifers.gone.v2', {}); return g && typeof g === 'object' && !Array.isArray(g) ? g : {}; };
   function gone(id) { var g = goneM(); g[id] = Date.now(); put('da.conifers.gone.v2', g); }
   var dead = function (o, g) { return g[o.id] && (o.ed || 0) <= g[o.id]; };
-  function keepSoon() { clearTimeout(keepT); keepT = setTimeout(keepNow, 12000); }
-  function keepNow() { if (!KEY || keeping || navigator.onLine === false || (!REC.length && !FEAT.length)) return; keeping = 1; var base = '/api/keep/' + KEY + '/';
-    /* two phones on one KEY: what is kept is read and laid under what is here first, then the whole is kept */
-    fetch(base + 'conifers.json', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }).then(function (j) { if (j && Array.isArray(j.records) && (j.at || 0) > get('da.conifers.keptat.v1', 0)) { merge(j); draw(); MAP.dirty = 1; } clearTimeout(keepT); })
-    .then(function () { return fetch(base + 'conifers.json', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ v: 2, at: Date.now(), records: REC, found: GOT, mine: MINE, feat: FEAT, track: TRK, site: get('da.conifers.site.v1', null), gone: goneM() }) }); }).then(function (r) { if (!r.ok) throw r.status; put('da.conifers.keptat.v1', Date.now());
-      var want = []; REC.concat(FEAT).forEach(function (o) { (o.ph || []).forEach(function (p) { if (!KEPT[p.id]) want.push(p.id); }); });
-      return want.slice(0, 30).reduce(function (pr, id) { return pr.then(function () { return one('f', id).then(function (v) { if (!v) return; return fetch(base + 'p-' + id + '.jpg', { method: 'PUT', headers: { 'content-type': 'image/jpeg' }, body: b64(v.src) }).then(function (r2) { if (r2.ok) { KEPT[id] = 1; put('da.conifers.kept.v1', KEPT); } }); }); }); }, Promise.resolve()).then(function () { if (want.length > 30) keepSoon(); }); })
-      .catch(function () {}).then(function () { keeping = 0; keyB(); }); }
+  var MERGING = 0, DIRTY = 1, ETAG = '';
+  function keepSoon() { if (MERGING) return; DIRTY = 1; clearTimeout(keepT); keepT = setTimeout(keepNow, 12000); }
+  /* the photographs another phone kept, fetched once each, by id */
+  function pull(ids, k) { return ids.reduce(function (pr, id) { return pr.then(function () { return one('f', id).then(function (have) { if (have) return;
+      return fetch('/api/keep/' + k + '/p-' + id + '.jpg').then(function (r) { return r.ok ? r.blob() : null; }).then(function (bl) { if (!bl) return; return new Promise(function (res) { var fr = new FileReader(); fr.onload = function () { var src = fr.result, im = new Image(); im.onload = function () { FT[id] = shrink(im, 200, 0.72); keep('f', { id: id, src: src, th: FT[id], at: Date.now() }); KEPT[id] = 1; res(); }; im.onerror = res; im.src = src; }; fr.onerror = res; fr.readAsDataURL(bl); }); }); }).catch(function () {}); }); }, Promise.resolve()).then(function () { put('da.conifers.kept.v1', KEPT); }); }
+  var took = function (j) { if (!j || !Array.isArray(j.records)) return; MERGING = 1; var need; try { need = merge(j); } finally { MERGING = 0; } draw(); MAP.dirty = 1; if (FC) drawFeat(); if (need.length) pull(need, KEY).then(function () { draw(); MAP.dirty = 1; }); };
+  /* KEEP: everything here goes off the phone under the KEY; the server lays it over what other phones on the same KEY kept and sends the
+     whole back, so five phones on one KEY each hold everyone's trees, things and photographs */
+  function keepNow() { if (!KEY || keeping || navigator.onLine === false) return; keeping = 1; DIRTY = 0; var base = '/api/keep/' + KEY + '/';
+    fetch(base + 'conifers.json', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ v: 2, at: Date.now(), records: REC, found: GOT, mine: MINE, feat: FEAT, track: TRK, site: get('da.conifers.site.v1', null), gone: goneM() }) })
+      .then(function (r) { if (!r.ok) throw r.status; ETAG = r.headers.get('etag') || ''; put('da.conifers.keptat.v1', Date.now()); return r.json(); }).then(function (j) { took(j);
+        var want = []; REC.concat(FEAT).forEach(function (o) { (o.ph || []).forEach(function (p) { if (!KEPT[p.id]) want.push(p.id); }); });
+        return want.slice(0, 30).reduce(function (pr, id) { return pr.then(function () { return one('f', id).then(function (v) { if (!v) return; return fetch(base + 'p-' + id + '.jpg', { method: 'PUT', headers: { 'content-type': 'image/jpeg' }, body: b64(v.src) }).then(function (r2) { if (r2.ok) { KEPT[id] = 1; put('da.conifers.kept.v1', KEPT); } }); }); }); }, Promise.resolve()).then(function () { if (want.length > 30) keepSoon(); }); })
+      .catch(function () { DIRTY = 1; }).then(function () { keeping = 0; keyB(); }); }
+  /* every minute the page is open: what changed here goes; else only a look at whether another phone kept something */
+  function look() { if (!KEY || keeping || navigator.onLine === false || D.visibilityState === 'hidden') return; if (DIRTY) { keepNow(); return; }
+    fetch('/api/keep/' + KEY + '/conifers.json', { cache: 'no-store', headers: ETAG ? { 'if-none-match': ETAG } : {} }).then(function (r) { if (r.status === 304 || !r.ok) return null; ETAG = r.headers.get('etag') || ''; return r.json(); }).then(took).catch(function () {}); }
+  setInterval(look, 60000); D.addEventListener('visibilitychange', function () { if (D.visibilityState === 'visible') look(); });
   function keyB() { var t = get('da.conifers.keptat.v1', 0); $('#key').textContent = say('KEY') + ' ' + KEY.slice(0, 5) + (t ? ' · ' + say('KEPT') + ' ' + new Date(t).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) : ''); $('#key').hidden = !KEY; }
-  $('#key').addEventListener('click', function () { var f = $('#kf'); f.hidden = !f.hidden; if (!f.hidden) { var i = $('#ki'); i.value = KEY; i.select(); } });
-  $('#kf').addEventListener('submit', function (e) { e.preventDefault(); var k = $('#ki').value.trim().toLowerCase(), f = this; if (!/^[a-z0-9]{26}$/.test(k)) return; if (k === KEY) { f.hidden = true; return; }
-    fetch('/api/keep/' + k + '/conifers.json', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (!j || !Array.isArray(j.records)) { $('#ki').value = ''; $('#ki').placeholder = say('KEY') + ' ?'; return; }
-      var want = merge(j); KEY = k; put('da.conifers.key.v1', KEY); KEPT = {}; f.hidden = true;
-      return want.reduce(function (pr, id) { return pr.then(function () { return fetch('/api/keep/' + k + '/p-' + id + '.jpg').then(function (r) { return r.ok ? r.blob() : null; }).then(function (bl) { if (!bl) return; return new Promise(function (res) { var fr = new FileReader(); fr.onload = function () { var src = fr.result, im = new Image(); im.onload = function () { FT[id] = shrink(im, 200, 0.72); keep('f', { id: id, src: src, th: FT[id], at: Date.now() }); KEPT[id] = 1; res(); }; im.onerror = res; im.src = src; }; fr.onerror = res; fr.readAsDataURL(bl); }); }); }); }, Promise.resolve()).then(function () { put('da.conifers.kept.v1', KEPT); draw(); MAP.dirty = 1; keepNow(); }); }).catch(function () {}); });
+  /* KEY opens the link for this list (/pinetum#k=…): on another phone it joins it, and from then on both keep to one place */
+  var joinU = function () { return location.origin + '/pinetum#k=' + KEY; };
+  $('#key').addEventListener('click', function () { var f = $('#kf'); f.hidden = !f.hidden; if (!f.hidden) { var i = $('#ki'); i.value = joinU(); i.select(); } });
+  function join(k) { if (!/^[a-z0-9]{26}$/.test(k) || k === KEY) return false; KEY = k; put('da.conifers.key.v1', KEY); KEPT = {}; put('da.conifers.kept.v1', KEPT); ETAG = ''; DIRTY = 1; keepNow(); keyB(); return true; }
+  $('#kf').addEventListener('submit', function (e) { e.preventDefault(); var v = $('#ki').value.trim().toLowerCase(), m = /([a-z0-9]{26})\s*$/.exec(v), k = m ? m[1] : ''; if (!k) { $('#ki').value = ''; $('#ki').placeholder = say('KEY') + ' ?'; return; } join(k); this.hidden = true; });
+  (function () { var m = /^#k=([a-z0-9]{26})$/.exec(location.hash); if (!m) return; try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* file:// */ } join(m[1]); })();
   /* what came in (a file, or what was kept) laid over what is here: the newer of each tree and each thing wins; the photographs it needs, by id */
   function merge(j) { var need = [], gn = goneM(), jg = j.gone && typeof j.gone === 'object' && !Array.isArray(j.gone) ? j.gone : {}; Object.keys(jg).forEach(function (id) { if (+jg[id] > (gn[id] || 0)) gn[id] = +jg[id]; }); put('da.conifers.gone.v2', gn);
     REC = REC.filter(function (r) { return !dead(r, gn); }); FEAT = FEAT.filter(function (f) { return !dead(f, gn); });
@@ -922,14 +969,42 @@
       o.s.forEach(function (s, i) { if (!Array.isArray(s) || !isFinite(+s[2]) || !isFinite(+s[3])) return; var sid = id + '.' + i; f.g.push([+s[2], +s[3]]); f.pi.push(sid); f.ss[sid] = [String(s[0] || '').slice(0, 60), String(s[1] || '').slice(0, 20)]; }); if (f.g.length) { FEAT.push(f); put('da.conifers.feat.v1', FEAT); } }
     setTimeout(function () { showMap(true); var b = $('#fll'); b.innerHTML = '<li><button type="button" data-id="' + id + '"></button></li>'; b.querySelector('button').click(); }, 0); }
   walkIn(); window.addEventListener('hashchange', walkIn);
+  /* ───────── the hero: the pinetum drawn from its heights, the canopy in the aerial photograph and its paths, its trees as dots and the
+     trees the entrance board numbers, in squares to open ───────── */
+  var HL = ['Wollemia nobilis', 'Pinus pinea', 'Araucaria araucana', 'Pinus coulteri', 'Pinus aristata', 'Sequoia sempervirens', 'Dacrycarpus dacrydioides', 'Pseudotsuga menziesii', 'Agathis australis'], heroT = 0, HF = null;
+  function heroSoon() { clearTimeout(heroT); heroT = setTimeout(heroDraw, 150); }
+  function heroDraw() { var h = $('#hero'), HC = $('#hc'); if (!h || h.hidden || !$('#mp').hidden) return; var rc = HC.getBoundingClientRect(); if (!rc.width) return; frame();
+    if (MAP.fc[0] === 0 && MAP.fc[1] === 0) { if (!MAP.field) field(); if (MAP.field && !MAP.field.none) HF = MAP.field; }
+    var d = Math.min(2, window.devicePixelRatio || 1), W = rc.width, H = rc.height; if (HC.width !== Math.round(W * d)) { HC.width = Math.round(W * d); HC.height = Math.round(H * d); } var g = HC.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0);
+    var ms = here().filter(function (r) { return r.l; }).map(function (r) { return toM(r.lat, r.lon); }), c = [0, 0], S = W / 640;
+    if (ms.length > 1) { var xs = ms.map(function (m) { return m[0]; }), ys = ms.map(function (m) { return m[1]; }); c = [(Math.min.apply(0, xs) + Math.max.apply(0, xs)) / 2, (Math.min.apply(0, ys) + Math.max.apply(0, ys)) / 2]; S = Math.max(0.25, Math.min(3, W / (Math.max.apply(0, xs) - Math.min.apply(0, xs) + 90), (H - 150) / (Math.max.apply(0, ys) - Math.min.apply(0, ys) + 60))); }
+    var top = Math.max(30, H - 310 + 30), cy = top + (H - 120 - top) / 2, X = function (m) { return (m[0] - c[0]) * S + W / 2; }, Y = function (m) { return (m[1] - c[1]) * S + cy; }, P = function (gg, close) { g.beginPath(); gg.forEach(function (p, i) { var m = toM(p[0], p[1]); g[i ? 'lineTo' : 'moveTo'](X(m), Y(m)); }); if (close) g.closePath(); };
+    landBase(g, X, Y, S, W, H, HF); g.lineJoin = 'round'; g.lineCap = 'round';
+    if (HF && HF.lines) { g.beginPath(); HF.lines.forEach(function (q) { q.p.forEach(function (m, i) { g[i ? 'lineTo' : 'moveTo'](X(m), Y(m)); }); }); g.strokeStyle = 'rgba(60,52,40,.13)'; g.lineWidth = 0.6; g.stroke(); }
+    (MAP.ground || []).forEach(function (e) { var t = e.t, gg = e.g; if (gg.length < 2) return; var closed = gg.length > 2 && gg[0][0] === gg[gg.length - 1][0] && gg[0][1] === gg[gg.length - 1][1];
+      if (closed && !(HF && HF.cover) && (t.natural === 'wood' || t.landuse === 'forest')) { P(gg, 1); g.fillStyle = 'rgba(150,176,140,.75)'; g.fill(); }
+      else if (t.natural === 'water' && closed) { P(gg, 1); g.fillStyle = '#BCD0CB'; g.fill(); } else if (t.waterway) { P(gg); g.strokeStyle = '#9DB8B1'; g.lineWidth = t.waterway === 'river' ? 4 : 2; g.stroke(); }
+      else if (t.highway) { var bg = /^(primary|secondary|tertiary|unclassified|residential|service)$/.test(t.highway); P(gg); g.strokeStyle = 'rgba(20,33,26,.2)'; g.lineWidth = bg ? 6 : 4; g.stroke(); g.strokeStyle = '#FBFCF8'; g.lineWidth = bg ? 4 : 2.4; g.stroke(); } });
+    FEAT.forEach(function (f) { if (!f.g || f.g.length < 2) return; if (f.k === 'pond') { P(f.g, 1); g.fillStyle = '#BCD0CB'; g.fill(); } else if (f.k === 'track') { P(f.g); g.strokeStyle = 'rgba(20,33,26,.2)'; g.lineWidth = 4.6; g.stroke(); g.strokeStyle = '#FBFCF8'; g.lineWidth = 3; g.stroke(); } else if (f.k === 'drain') { P(f.g); g.strokeStyle = '#9DB8B1'; g.lineWidth = 2; g.stroke(); } });
+    REC.forEach(function (r) { if (r.lat == null || !r.l || !atSite(r.lat, r.lon)) return; var m = toM(r.lat, r.lon); g.beginPath(); g.arc(X(m), Y(m), 3.2, 0, 7); g.fillStyle = FAM[famOf(r.l)]; g.fill(); g.strokeStyle = '#F2F5EE'; g.lineWidth = 1.2; g.stroke(); });
+    g.font = '600 10px Plex, ui-monospace, monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    HL.forEach(function (l, i) { var r = recsFor(l).filter(function (x) { return x.lat != null && atSite(x.lat, x.lon); })[0]; if (!r) return; var m = toM(r.lat, r.lon), x = X(m), y = Y(m); g.beginPath(); g.arc(x, y, 8, 0, 7); g.fillStyle = GOT[l] ? '#2F4A36' : '#F2F5EE'; g.fill(); g.strokeStyle = '#14211A'; g.lineWidth = 1.4; g.stroke(); g.fillStyle = GOT[l] ? '#EEF1EC' : '#14211A'; g.fillText(String(i + 1), x, y + 0.5); }); }
+  function heroPanels() { var p = $('#hp'); if (!p) return; p.innerHTML = HL.filter(function (l) { return ix()[l]; }).map(function (l) { var t = info(l), n = HL.indexOf(l) + 1, rf = REF[l], src = TH[l] || (rf && rf.th) || '';
+      return '<button type="button" data-l="' + esc(l) + '"' + (GOT[l] ? ' class="got"' : '') + '><span class="sq">' + (src ? '<img src="' + src + '" alt="">' : '') + '<i>' + n + '</i></span><b>' + esc(t[1] || l) + '</b></button>'; }).join(''); }
+  $('#hp').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; var l = b.dataset.l; if (recsFor(l).some(function (r) { return r.lat != null; })) { mapFor(l); return; }
+    Q = ''; $('#q').value = ''; OPEN = l; draw(); var li = D.querySelector('.tr[data-l="' + l.replace(/"/g, '') + '"]'); if (li) li.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
+  setTimeout(function () { frame(); terrain(); osm(); heroPanels(); heroSoon(); var miss = HL.filter(function (l) { return !TH[l] && !REF[l]; }); miss.reduce(function (pr, l) { return pr.then(function () { return refOf(l).catch(function () {}); }); }, Promise.resolve()).then(heroPanels); }, 700);
+  window.addEventListener('resize', heroSoon);
   /* the count at the top goes to the foot (EXPORT, KEY, FEEDBACK), a long list away */
   $('#n').addEventListener('click', function () { if ($('#mp').hidden) $('.foot').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
   /* the phone's own back (Android back, the edge swipe) steps out of a tree, a thing, a list, a mode or the map before it leaves the card */
   (function () { var held = 0, skip = 0;
     var open = function () { return !$('#sh').hidden || !$('#fs').hidden || !$('#fl').hidden || !$('#mp').hidden || !!MAP.mode; };
     var step = function () { if (!$('#sh').hidden) closeSheet(); else if (!$('#fs').hidden) closeFeat(); else if (!$('#fl').hidden) $('#flb').click(); else $('.back').click(); };
-    var sync = function () { var o = open(); if (o && !held) { held = 1; try { history.pushState({ cf: 1 }, ''); } catch (e) { held = 0; } } else if (!o && held) { held = 0; skip = 1; history.back(); } };
+    var ALONE = /^\/pinetum/.test(location.pathname);
+    var sync = function () { var o = open(); if (ALONE && $('.back').hidden !== !o) $('.back').hidden = !o; if (o && !held) { held = 1; try { history.pushState({ cf: 1 }, ''); } catch (e) { held = 0; } } else if (!o && held) { held = 0; skip = 1; history.back(); } };
     window.addEventListener('popstate', function () { if (skip) { skip = 0; return; } if (!held) return; held = 0; if (open()) step(); setTimeout(sync, 0); });
+    if (ALONE) $('.back').hidden = true;
     try { new MutationObserver(function () { setTimeout(function () { try { sync(); } catch (e) { /* the page is gone */ } }, 0); }).observe(D.body, { attributes: true, subtree: true, attributeFilter: ['hidden', 'class'] }); } catch (e) { /* the card's own ← still steps back */ } })();
   /* a phone that puts the page away: the walked line and everything else go to their places now */
   D.addEventListener('visibilitychange', function () { if (D.visibilityState === 'hidden') { put('da.conifers.trk.v1', TRK); keepNow(); } });
