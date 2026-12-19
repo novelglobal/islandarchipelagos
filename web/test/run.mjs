@@ -123,6 +123,8 @@ async function wire(ctx, { inat = true, config = BASE_CONFIG, tmax = 33, night =
         return route.fulfill({ status: 200, body: cache.get(k), headers });
       }
       if (u.host === 'static.inaturalist.org' && u.pathname.startsWith('/sounds')) return route.fulfill({ status: 200, body: Buffer.alloc(64), headers: { 'content-type': 'audio/mpeg' } });
+      if (u.host === 'en.wikipedia.org' && u.pathname.startsWith('/api/rest_v1/page/summary/')) return json({ type: 'standard', title: decodeURIComponent(u.pathname.split('/').pop()), extract: 'A conifer, here as a stand-in for its page.', thumbnail: { source: 'https://upload.wikimedia.org/stand-in/' + u.pathname.split('/').pop() + '.jpg' }, content_urls: { mobile: { page: 'https://en.m.wikipedia.org/wiki/' + u.pathname.split('/').pop() } } });
+      if (u.host === 'upload.wikimedia.org') { const k = 'w' + url; if (!cache.has(k)) cache.set(k, await satTile(16, 1, 1)); return ok(cache.get(k), 'image/jpeg'); }
       if (u.host.includes('overpass')) { if (!overpass) return route.abort(); return json(/waterway/.test(u.searchParams.get('data') || '') ? WATER : BIZ); }
       if (u.host === 'sheet.test') return ok(`title,start,venue,lat,lng,tags,link\n"Frog count, Merri Creek",${soon(4, 19.5)},Merri Creek,-37.7744,144.9839,nature free,https://example.org/frogs\nOutside the map,${soon(4, 19.5)},Somewhere,-38.5,145.5,free,\nLate set for the bats,${soon(5, 21)},Howler,-37.7690,144.9610,gig rrr,https://example.org/gig\n`, 'text/csv');
       unexpected.add(u.host + u.pathname.slice(0, 40)); return route.abort();
@@ -1997,12 +1999,24 @@ if (run('notice')) try {
   await page.click('#shx'); await sleep(300);
   cf.rec = await page.evaluate(() => { const r = JSON.parse(localStorage.getItem('da.conifers.rec.v1') || '[]').find(x => x.no === '962568') || {}; return { l: r.l, no: r.no, lat: r.lat, acc: r.acc, ph: (r.ph || []).length, got: !!JSON.parse(localStorage.getItem('da.conifers.v1'))[r.l], rows: document.querySelectorAll('#list .open .rc img').length }; });
   cf.byNo = (await findN('962568')).join(); await page.fill('#q', '');
-  await page.click('#mapb'); await sleep(800); const mb = await page.locator('#mc').boundingBox(); await page.mouse.click(mb.x + mb.width / 2, mb.y + mb.height / 2); await sleep(400);
-  cf.map = await page.evaluate(() => ({ open: !document.getElementById('sh').hidden, ground: (JSON.parse(localStorage.getItem('da.conifers.ground.v1') || '{}').e || []).length, elev: Object.keys(JSON.parse(localStorage.getItem('da.conifers.elev.v1') || '{}')).length }));
-  await page.click('#shb'); await sleep(200); cf.back1 = await page.evaluate(() => document.getElementById('sh').hidden);
-  await page.click('#mapb'); await sleep(300); await page.click('#vw'); await sleep(1500);
-  cf.land = await page.evaluate(async () => { const c = document.getElementById('mc'), g = c.getContext('2d'), d = g.getImageData(0, Math.round(c.height * 0.3), c.width, 2).data, seen = new Set(); for (let i = 0; i < d.length; i += 16) seen.add(d[i] >> 3); const k = await (await caches.open('conifers-terrain-v1')).keys(); return { tones: seen.size, tiles: k.length, view: JSON.parse(localStorage.getItem('da.conifers.view.v1')), label: document.getElementById('vw').textContent }; });
-  await page.click('#mapb'); await sleep(200);
+  /* the map: a tap on the dot shows the tree; OPEN, back to the map; MOVE with the cross, SET, UNDO; three views; dots near each other kept apart */
+  await page.click('#mapb'); await sleep(900); const mb = await page.locator('#mc').boundingBox(); await page.mouse.click(mb.x + mb.width / 2, mb.y + mb.height / 2); await sleep(400);
+  cf.map = await page.evaluate(() => ({ peek: !document.getElementById('pk').hidden && /962568/.test(document.getElementById('pk').textContent), tiles: +document.getElementById('mp').dataset.tiles, view: document.getElementById('mp').dataset.view, ground: (JSON.parse(localStorage.getItem('da.conifers.ground.v1') || '{}').e || []).length, elev: Object.keys(JSON.parse(localStorage.getItem('da.conifers.elev.v1') || '{}')).length, st: document.getElementById('st').textContent }));
+  await page.click('#pk [data-a="open"]'); await sleep(300); cf.map.open = await page.evaluate(() => !document.getElementById('sh').hidden);
+  await page.click('#shb'); await sleep(400); cf.back1 = await page.evaluate(() => document.getElementById('sh').hidden && !document.getElementById('mp').hidden && !document.getElementById('pk').hidden);
+  await page.click('#pk [data-a="move"]'); await sleep(300); await page.mouse.move(mb.x + mb.width / 2, mb.y + mb.height / 2); await page.mouse.down(); await page.mouse.move(mb.x + mb.width / 2 - 60, mb.y + mb.height / 2 - 40, { steps: 6 }); await page.mouse.up(); await sleep(200);
+  cf.place = await page.evaluate(() => ({ on: !document.getElementById('pl').hidden, info: document.getElementById('plr').textContent })); await page.click('#pls'); await sleep(300);
+  const at = () => page.evaluate(() => { const r = JSON.parse(localStorage.getItem('da.conifers.rec.v1')).find(x => x.no === '962568'); return { lat: r.lat, src: r.src }; });
+  cf.moved = await at(); await page.click('#un'); await sleep(300); cf.undone = await at();
+  await page.evaluate(() => { const R = JSON.parse(localStorage.getItem('da.conifers.rec.v1')); for (let k = 0; k < 4; k++) R.push({ id: 'n' + k, l: 'Pinus radiata', no: '90' + k, lat: -39.88655 + k * 0.000005, lon: 175.98452, acc: 4, src: 'gps', at: Date.now(), ed: Date.now(), ph: [], note: '' }); localStorage.setItem('da.conifers.rec.v1', JSON.stringify(R)); });
+  await page.reload(); await sleep(500); await page.click('#mapb'); await sleep(900);
+  cf.spread = await page.evaluate(() => ({ dots: +document.getElementById('mp').dataset.dots, shifted: +document.getElementById('mp').dataset.shifted }));
+  const views = []; for (let k = 0; k < 3; k++) { await page.click('#vw'); await sleep(1200); views.push(await page.evaluate(() => [document.getElementById('vw').textContent, document.getElementById('mp').dataset.field])); }
+  cf.land = { views: views.map(v => v.join(':')).join(), tiles: (await page.evaluate(async () => (await (await caches.open('conifers-terrain-v1')).keys()).length)) };
+  await page.click('.back'); await sleep(300); cf.backList = await page.evaluate(() => document.getElementById('mp').hidden && location.pathname === '/conifers');
+  await page.fill('#q', 'dupreziana'); await sleep(150); await page.click('#list .nm'); await sleep(900);
+  cf.ref = await page.evaluate(() => ({ ref: !!document.querySelector('#list .open .rf .ref img'), cap: (document.querySelector('#list .open .rf figcaption') || {}).textContent, mine: document.querySelectorAll('#list .open .rc img').length, map: !!document.querySelector('#list .open .mp') }));
+  await page.click('#list .open .mp'); await sleep(500); cf.focus = await page.evaluate(() => !document.getElementById('fo').hidden && !document.getElementById('mp').hidden); await page.click('.back'); await sleep(200); await page.fill('#q', '');
   const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 8000 }), page.click('#out')]); const zp = await dl.path(); const zb = fs.readFileSync(zp);
   const names = []; for (let o = 0; o < zb.length - 4; o++) if (zb.readUInt32LE(o) === 0x02014b50) { const nl = zb.readUInt16LE(o + 28); names.push(zb.slice(o + 46, o + 46 + nl).toString()); }
   cf.zip = { name: dl.suggestedFilename(), files: names.length, csv: zb.includes(Buffer.from('962568')), photos: names.filter(n => /^photos\/962568_Cupressus-dupreziana_(SIGN|TREE|LEAVES)\.jpg$/.test(n)).length };
@@ -2010,10 +2024,10 @@ if (run('notice')) try {
   cf.back = await page.evaluate(() => { const r = JSON.parse(localStorage.getItem('da.conifers.rec.v1') || '[]'), m = r.find(x => x.no === '962568'); return r.length + ':' + (m && m.no) + ':' + (m && m.ph.length); });
   check('CONIFER LIST: every species to find, an older name or a letter out still finding it; a tree recorded with its photographs marked, its sign\'s number and where it stands; on the map; found by its number; all of it out as a .zip and back in',
     cf.total > 550 && cf.dup === 'Cupressus dupreziana' && cf.typo === 'Cupressus dupreziana' && cf.old === 'Cupressus nootkatensis' && cf.sheet.sp === 'Cupressus dupreziana' && cf.sheet.tags === 'SIGN,TREE,LEAVES' && /± 4 M/.test(cf.sheet.gps) &&
-    cf.rec.no === '962568' && Math.abs(cf.rec.lat + 39.88655) < 1e-6 && cf.rec.acc === 4 && cf.rec.ph === 3 && cf.rec.got && cf.rec.rows === 3 && cf.byNo === 'Cupressus dupreziana' && cf.map.open && cf.map.ground === 3 && cf.map.elev >= 1 && cf.recBack && cf.back1 && cf.land.view === 'land' && cf.land.label === 'PLAN' && cf.land.tiles >= 1 && cf.land.tones >= 6 &&
-    /^conifers-\d{4}-\d\d-\d\d\.zip$/.test(cf.zip.name) && cf.zip.files >= 7 && cf.zip.csv && cf.zip.photos === 3 && cf.back === '2:962568:3', JSON.stringify(cf));
+    cf.rec.no === '962568' && Math.abs(cf.rec.lat + 39.88655) < 1e-6 && cf.rec.acc === 4 && cf.rec.ph === 3 && cf.rec.got && cf.rec.rows === 3 && cf.byNo === 'Cupressus dupreziana' && cf.map.open && cf.map.ground === 3 && cf.map.elev >= 1 && cf.recBack && cf.back1 && cf.map.peek && cf.map.tiles > 0 && cf.map.view === 'photo' && /1 TREES/.test(cf.map.st) && cf.place.on && /M FROM GPS/.test(cf.place.info) && cf.moved.src === 'map' && Math.abs(cf.moved.lat + 39.88655) > 1e-5 && cf.undone.src === 'gps' && Math.abs(cf.undone.lat + 39.88655) < 1e-6 && cf.spread.dots === 5 && cf.spread.shifted >= 4 && cf.land.views === 'TERRAIN:1,PLAN:1,PHOTO:1' && cf.land.tiles >= 1 && cf.backList && cf.ref.ref && cf.ref.cap === 'WIKIPEDIA' && cf.ref.mine === 3 && cf.ref.map && cf.focus &&
+    /^conifers-\d{4}-\d\d-\d\d\.zip$/.test(cf.zip.name) && cf.zip.files >= 7 && cf.zip.csv && cf.zip.photos === 3 && cf.back === '6:962568:3', JSON.stringify(cf));
   await ctx.close();
-} catch (e) { results.push(`FAIL  section notice: ${e.message.split("\n")[0]} ${(e.stack.match(/run.mjs:\d+/) || [])[0]}`); }
+} catch (e) { results.push(`FAIL  section notice: ${e.message.split("\n").slice(0, 12).join(" | ")} ${(e.stack.match(/run.mjs:\d+/) || [])[0]}`); }
 // ───────── the made cards: SPECIES LIST as a paper to tap, and a mixtape whose every sound leads back to where it was heard (ONLY=cards) ─────────
 if (run('cards')) try {
   const ctx = await newCtx(); await wire(ctx); const page = await ctx.newPage(); watch(page, 'cards');

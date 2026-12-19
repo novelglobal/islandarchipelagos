@@ -13,8 +13,9 @@ const MAX_KEPT = 3000;
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(`${V}-shell`).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });
+/* a release lets go of the old caches, but not the conifer list's land, kept for a walk with no signal */
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => !k.startsWith(V)).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => !k.startsWith(V) && !k.startsWith('conifers-')).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 async function trim(cache) {
   const keys = await cache.keys();
