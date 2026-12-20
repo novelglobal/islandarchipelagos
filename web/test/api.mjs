@@ -904,6 +904,16 @@ try {
       /^\d{4}-\d\d$/.test(k) && one.status === 200 && Array.isArray(one.json.records) && (day.json.ways || []).some(x => x.id === 'lpx1') && /immutable/.test(cc) && no.status === 404 &&
       mk.json.made === true && again.json.made === false && /^\d{4}-\d\d-\d\d$/.test(mk.json.k) && (ad.json.snaps || []).length >= 2,
       JSON.stringify({ w, h, snaps: ls.json, one: one.status, no: no.status, mk: mk.json, again: again.json })); }
+  /* a laser crown taken away or redrawn by anyone: the later edit wins with both histories, one moved out of the pinetum or sized past reason refused;
+     every open tree as rows for a spreadsheet, read by all, a name starting = kept as words, notes never in it */
+  { const put = (d, ip) => call('/api/pinetum', { method: 'PUT', ip, raw: JSON.stringify(d) });
+    await put({ me: 'cccc', records: [{ id: 'csv1', by: 'cccc', l: '=HYPERLINK("x")', lat: -39.8781, lon: 175.9651, ed: 70, note: 'private words', no: '41' }], cx: [{ id: 'c5338681764', x: 1, ed: 30, by: 'cccc', hx: [{ at: 30, by: 'cccc', f: { x: '' } }] }, { id: 'cfar', la: -37.8, lo: 144.9, ed: 30 }, { id: 'cbig', k: 9, ed: 30 }] }, '10.9.4.1');
+    const c2 = await put({ me: 'dddd', records: [], cx: [{ id: 'c5338681764', la: -39.8785, lo: 175.9655, k: 1.2, ed: 40, by: 'dddd', hx: [{ at: 40, by: 'dddd', f: { la: '', lo: '', k: '' } }] }] }, '10.9.4.2');
+    const cx = (c2.json.cx || []).find(o => o.id === 'c5338681764') || {}, csv = await server.fetch(new URL('/api/pinetum/trees.csv', O)), t = await csv.text(), row = t.split('\n').find(l => /,41,|^41,/.test(l)) || '';
+    check('PINETUM CROWNS AND TREES.CSV: a crown taken away then redrawn on another phone, the later wins with both histories; one out of the pinetum or sized past reason refused; every open tree as rows, a formula kept as words, notes left out',
+      cx.k === 1.2 && Math.abs(cx.la + 39.8785) < 1e-9 && (cx.hx || []).map(e => e.at).join() === '40,30' && !(c2.json.cx || []).some(o => o.id === 'cfar' || o.id === 'cbig') &&
+      csv.status === 200 && /^text\/csv/.test(csv.headers.get('content-type') || '') && t.startsWith('NO.,NAME,HEIGHT M') && /^41,"'=HYPERLINK\(""x""\)"/.test(row) && /,-39\.878100,175\.965100,/.test(row) && !/private words/.test(t),
+      JSON.stringify({ cx, cxs: (c2.json.cx || []).map(o => o.id), row, head: t.split('\n')[0] })); }
   /* every card's notes as rows for the owner's spreadsheet, only with the feed's word */
   { await call('/api/notes', { method: 'POST', ip: '10.8.0.9', body: { card: 'conifers', t: 'Zoom jumps', w: 'ab12 · TERRAIN · -39.87840 175.96520' } });
     const f = await server.fetch(new URL('/api/notes.csv?t=feedwordfeedword', O)), ft = await f.text(), no = await server.fetch(new URL('/api/notes.csv?t=wrong', O)), none = await server.fetch(new URL('/api/notes.csv', O));

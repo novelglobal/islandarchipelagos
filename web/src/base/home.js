@@ -1110,7 +1110,7 @@
   /* the showcase: what people made, nine at a time in one 3x3 under the unmade nine; its order LIKED, FRESH or ARCHIVE, NEXT swaps the nine in place.
      However many are made, it stays one nine: FIND looks through them all by name or code, the shelves novel.global curates and the islands' own picks
      group them, BACK and NEXT page through with how far along; a starred play stands first, a hero with the big cards */
-  var DEV = { o: /^(liked|fresh|archive)$/.test(store.get('da.hm.dev', 'fresh')) ? store.get('da.hm.dev', 'fresh') : 'fresh', pg: (function () { try { return sessionStorage.getItem('da.hm.back') ? Math.max(0, +sessionStorage.getItem('da.hm.dvpg') || 0) : 0; } catch (e) { return 0; } })(), more: false, keep: null, q: '', sh: '', isle: '', total: 0, L: 0, shelves: [], isles: [], find: false, t: 0 };
+  var DEV = { o: /^(liked|fresh|archive)$/.test(store.get('da.hm.dev', 'fresh')) ? store.get('da.hm.dev', 'fresh') : 'fresh', pg: (function () { try { return sessionStorage.getItem('da.hm.back') ? Math.max(0, +sessionStorage.getItem('da.hm.dvpg') || 0) : 0; } catch (e) { return 0; } })(), more: false, F0: (store.get('da.hm.dvf', []) || [])[0], np: (store.get('da.hm.dvf', []) || [])[1], keep: null, q: '', sh: '', isle: '', total: 0, L: 0, shelves: [], isles: [], find: false, t: 0 };
   /* the cards made here and kept on this phone stand beside BUSINESS on the first nine: SPECIES LIST, the mixtapes */
   function tapeArt(t) { var L = window.NGAWAY && NGAWAY.lib; if (!L) return ''; var ls = store.get('da.loops.v1', []) || [];
     return L.cover((t.ids || []).map(function (id) { var l = ls.filter(function (q) { return q && q.id === id; })[0]; return l && l.where ? l.where : null; }).filter(Boolean)); }
@@ -1131,7 +1131,7 @@
     if (DEV.sh || DEV.isle) return []; var q = DEV.q.toUpperCase(); return l.filter(function (o) { return !q || o.title.indexOf(q) >= 0; }); }
   /* one nine, paged in place: the first made card, then the cards of this phone, then the makers' own, nine at a time; MAKE leads the last nine.
      NEXT, BACK or a swipe across the nine turns it, and the bar over it (LIKED, FRESH, FIND, the shelves) works on every page */
-  function playCards(j, loc, F) { j = j || {}; loc = loc || []; DEV.total = +j.total || 0; if (Array.isArray(j.shelves)) DEV.shelves = j.shelves; if (Array.isArray(j.isles)) DEV.isles = j.isles;
+  function playCards(j, loc, F, skel) { j = j || {}; loc = loc || []; DEV.total = +j.total || 0; if (Array.isArray(j.shelves)) DEV.shelves = j.shelves; if (Array.isArray(j.isles)) DEV.isles = j.isles;
     for (var q = CARDS.length - 1; q >= 0; q--) if (CARDS[q].g === 'dev' || CARDS[q].dvBig) CARDS.splice(q, 1); var bigs = [];
     var last = -1; CARDS.forEach(function (c, i) { if (c.g === 'soon') last = i; }); var at = last < 0 ? CARDS.length : last + 1, add = [], head = [];
     var card = function (p) { var id = 'pl-' + String(p.c).toLowerCase(); if (!/^PL-[A-Z2-9]{4}$/.test(p.c) || byId(id)) return null;
@@ -1141,9 +1141,9 @@
       if (p.big) { o.g = ''; o.dvBig = 1; o.size = 'full'; bigs.push(o); } else (p.first ? head : add).push(o); });
     (j.heroes || []).forEach(function (p) { var o = card(p); if (!o || bigs.some(function (b) { return b.id === o.id; })) return; o.g = ''; o.dvBig = 1; o.size = 'full'; bigs.push(o); });
     /* the first made card stands first only where it is not already a card of its own: learnt from the first page, and the pages counted again */
-    if (F != null && !DEV.pg && head.length !== F) { DEV.F0 = head.length; devLoad(); return; }
+    if (F != null && !DEV.pg && head.length !== F) { DEV.F0 = head.length; store.set('da.hm.dvf', [DEV.F0, DEV.np]); devLoad(); return; }
     /* with nothing made yet, this phone's cards fill the first nine */
-    if (!DEV.pg && (DEV.total > 0) !== (DEV.np !== false)) { DEV.np = DEV.total > 0; devLoad(); return; }
+    if (!skel && !DEV.pg && (DEV.total > 0) !== (DEV.np !== false)) { DEV.np = DEV.total > 0; store.set('da.hm.dvf', [DEV.F0, DEV.np]); devLoad(); return; }
     add = head.concat(loc.filter(function (o) { return !byId(o.id); }), add).slice(0, 9);
     DEV.more = DEV.pg + 1 < devPages();
     if (add.length < 9) for (var k = 0; add.length < 9; k++) add.push({ id: 'dev-mk-' + (k ? k : 'a'), g: 'dev', size: 'small', title: 'MAKE', skin: 'slot', opens: 'bench', mode: 'live', island: '', art: 'slot', pic: k ? '' : 'cards/make.svg', motion: 'shadow', where: [-37.8136, 144.9631] });
@@ -1156,8 +1156,10 @@
     if (!DEV.pg) { mine = loc.slice(0, K); r = r0; off = 0; } else { mine = loc.slice(K + st, K + st + 9); r = 9 - mine.length; off = r0 + Math.max(0, st - (L - K)); }
     var u = '/api/plays?o=' + DEV.o + '&pg=' + DEV.pg + '&n=' + Math.max(1, r) + '&off=' + off + (DEV.q ? '&q=' + encodeURIComponent(DEV.q) : '') + (DEV.sh ? '&sh=' + encodeURIComponent(DEV.sh) : '') + (DEV.isle ? '&isle=' + encodeURIComponent(DEV.isle) : '') + (store.get('da.who', '') ? '&who=' + encodeURIComponent(store.get('da.who', '')) : '');
     var fit = function (j) { j = j || {}; var pl = (j.plays || []).filter(function (p) { return !p.first || !DEV.pg; }), fr = pl.filter(function (p) { return p.first; }), rest = pl.filter(function (p) { return !p.first; }).slice(0, r); j.plays = fr.concat(rest); return j; };
-    fetch(u).then(function (r1) { return r1.ok ? r1.json() : { plays: [] }; }).then(function (j) { if (my === DEV.t) playCards(fit(j), mine, all ? F : null); }).catch(function () { if (my === DEV.t) playCards({}, mine); }); }
-  var devPages = function () { return Math.max(1, Math.ceil(((DEV.HL || 0) + DEV.total + 1) / 9)); };
+    /* the last answer for this page drawn at once (none yet: this phone's cards at once), the network's laid over it when it differs */
+    var pc = store.get('da.hm.plays.v1', {}) || {}, hit = pc[u], cp = function (o) { return JSON.parse(JSON.stringify(o)); }; var dr = DEV.drawn; DEV.drawn = 1; Promise.resolve().then(function () { if (my !== DEV.t) return; if (hit) playCards(fit(cp(hit)), mine, all ? F : null); else if (!dr) playCards({ total: DEV.total }, mine, null, 1); });
+    fetch(u).then(function (r1) { return r1.ok ? r1.json() : null; }).then(function (j) { if (!j || my !== DEV.t) { if (!j && my === DEV.t && !hit) playCards({}, mine); return; } var same = hit && JSON.stringify(hit) === JSON.stringify(j); pc = store.get('da.hm.plays.v1', {}) || {}; delete pc[u]; pc[u] = j; var ks = Object.keys(pc); while (ks.length > 8) delete pc[ks.shift()]; store.set('da.hm.plays.v1', pc); if (!same) playCards(fit(cp(j)), mine, all ? F : null); }).catch(function () { if (my === DEV.t && !hit) playCards({}, mine); }); }
+  function devPages() { return Math.max(1, Math.ceil(((DEV.HL || 0) + DEV.total + 1) / 9)); }
   function devBar() { var d0 = CARDS.filter(function (c) { return c.g === 'dev'; })[0], f = d0 && col.querySelector('.hm-card[data-id="' + d0.id + '"]'), sec = f && f.closest('.hm-trio'); if (!sec) return;
     var nv = D.createElement('nav'); nv.className = 'dv-bar'; nv.setAttribute('aria-label', 'Showcase'); var pgs = devPages(), grp = DEV.shelves.length || DEV.isles.length;
     /* LIKED, FRESH and ARCHIVE order the cards people made: shown once there is one to order */
