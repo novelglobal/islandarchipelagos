@@ -315,6 +315,40 @@ body.onmap #st { display: inline-block; flex: none; height: 32px; padding: 0 12p
 .pvb em { flex: 1; font: var(--pill); font-style: normal; letter-spacing: .08em; text-align: center; }
 .pvb button { height: 32px; min-width: 32px; padding: 0 12px; border: 1px solid #EEF1EC; border-radius: 16px; background: none; color: #EEF1EC; font: var(--pill); letter-spacing: .1em; cursor: pointer; }
 .pvb [data-a="x"] { border: 0; font-size: 20px; padding: 0; }
+/* SEEN: what was seen on a tree, dated; a photograph's kind picked from a row; the key's audit: each list, how much of it is met */
+#obs { display: grid; gap: 8px; }
+#obs .obh { display: flex; gap: 10px; align-items: center; }
+#obs .obb { height: 30px; padding: 0 14px; border: 1px solid var(--ink); border-radius: 15px; background: none; font: var(--pill); letter-spacing: .08em; color: var(--ink); cursor: pointer; }
+#obs .obb[aria-expanded="true"] { background: var(--ink); color: var(--bg); }
+#obs .obh em { font: var(--pill); font-style: normal; letter-spacing: .06em; color: var(--ink2); }
+#obs .obc { animation: obIn .18s ease-out; }
+#obt { height: 36px; border: 1px solid var(--rule); border-radius: 10px; background: #EEF1EC; padding: 0 12px; font: 400 16px Pop, system-ui, sans-serif; }
+#obs .obl { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+#obs .obl li { display: flex; gap: 8px; align-items: center; justify-content: space-between; padding: 5px 0; border-top: 1px solid var(--rule); font: 500 11px/1.4 Plex, ui-monospace, monospace; letter-spacing: .04em; color: var(--ink); }
+#obs .obl button { border: 0; background: none; color: var(--ink2); font-size: 16px; width: 28px; height: 24px; cursor: pointer; }
+#phs figure.on .tg { background: var(--ink); color: var(--bg); }
+#phs .tgp { grid-column: 1 / -1; animation: obIn .18s ease-out; }
+@keyframes obIn { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
+#lg button[data-k="arch"][aria-pressed="false"] { text-decoration: none; }
+.pkr { display: flex; flex-wrap: wrap; gap: 6px; }
+.pkr button { height: 30px; padding: 0 12px; border: 1px solid var(--rule); border-radius: 15px; background: none; font: var(--pill); letter-spacing: .08em; color: var(--ink2); cursor: pointer; position: relative; }
+.pkr button::after { content: ''; position: absolute; inset: -6px -3px; }
+.pkr .qk { color: var(--ink); border-color: var(--ink2); }
+.pkr .grp { border-color: transparent; background: #E2E8DE; color: var(--ink); }
+.pkr .grp[aria-expanded="true"] { background: var(--ink); color: var(--bg); }
+.pkr .on { border-color: var(--ink); background: #EEF1EC; color: var(--ink); }
+.pkr.pkq { margin-top: 6px; }
+.pkr.pkg { margin-top: 6px; padding-left: 10px; border-left: 2px solid var(--rule); animation: obIn .18s ease-out; }
+@media (prefers-reduced-motion: reduce) { .pkr.pkg { animation: none; } }
+#lg .lgy { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 4px; }
+#lg .lgy button[aria-pressed="false"] { text-decoration: none; opacity: .5; background: none; box-shadow: inset 0 0 0 1px var(--rule); }
+#lg .lgy [data-v][aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+#lg .lgy [data-v][aria-pressed="false"] { opacity: .8; }
+#lg .lga { flex: 1 1 100%; display: grid; gap: 4px; margin: 2px 0 4px; }
+#lg .lga button { display: grid; grid-template-columns: minmax(64px, auto) 1fr auto; gap: 10px; align-items: center; height: 26px; border-radius: 13px; background: none; padding: 0 4px; text-align: left; }
+#lg .lga i { width: auto; height: 3px; border-radius: 2px; background: linear-gradient(90deg, var(--on) var(--p), var(--rule) var(--p)); }
+#lg .lga b { font-weight: 500; color: var(--ink2); }
+@media (prefers-reduced-motion: reduce) { #obs .obc, #phs .tgp { animation: none; } }
 </style>
 </head>
 <body>
@@ -364,6 +398,7 @@ body.onmap #st { display: inline-block; flex: none; height: 32px; padding: 0 12p
   <input id="no" placeholder="NO." inputmode="numeric" autocomplete="off" aria-label="Sign number">
   <div class="gp"><b id="gps"></b><button id="gpsr" type="button">REDO</button><button id="gpsm" type="button">PLACE</button></div>
   <div class="chips" id="cnd"></div>
+  <div id="obs"></div>
   <textarea id="nt" placeholder="NOTE" aria-label="Note"></textarea>
   <button id="rdel" type="button">DELETE</button>
 </div></section>

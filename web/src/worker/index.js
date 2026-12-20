@@ -1276,6 +1276,7 @@ async function admin(db, env, req, parts) {
       return json({ ok: true, wiped: (r.meta && r.meta.changes) || 0 }); }
     if (typeof b.who !== 'string' || !WHO.test(b.who)) return fail(400, 'who'); await makerPrinted(db, b.who); return json({ ok: true }); }
   if (what === 'links' && !id && req.method === 'GET') { await linkTable(db); const { results } = await db.prepare('SELECT who, k, v, at FROM links ORDER BY at DESC LIMIT 500').all(); return json({ links: results }); }
+  if (what === 'pinetum' && !id) return pinetumAdmin(env, req);
   if (what === 'notes' && !id && req.method === 'GET') { await noteTable(db); const { results } = await db.prepare('SELECT id, card, t, at FROM notes ORDER BY at DESC LIMIT 500').all(); return json({ notes: results }); }
   if (what === 'notes' && id && req.method === 'DELETE') { await noteTable(db); await db.prepare('DELETE FROM notes WHERE id = ?').bind(id).run(); return json({ ok: true }); }
   if (what === 'links' && id && parts[2] && req.method === 'DELETE') { await linkTable(db); await db.prepare('DELETE FROM links WHERE who = ? AND k = ?').bind(id, parts[2]).run(); return json({ ok: true }); }
@@ -1809,7 +1810,7 @@ function keepMerge(o, n) { const g = {}, ok = x => x && typeof x === 'object' &&
   for (const s of [o.gone, n.gone]) if (ok(s)) for (const k in s) if (+s[k] > (g[k] || 0)) g[k] = +s[k];
   /* the same tree from two phones: the later edit's words, and the photographs of both (less those deleted) */
   const by = (a, b) => { const m = new Map(); for (const x of [...(Array.isArray(a) ? a : []), ...(Array.isArray(b) ? b : [])]) { if (!ok(x) || typeof x.id !== 'string' || (g[x.id] && (+x.ed || 0) <= g[x.id])) continue; const h = m.get(x.id); if (!h) { m.set(x.id, x); continue; }
-      const nw = (+x.ed || 0) > (+h.ed || 0) ? x : h, ol = nw === x ? h : x; if (Array.isArray(nw.ph) || Array.isArray(ol.ph)) { const ph = [], seen = new Set(); for (const p of [...(Array.isArray(nw.ph) ? nw.ph : []), ...(Array.isArray(ol.ph) ? ol.ph : [])]) if (ok(p) && typeof p.id === 'string' && !seen.has(p.id) && !g[p.id]) { seen.add(p.id); ph.push(p); } m.set(x.id, { ...nw, ph }); } else m.set(x.id, nw); } return [...m.values()]; };
+      const nw = (+x.ed || 0) > (+h.ed || 0) ? x : h, ol = nw === x ? h : x; if (Array.isArray(nw.ph) || Array.isArray(ol.ph) || Array.isArray(nw.ob) || Array.isArray(ol.ob)) { const un = k => { const out = [], seen = new Set(); for (const p of [...(Array.isArray(nw[k]) ? nw[k] : []), ...(Array.isArray(ol[k]) ? ol[k] : [])]) if (ok(p) && typeof p.id === 'string' && !seen.has(p.id) && !g[p.id]) { seen.add(p.id); out.push(p); } return out; }; m.set(x.id, { ...nw, ph: un('ph'), ob: un('ob') }); } else m.set(x.id, nw); } return [...m.values()]; };
   /* a kind ticked and unticked: each by when, the later winning */
   const found = {}, unfound = {}; for (const s of [o.found, n.found]) if (ok(s)) for (const k in s) if (+s[k] > (found[k] || 0)) found[k] = +s[k]; for (const s of [o.unfound, n.unfound]) if (ok(s)) for (const k in s) if (+s[k] > (unfound[k] || 0)) unfound[k] = +s[k];
   for (const k in unfound) if (found[k] && found[k] <= unfound[k]) delete found[k];
@@ -1820,6 +1821,38 @@ function keepMerge(o, n) { const g = {}, ok = x => x && typeof x === 'object' &&
   const sAt = x => Array.isArray(x.site) ? +x.siteAt || 1 : 0, site = sAt(n) > sAt(o) ? n : o;
   return { v: 2, at: Date.now(), records: by(o.records, n.records), feat: by(o.feat, n.feat), found, unfound, mine, track, tracks, site: Array.isArray(site.site) ? site.site : null, siteAt: sAt(site) || 0, gone: g,
     notes: by(o.notes, n.notes).filter(x => typeof x.t === 'string').map(x => ({ ...x, t: x.t.slice(0, 2000) })).sort((a, b) => (+b.at || 0) - (+a.at || 0)).slice(0, 500) }; }
+/* ───────── THE PINETUM'S OWN RECORD: every tree met there, from every phone, open to all and approved by default (the approval page can
+   mark a tree VERIFIED, NEEDS ID or HIDDEN). Only trees, their observations and their photographs: never notes, walks or ticks ───────── */
+const PIN = { json: 8 * 1024 * 1024, jpg: 3 * 1024 * 1024, comp: 2 * 1024 * 1024, st: /^(VERIFIED|NEEDS ID|HIDDEN)$/, photo: /^p-[a-z0-9]{4,24}\.jpg$/ };
+const pinTree = r => { if (!r || typeof r !== 'object' || Array.isArray(r) || typeof r.id !== 'string' || r.id.length > 40) return null; const { gx, ...t } = r; if (typeof t.lat !== 'number' || typeof t.lon !== 'number' || Math.abs(t.lat + 39.8784) > 0.02 || Math.abs(t.lon - 175.9652) > 0.025) return null; /* only what stands in the pinetum */ return JSON.stringify(t).length > 40000 ? null : t; };
+async function pinRead(env) { const o = await env.MEDIA.get('pinetum/commons.json'); let j = {}; if (o) { try { j = await o.json(); } catch (e) { j = {}; } } return { o, j: { records: Array.isArray(j.records) ? j.records : [], gone: j.gone && typeof j.gone === 'object' ? j.gone : {}, st: j.st && typeof j.st === 'object' ? j.st : {}, at: +j.at || 0 } }; }
+const pinOpen = j => ({ at: j.at, st: Object.fromEntries(Object.entries(j.st).filter(([, v]) => v !== 'HIDDEN')), records: j.records.filter(r => j.st[r.id] !== 'HIDDEN'), gone: j.gone });
+async function pinWrite(env, fn) { for (let i = 0; i < 6; i++) { const { o, j } = await pinRead(env); const n = fn(j); if (!n) return null; n.at = Date.now(); const out = JSON.stringify(n); if (out.length > PIN.json) return 'size';
+    const done = await env.MEDIA.put('pinetum/commons.json', out, { httpMetadata: { contentType: 'application/json' }, ...(o ? { onlyIf: { etagMatches: o.etag } } : {}) }); if (done) return { j: n, etag: done.httpEtag }; } return 'busy'; }
+async function pinetumApi(db, env, req, name) { const m = req.method; if (!env.MEDIA) return fail(503, 'no store');
+  if (!name && m === 'GET') { const { o, j } = await pinRead(env); if (o && req.headers.get('if-none-match') === o.httpEtag) return new Response(null, { status: 304, headers: { etag: o.httpEtag, 'cache-control': 'no-store' } });
+    return new Response(JSON.stringify(pinOpen(j)), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...(o ? { etag: o.httpEtag } : {}) } }); }
+  if (!name && m === 'PUT') { if (await tooMany(db, env, req, 'pinetum', 600, 10 * 60e3)) return fail(429, 'slow down');
+    const b = await req.text(); if (!b || b.length > PIN.json) return fail(400, 'size'); let n; try { n = JSON.parse(b); } catch (e) { return fail(400, 'json'); } if (!n || !Array.isArray(n.records)) return fail(400, 'json');
+    const me = typeof n.me === 'string' && /^[a-z0-9]{4}$/.test(n.me) ? n.me : '';
+    const w = await pinWrite(env, j => { const own = {}; for (const r of j.records) own[r.id] = r.by;
+      /* a phone takes away only its own trees */
+      const g = {}; if (n.gone && typeof n.gone === 'object') for (const k in n.gone) if (typeof k === 'string' && k.length <= 40 && (!(k in own) || own[k] === me || !own[k])) g[k] = +n.gone[k] || 0;
+      const mm = keepMerge({ records: j.records, gone: j.gone }, { records: n.records.map(pinTree).filter(Boolean), gone: g }); return { records: mm.records, gone: mm.gone, st: j.st }; });
+    if (w === 'size' || w === 'busy') return fail(w === 'size' ? 400 : 409, w); return new Response(JSON.stringify(pinOpen(w.j)), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store', etag: w.etag } }); }
+  if (name === 'companion.json' && m === 'GET') { const o = await env.MEDIA.get('pinetum/companion.json'); return o ? new Response(o.body, { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } }) : json({ blocks: [], items: [] }); }
+  if (!PIN.photo.test(name || '')) return fail(404, 'not found');
+  if (m === 'GET') { const o = await env.MEDIA.get('pinetum/' + name); if (!o) return fail(404, 'not found'); return new Response(o.body, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=31536000, immutable', 'x-content-type-options': 'nosniff' } }); }
+  if (m === 'PUT') { if (await tooMany(db, env, req, 'pinetum-p', 300, 10 * 60e3)) return fail(429, 'slow down'); const u8 = new Uint8Array(await req.arrayBuffer()); if (!u8.length || u8.length > PIN.jpg || u8[0] !== 0xFF || u8[1] !== 0xD8) return fail(400, 'jpeg');
+    if (await env.MEDIA.head('pinetum/' + name)) return json({ ok: true }); await env.MEDIA.put('pinetum/' + name, u8, { httpMetadata: { contentType: 'image/jpeg' } }); return json({ ok: true }); }
+  return fail(405, 'method'); }
+/* the approval page: every tree (the hidden too), a tree's mark, and the pinetum's own lists (blocks, sections, species, numbered trees) */
+async function pinetumAdmin(env, req) { if (!env.MEDIA) return fail(503, 'no store');
+  if (req.method === 'GET') { const { j } = await pinRead(env); const c = await env.MEDIA.get('pinetum/companion.json'); let cj = null; try { cj = c ? await c.json() : null; } catch (e) { cj = null; } return json({ ...j, companion: cj }); }
+  if (req.method !== 'POST') return fail(405, 'method'); const b = await body(req);
+  if (b && b.companion) { const t = JSON.stringify(b.companion); if (t.length > PIN.comp || typeof b.companion !== 'object') return fail(400, 'size'); await env.MEDIA.put('pinetum/companion.json', t, { httpMetadata: { contentType: 'application/json' } }); return json({ ok: true }); }
+  if (!b || typeof b.id !== 'string' || (b.s && !PIN.st.test(b.s))) return fail(400, 'mark');
+  const w = await pinWrite(env, j => { if (b.s) j.st[b.id] = b.s; else delete j.st[b.id]; return j; }); return typeof w === 'string' ? fail(409, w) : json({ ok: true }); }
 async function keepApi(db, env, req, key, name) { const m = req.method;
   if (!KEEPS.key.test(key || '')) return fail(404, 'not found'); if (!env.MEDIA) return fail(503, 'no store'); const base = `keep/${key}/`;
   if (!name && m === 'GET') { const l = await env.MEDIA.list({ prefix: base, limit: 1000 }); return json({ files: (l.objects || []).map(o => ({ n: o.key.slice(base.length), b: o.size })) }); }
@@ -2440,6 +2473,7 @@ async function api(req, env, url, ctx) {
   if (p[0] === 'notes' && !p[1] && m === 'POST') return notePost(db, env, req);
   if (p[0] === 'notes.csv' && !p[1] && m === 'GET') return notesFeed(db, env, url);
   if (p[0] === 'keep' && p[1] && !p[3]) return keepApi(db, env, req, p[1], p[2]);
+  if (p[0] === 'pinetum' && !p[2]) return pinetumApi(db, env, req, p[1]);
   if (p[0] === 'places' && !p[1] && m === 'GET') return listPlaces(db);
   if (p[0] === 'places' && !p[1] && m === 'POST') return suggestPlace(db, env, req);
   if (p[0] === 'posts' && !p[1] && m === 'GET') return listPosts(db);

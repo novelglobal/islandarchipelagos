@@ -116,6 +116,48 @@
   const kinName = k => (k == null ? '' : KIN[k % KIN.length]);
   /* each step's talk and each poster's; one at a time when chosen (a poster's ITS TALK opens it here) */
   let talkSec = '';
+  /* PINETUM: every tree met there, from every phone, approved by default; one can be marked VERIFIED, NEEDS ID or hidden from everyone.
+     The pinetum's own lists (blocks or sections, species, numbered trees) are brought in from a spreadsheet (CSV) or JSON, replacing the last;
+     beside each block, how many of its trees have been met */
+  let pinQ = '', pinNew = null;
+  const PINH = { no: /^(no\.?|number|num|#|id|tree ?id|tag|accession( ?no\.?)?|acc\.? ?no\.?)$/i, l: /^(species|botanical( name)?|scientific( name)?|name|taxon|latin( name)?)$/i, cn: /^common( name)?$/i, b: /^(block|section|area|matrix|bed|zone|plot|group|row)$/i,
+    lat: /^(lat|latitude)$/i, lon: /^(lon|lng|long|longitude)$/i, h: /^(height|height ?\(?m\)?|h)$/i, pl: /^(planted|year|date|planting( date| year)?)$/i, t: /^(note|notes|comment|comments|remarks)$/i };
+  const csvRows = t => { const d = (t.split('\n')[0].match(/\t/g) || []).length ? '\t' : (t.split('\n')[0].match(/;/g) || []).length > (t.split('\n')[0].match(/,/g) || []).length ? ';' : ',', out = []; let row = [], f = '', q = false;
+    for (let i = 0; i < t.length; i++) { const c = t[i]; if (q) { if (c === '"' && t[i + 1] === '"') { f += '"'; i++; } else if (c === '"') q = false; else f += c; } else if (c === '"') q = true; else if (c === d) { row.push(f); f = ''; } else if (c === '\n' || c === '\r') { if (c === '\r' && t[i + 1] === '\n') i++; row.push(f); f = ''; if (row.some(x => x.trim())) out.push(row); row = []; } else f += c; }
+    row.push(f); if (row.some(x => x.trim())) out.push(row); return out; };
+  const pinItem = o => { const it = { x: {} }; for (const [k, v0] of Object.entries(o)) { const v = typeof v0 === 'string' ? v0.trim() : v0; if (v === '' || v == null) continue; const f = Object.keys(PINH).find(n => PINH[n].test(String(k).trim()));
+      if (f && it[f] == null) it[f] = f === 'lat' || f === 'lon' || f === 'h' ? (isNaN(+v) ? v : +v) : String(v).slice(0, 200); else it.x[String(k).slice(0, 40)] = String(v).slice(0, 200); }
+    if (!Object.keys(it.x).length) delete it.x; return it.no || it.l || it.b ? it : null; };
+  const pinParse = (name, t) => { let items = [], blocks = null;
+    if (/\.json$/i.test(name) || /^\s*[[{]/.test(t)) { const j = JSON.parse(t); const arr = Array.isArray(j) ? j : Array.isArray(j.items) ? j.items : Array.isArray(j.trees) ? j.trees : []; items = arr.map(pinItem).filter(Boolean); if (Array.isArray(j.blocks)) blocks = j.blocks.map(b => ({ id: String(b.id || b.name || ''), name: String(b.name || b.id || ''), ...(Array.isArray(b.poly) ? { poly: b.poly } : {}) })).filter(b => b.id); }
+    else { const rs = csvRows(t), h = rs.shift() || []; items = rs.map(r => pinItem(Object.fromEntries(h.map((k, i) => [k, r[i] || ''])))).filter(Boolean); }
+    if (!blocks) blocks = [...new Set(items.map(i => i.b).filter(Boolean))].map(b => ({ id: b, name: b }));
+    return { at: Date.now(), from: String(name).slice(0, 80), blocks, items }; };
+  async function pinetum() {
+    const j = await (await api('pinetum')).json(), st = j.st || {}, comp = j.companion && Array.isArray(j.companion.items) ? j.companion : null, recs = (j.records || []).slice().sort((a, b) => (+b.ed || 0) - (+a.ed || 0));
+    const seen = r => Math.max(+r.at || 0, ...(r.ob || []).map(o => +o.at || 0), ...(r.ph || []).map(p => +p.at || 0));
+    const mark = async (id, s) => { await api('pinetum', { method: 'POST', body: JSON.stringify({ id, s }) }); show('pinetum'); };
+    const list = el('ol', { class: 'talk' }), q = el('input', { type: 'search', placeholder: 'FIND', value: pinQ, oninput: e => { pinQ = e.target.value; paint(); } });
+    const paint = () => { const n = pinQ.trim().toLowerCase(), rs = recs.filter(r => !n || [r.l, r.no, r.by, r.note, st[r.id]].join(' ').toLowerCase().includes(n));
+      list.replaceChildren(...(rs.length ? rs.slice(0, 300).map(r => el('li', { class: 'said' + (st[r.id] === 'HIDDEN' ? ' soft' : '') },
+        el('div', { class: 'note', text: [r.l || '?', r.no ? 'NO. ' + r.no : '', r.hm ? r.hm + ' M' : r.ch ? Math.round(r.ch) + ' M' : '', r.by, when(seen(r)), (r.ob || []).length ? r.ob.length + ' SEEN' : '', (r.ph || []).length ? r.ph.length + ' PHOTOS' : '', st[r.id] || 'APPROVED'].filter(Boolean).join(' · ') }),
+        (r.ph || []).length ? el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;margin:8px 0' }, ...r.ph.slice(0, 8).map(p => el('img', { src: '/api/pinetum/p-' + p.id + '.jpg', alt: '', loading: 'lazy', style: 'width:72px;height:72px;object-fit:cover;border-radius:6px' }))) : null,
+        r.note || (r.ob || []).length ? el('p', { text: [r.note, ...(r.ob || []).slice().sort((a, b) => b.at - a.at).map(o => o.c + (o.t ? ': ' + o.t : ''))].filter(Boolean).join(' · ') }) : null,
+        el('div', { class: 'acts' }, ...['VERIFIED', 'NEEDS ID', 'HIDDEN'].map(s => el('button', { type: 'button', class: st[r.id] === s ? 'on' : null, text: s === 'HIDDEN' ? (st[r.id] === s ? 'SHOW' : 'HIDE') : s, onclick: () => mark(r.id, st[r.id] === s ? '' : s) }))))) : [el('p', { class: 'empty', text: 'NOTHING YET' })])); };
+    paint();
+    /* the lists: what is in now, each block met so far; a file to bring in, shown before it is kept */
+    const met = it => it.no ? recs.some(r => r.no && String(r.no) === String(it.no)) : !!(it.l && recs.some(r => r.l === it.l));
+    const audit = c => { const by = {}; for (const it of c.items) { const k = it.b || '—'; (by[k] = by[k] || [0, 0])[0]++; if (met(it)) by[k][1]++; } const kinds = new Set(c.items.map(i => i.l).filter(Boolean));
+      return el('div', {}, el('p', { class: 'note', text: [c.from, c.items.length + ' TREES', c.blocks.length + ' BLOCKS', kinds.size + ' KINDS', c.items.filter(met).length + ' MET', when(c.at)].filter(Boolean).join(' · ') }),
+        el('table', { class: 'makers' }, el('thead', {}, el('tr', {}, el('th', { text: 'BLOCK' }), el('th', { text: 'TREES' }), el('th', { text: 'MET' }), el('th', { text: 'LEFT' }))),
+          el('tbody', {}, ...Object.keys(by).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).map(k => el('tr', {}, el('td', { text: k }), el('td', { text: String(by[k][0]) }), el('td', { text: String(by[k][1]) }), el('td', { text: String(by[k][0] - by[k][1]) })))))); };
+    const say = el('p', { class: 'note' }), prev = el('div', {});
+    const file = el('input', { type: 'file', accept: '.csv,.tsv,.txt,.json,text/csv,application/json', onchange: async e => { const f = e.target.files && e.target.files[0]; if (!f) return; try { pinNew = pinParse(f.name, await f.text()); prev.replaceChildren(audit(pinNew), el('div', { class: 'acts' }, el('button', { type: 'button', class: 'on', text: 'KEEP THESE LISTS', onclick: async () => { await api('pinetum', { method: 'POST', body: JSON.stringify({ companion: pinNew }) }); pinNew = null; show('pinetum'); } }))); say.textContent = ''; } catch (x) { say.textContent = 'THAT FILE DID NOT READ'; } } });
+    main.replaceChildren(...head('Pinetum'),
+      el('section', { class: 'ed' }, el('h3', { text: 'TREES' }), el('small', { class: 'hint', text: 'Every tree met in the pinetum, from every phone, open to all. HIDE takes one away from everyone; VERIFIED and NEEDS ID show beside it.' }), el('div', { class: 'tools' }, q), list),
+      el('section', { class: 'ed' }, el('h3', { text: 'LISTS' }), el('small', { class: 'hint', text: 'The pinetum’s own blocks, sections, species and numbered trees, from a spreadsheet (CSV) or JSON. Columns are read by name (number, species, common name, block or section, latitude, longitude, height, planted, notes); every other column is kept as it is. A new file replaces the last.' }),
+        comp ? audit(comp) : el('p', { class: 'empty', text: 'NONE YET' }), el('div', { class: 'tools' }, file), prev, say));
+  }
   async function talk() {
     const j = await (await api('talk')).json(), all = j.talk || [], secs = [...new Set(all.map(t => t.sec))].sort(), list = talkSec ? all.filter(t => t.sec === talkSec) : all;
     const pick = el('select', { onchange: e => { talkSec = e.target.value; talk().catch(() => {}); } }, el('option', { value: '', text: 'EVERY TALK' }), ...secs.map(sc => { const o = el('option', { value: sc, text: (sc.startsWith('p.') ? 'POSTER ' + sc.slice(2) : sc).toUpperCase() }); o.selected = sc === talkSec; return o; }));
@@ -1545,7 +1587,7 @@
       P('devices', 'DEVICES', [[site, ['DEVICES', 'MOTION AND PHREAK']]], null, 'devices earned open closed motion calm chaos phreak'), P('species', 'SPECIES', species, null, 'species kinds field list mark only'),
       P('posts', 'BLOG', [posts, [site, ['BLOG', 'BLOG · THE TWELVE CURATIONS', 'PORTFOLIO · SOURCES']]], null, 'blog portfolio new post curations sources')]],
     ['projects', 'PROJECTS', 'Courses, Wild Axis, the book club and LAN parties', [P('courses', 'COURSES', [[site, ['COURSES']], [printers, ['CLASS']]], null, 'courses weeks marks class students'),
-      P('wild', 'WILD AXIS', [[site, ['WILD AXIS']]], null, 'wild axis cards'), P('bookclub', 'BOOK CLUB', [[site, ['BOOK CLUB LISTS']]], null, 'book club lists'), P('lan', 'LAN PARTIES', [[site, ['LAN PARTIES']]], null, 'lan parties events')]],
+      P('wild', 'WILD AXIS', [[site, ['WILD AXIS']]], null, 'wild axis cards'), P('bookclub', 'BOOK CLUB', [[site, ['BOOK CLUB LISTS']]], null, 'book club lists'), P('lan', 'LAN PARTIES', [[site, ['LAN PARTIES']]], null, 'lan parties events'), P('pinetum', 'PINETUM', pinetum, null, 'pinetum conifers trees verified needs id hide lists blocks sections species import audit')]],
     ['keep', 'KEEP', 'Backups, resets and the guide', [P('data', 'DATA', data, null, 'backup rebuild download zip bring in places'), P('reset', 'RESET', [[site, ['BACK TO THE BASE VERSION']]], null, 'reset fresh start base version clear drafts this browser'), P('guide', 'GUIDE', guide), P('manual', 'MANUAL', manual, null, 'manual book upload zip section read')]]
   ];
   const ICON = { today: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>', inbox: '<path d="M3 13l3-8h12l3 8v6H3z"/><path d="M3 13h5l1 3h6l1-3h5"/>',

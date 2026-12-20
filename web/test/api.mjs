@@ -877,6 +877,20 @@ try {
     check('KEEP with two phones: an untick reaches the other, each phone\'s walk kept, both phones\' photographs of one tree kept less the deleted one, the newer centre wins, a later tick wins over an untick',
       !j.found['Abies alba'] && j.found['Pinus pinea'] === 5 && j.unfound['Abies alba'] === 9 && j.tracks.aaaa.length === 2 && j.tracks.bbbb.length === 1 && ph === 'pa,pc' && j.site[0] === -39.879 && c.json.found['Abies alba'] === 30 && c.json.site[0] === -39.879,
       JSON.stringify({ f: j.found, u: j.unfound, t: Object.keys(j.tracks || {}), ph, site: j.site, c: c.json.found, cs: c.json.site })); }
+  /* the pinetum's own record: every phone's trees joined for everyone, observations of one tree from two phones both kept, approved by default;
+     a phone takes away only its own; the approval page marks a tree VERIFIED or HIDDEN (gone for everyone, kept for the page); photographs only as JPEG */
+  { const put = (d, ip) => call('/api/pinetum', { method: 'PUT', ip, raw: JSON.stringify(d) });
+    await put({ me: 'aaaa', records: [{ id: 'q1', by: 'aaaa', l: 'Pinus pinea', lat: -39.878, lon: 175.965, ed: 10, gx: 5, ob: [{ id: 'o1', c: 'CANDLES', at: 1 }] }, { id: 'q2', by: 'aaaa', l: 'Abies alba', lat: -39.879, lon: 175.966, ed: 10 }, { id: 'q3', by: 'aaaa', l: 'Picea abies', lat: -37.8, lon: 144.9, ed: 10 }] }, '10.9.2.1');
+    const b = await put({ me: 'bbbb', records: [{ id: 'q1', by: 'aaaa', l: 'Pinus pinea', lat: -39.878, lon: 175.965, ed: 20, ob: [{ id: 'o2', c: 'POLLEN', at: 2 }] }], gone: { q2: 30 } }, '10.9.2.2');
+    const c = await put({ me: 'aaaa', records: [], gone: { q2: 40 } }, '10.9.2.1');
+    const v = await call('/api/admin/pinetum', { method: 'POST', key: KEY, body: { id: 'q1', s: 'VERIFIED' } }), bad = await call('/api/admin/pinetum', { method: 'POST', key: KEY, body: { id: 'q1', s: 'MAYBE' } });
+    const g1 = await call('/api/pinetum'); await call('/api/admin/pinetum', { method: 'POST', key: KEY, body: { id: 'q1', s: 'HIDDEN' } }); const g2 = await call('/api/pinetum'), ad = await call('/api/admin/pinetum', { key: KEY }), anon = await call('/api/admin/pinetum');
+    const cp = await call('/api/admin/pinetum', { method: 'POST', key: KEY, body: { companion: { blocks: [{ id: 'B1', name: 'A' }], items: [{ no: '12', l: 'Pinus pinea', b: 'B1' }] } } }), cg = await call('/api/pinetum/companion.json');
+    const pj = await call('/api/pinetum/p-abcd.jpg', { method: 'PUT', raw: 'nope' }), ob = (b.json.records.find(r => r.id === 'q1') || {}).ob || [];
+    check('PINETUM: every phone\'s trees joined for everyone, both phones\' observations of a tree kept, only its own phone takes a tree away, a tree met far from the pinetum never kept, VERIFIED shown, HIDDEN gone for everyone but kept for the approval page, the pinetum\'s lists read by all, only JPEG photographs',
+      ob.map(o => o.id).sort().join() === 'o1,o2' && b.json.records.some(r => r.id === 'q2') && !b.json.records.some(r => r.id === 'q3') && !c.json.records.some(r => r.id === 'q2') && !('gx' in b.json.records[0]) && v.status === 200 && bad.status === 400 && g1.json.st.q1 === 'VERIFIED' &&
+      !g2.json.records.some(r => r.id === 'q1') && ad.json.records.some(r => r.id === 'q1') && ad.json.st.q1 === 'HIDDEN' && [401, 429].includes(anon.status) && cp.status === 200 && cg.json.items[0].l === 'Pinus pinea' && pj.status === 400,
+      JSON.stringify({ ob, b: b.json.records.map(r => r.id), c: c.json.records.map(r => r.id), v: v.status, bad: bad.status, st: g1.json.st, g2: g2.json.records.length, anon: anon.status, cp: cp.status, pj: pj.status })); }
   /* every card's notes as rows for the owner's spreadsheet, only with the feed's word */
   { await call('/api/notes', { method: 'POST', ip: '10.8.0.9', body: { card: 'conifers', t: 'Zoom jumps', w: 'ab12 · TERRAIN · -39.87840 175.96520' } });
     const f = await server.fetch(new URL('/api/notes.csv?t=feedwordfeedword', O)), ft = await f.text(), no = await server.fetch(new URL('/api/notes.csv?t=wrong', O)), none = await server.fetch(new URL('/api/notes.csv', O));
