@@ -65,7 +65,7 @@ async function wire(ctx, { inat = true, config = BASE_CONFIG, tmax = 33, night =
         return route.fulfill({ status: 200, body: Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), ch('IHDR', ih), ch('IDAT', zlib.deflateSync(raw)), ch('IEND', Buffer.alloc(0))]), headers: { 'content-type': 'image/png' } }); } }
     { const o0 = new URL(url); if (own && o0.pathname === '/api/elev') { const [ti, tj] = (o0.searchParams.get('t') || '0,0').split(',').map(Number); return json({ elements: [{ t: [ti, tj], h: Array.from({ length: 100 }, (_, k) => 400 + (ti + 4000) * 0 + Math.floor(k / 10) * 4 + (k % 10) * 2) }] }); }
       if (own && o0.pathname === '/api/osm' && o0.searchParams.get('q') === 'ground') return json({ elements: [{ type: 'way', tags: { highway: 'track' }, geometry: [{ lat: -39.8779, lon: 175.9637 }, { lat: -39.8791, lon: 175.9669 }] },
-        { type: 'way', tags: { leisure: 'park', name: 'Ian McKean Pinetum' }, geometry: [{ lat: -39.8769, lon: 175.9637 }, { lat: -39.8769, lon: 175.9667 }, { lat: -39.8799, lon: 175.9667 }, { lat: -39.8799, lon: 175.9637 }, { lat: -39.8769, lon: 175.9637 }] }, { type: 'node', lat: -39.8781, lon: 175.9652, tags: { natural: 'tree' } }] }); }
+        { type: 'way', tags: { leisure: 'park', name: 'Rawhiti J. D. (Ian) McKean Pinetum' }, geometry: [{ lat: -39.8769, lon: 175.9637 }, { lat: -39.8769, lon: 175.9667 }, { lat: -39.8799, lon: 175.9667 }, { lat: -39.8799, lon: 175.9637 }, { lat: -39.8769, lon: 175.9637 }] }, { type: 'node', lat: -39.8781, lon: 175.9652, tags: { natural: 'tree' } }] }); }
     try {
       /* a photograph through novel.global: the same fake photograph, readable by the page */
       if ((u.host === 'oan.test' || u.host === 'novel.global') && u.pathname === '/api/img') {
