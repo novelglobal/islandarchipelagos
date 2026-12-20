@@ -349,12 +349,56 @@ body.onmap #st { display: inline-block; flex: none; height: 32px; padding: 0 12p
 #lg .lga i { width: auto; height: 3px; border-radius: 2px; background: linear-gradient(90deg, var(--on) var(--p), var(--rule) var(--p)); }
 #lg .lga b { font-weight: 500; color: var(--ink2); }
 @media (prefers-reduced-motion: reduce) { #obs .obc, #phs .tgp { animation: none; } }
+
+/* the map as the whole screen: the small back link, one dock at the foot (LIST, the count that opens the key, ME, RECORD), the key a sheet above it */
+body.onmap .bar, body.onmap #bb { display: none !important; }
+body.onmap .back { top: calc(env(safe-area-inset-top) + 8px); left: 10px; width: 34px; height: 34px; border-radius: 17px; background: rgba(246,247,242,.86); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); box-shadow: 0 1px 6px rgba(20,33,26,.16); font-size: 17px; }
+#dock { position: fixed; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 12px); z-index: 3; height: 48px; display: flex; align-items: center; gap: 2px; padding: 0 128px 0 6px; border-radius: 24px; background: rgba(246,247,242,.9); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: 0 4px 18px rgba(20,33,26,.2); max-width: 560px; margin: 0 auto; }
+#dock button { position: relative; height: 36px; border: 0; background: none; color: var(--ink); font: 500 11px Plex, ui-monospace, monospace; letter-spacing: .1em; cursor: pointer; padding: 0 10px; border-radius: 18px; white-space: nowrap; }
+#dock button::after { content: ''; position: absolute; inset: -6px -2px; }
+#dock #st { display: block !important; flex: 0 1 auto; margin: 0 auto; min-width: 0; max-width: none; height: 36px; overflow: hidden; text-overflow: ellipsis; background: none; color: var(--ink2); letter-spacing: .06em; padding: 0 8px; border-radius: 18px; box-shadow: none; }
+#dock #st[aria-expanded="true"] { background: var(--ink); color: var(--bg); }
+#dock #me { width: 36px; flex: none; padding: 0; font-size: 0; }
+#dock #me::before { content: ''; position: absolute; left: 50%; top: 50%; width: 12px; height: 12px; margin: -9px 0 0 -9px; border: 3px solid var(--ink); border-radius: 50%; }
+body.onmap #rec { right: calc(max(12px, 50% - 280px) + 6px); bottom: calc(env(safe-area-inset-bottom) + 18px); height: 36px; padding: 0 18px; border-radius: 18px; font: 500 11px Plex, ui-monospace, monospace; letter-spacing: .12em; box-shadow: none; z-index: 4; }
+body:not(.onmap) #dock, body.placing #dock, body.drawing #dock, body.reffing #dock, body.onmap:has(#pk:not([hidden])) #dock { display: none; }
+body.onmap #pk { bottom: calc(env(safe-area-inset-bottom) + 12px); }
+body.onmap #am { right: 12px; bottom: calc(env(safe-area-inset-bottom) + 70px); z-index: 4; }
+body.onmap #mif { bottom: calc(env(safe-area-inset-bottom) + 70px); }
+#lg { position: fixed; left: 12px; right: 12px; top: auto !important; bottom: calc(env(safe-area-inset-bottom) + 68px); z-index: 3; display: grid; gap: 10px; align-content: start; padding: 14px 14px 12px; border-radius: 18px; background: rgba(246,247,242,.96); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: 0 6px 24px rgba(20,33,26,.22); max-width: 560px; margin: 0 auto; max-height: min(56vh, 520px); overflow: auto; overscroll-behavior: contain; }
+#lg[hidden] { display: none; }
+#lgc { display: grid; gap: 10px; }
+#lgq:empty { display: none; }
+#lgq input { width: 100%; height: 36px; padding: 0 14px; border: 1px solid var(--rule); border-radius: 18px; background: #EEF1EC; font: 500 16px Plex, ui-monospace, monospace; letter-spacing: .04em; }
+#lg em { font: var(--pill); font-style: normal; letter-spacing: .06em; color: var(--ink2); }
+#lg .lgt { font: 600 11px Plex, ui-monospace, monospace; letter-spacing: .14em; color: var(--ink); }
+#lg .lgf { margin-top: -6px; }
+#lg button { box-shadow: none; }
+#lg .lgv { display: grid; grid-template-columns: repeat(3, 1fr); padding: 3px; border-radius: 18px; background: #E2E8DE; }
+#lg .lgv button { text-decoration: none !important; opacity: 1 !important; height: 30px; border-radius: 15px; background: none; color: var(--ink2); padding: 0; justify-content: center; }
+#lg .lgv button[aria-pressed="true"] { background: var(--ink); color: var(--bg); opacity: 1; }
+#lg .lgs { display: grid; grid-template-columns: repeat(4, 1fr); row-gap: 3px; font: 500 9.5px Plex, ui-monospace, monospace; color: var(--ink2); letter-spacing: .04em; }
+#lg .lgs i { grid-column: 1 / -1; height: 6px; width: auto; border-radius: 3px; }
+#lg .lgs span:last-child { text-align: right; }
+#lg .lgy, #lg .lgm { display: flex; flex-wrap: wrap; gap: 6px; }
+#lg .lgy button, #lg .lgm button { height: 28px; padding: 0 11px; border-radius: 14px; opacity: 1; text-decoration: none; }
+#lg .lgy button[aria-pressed="true"] { background: var(--ink); color: var(--bg); box-shadow: none; }
+#lg .lgy button[aria-pressed="false"] { background: none; color: var(--ink2); box-shadow: inset 0 0 0 1px var(--rule); opacity: 1; }
+#lg .lgm button { background: #EEF1EC; color: var(--ink); }
+#lg .lgm button[aria-pressed="false"] { background: none; color: var(--ink2); box-shadow: inset 0 0 0 1px var(--rule); text-decoration: none; opacity: .7; }
+#lg .lgm button[aria-pressed="false"] i { background: none !important; box-shadow: inset 0 0 0 1.5px var(--ink2); }
+#lg .lga { margin: 0; }
+#lg .lgx { display: flex; justify-content: flex-end; gap: 8px; align-items: center; }
+#lg #ad { width: 32px; height: 32px; padding: 0; border-radius: 16px; background: #E2E8DE; font: 500 18px/32px Pop, system-ui, sans-serif; justify-content: center; }
+#lg #lgi { width: 24px; height: 24px; padding: 0; border-radius: 50%; background: var(--ink); color: var(--bg); font: 600 12px/24px Pop, system-ui, sans-serif; justify-content: center; }
+#ttl { top: calc(env(safe-area-inset-top) + 56px); }
+.mtop { top: calc(env(safe-area-inset-top) + 8px); left: 54px; justify-content: flex-start; }
 </style>
 </head>
 <body>
 <a class="back" href="/" aria-label="Back">←</a>
 <main id="main">
-  <div class="bar"><input id="q" type="search" placeholder="FIND" autocomplete="off" autocapitalize="sentences" autocorrect="off" spellcheck="false" aria-label="Find a tree"><button id="st" type="button"></button><div class="seg" role="group"><button data-s="all" data-w="ALL">ALL</button><button data-s="want" data-w="TO FIND">TO FIND</button><button data-s="got" data-w="FOUND">FOUND</button></div><b id="n"></b></div>
+  <div class="bar"><input id="q" type="search" placeholder="FIND" autocomplete="off" autocapitalize="sentences" autocorrect="off" spellcheck="false" aria-label="Find a tree"><div class="seg" role="group"><button data-s="all" data-w="ALL">ALL</button><button data-s="want" data-w="TO FIND">TO FIND</button><button data-s="got" data-w="FOUND">FOUND</button></div><b id="n"></b></div>
   <section id="hero"><div id="hp"></div></section>
   <ul id="list"></ul>
   <div class="foot"><button id="add" type="button">ADD</button><form id="addf" hidden><input maxlength="60" aria-label="A tree's name"></form>
@@ -364,8 +408,9 @@ body.onmap #st { display: inline-block; flex: none; height: 32px; padding: 0 12p
     <button id="fb" type="button" aria-expanded="false">FEEDBACK</button><form id="fbf" hidden><textarea maxlength="2000" aria-label="Feedback"></textarea><button type="submit">SEND</button></form></div>
 </main>
 <section id="mp" hidden><canvas id="mc"></canvas>
-  <div class="mtop"><button id="fo" type="button" hidden></button></div><div id="ttl" hidden></div><div id="lg" hidden></div>
-    <div class="mctl"><button id="ad" type="button" aria-expanded="false" aria-label="Add">+</button><button id="vw" type="button">PHOTO</button><button id="me" type="button">ME</button></div>
+  <div class="mtop"><button id="fo" type="button" hidden></button></div><div id="ttl" hidden></div>
+  <div id="lg" hidden><div id="lgq"></div><div id="lgc"></div><div class="lgx"><button id="ad" type="button" aria-expanded="false" aria-label="Add">+</button><button id="lgi" type="button" aria-label="i">i</button></div></div>
+  <div id="dock"><button id="dl" type="button">LIST</button><button id="st" type="button" aria-expanded="false"></button><button id="me" type="button">ME</button></div>
   <div id="am" hidden></div>
   <div id="pk" hidden></div>
   <div id="pl" hidden><i class="cross" aria-hidden="true"></i><div class="plp"><button id="plx" type="button" aria-label="Back">←</button><div><b id="plh">PLACE</b><em id="plr"></em></div><button id="plg" type="button">GPS</button><button id="pls" type="button">SET</button></div>

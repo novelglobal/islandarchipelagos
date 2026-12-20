@@ -203,7 +203,7 @@
   var TAGS = ['SIGN', 'TREE', 'CROWN', 'BARK', 'BRANCHES', 'LEAVES', 'CONES', 'MALE CONES', 'FEMALE CONES', 'SEEDS', 'BUDS', 'RESIN', 'SEASON', 'DAMAGE', 'SITE', 'OTHER'];
   /* what was seen on a tree, dated: one tap each */
   var OBS = ['NEW GROWTH', 'CANDLES', 'BUD BURST', 'NEEDLES', 'CONES', 'POLLEN', 'SEEDS', 'BARK', 'RESIN', 'WILDLIFE', 'FUNGI', 'PESTS', 'DISEASE', 'STORM', 'SEASON', 'UNUSUAL'];
-  var PST = {}, PTG = null, OBO = false, HID = get('da.conifers.layers.v1', {}); if (!HID || typeof HID !== 'object' || Array.isArray(HID)) HID = {};
+  var PST = {}, PTG = null, OBO = false, HID = {};
   var LAYERS = ['lidar', 'trees', 'paths', 'areas', 'contours', 'labels'], LAYN = { lidar: 'LIDAR', trees: 'TREES', paths: 'PATHS', areas: 'AREAS', contours: 'CONTOURS', labels: 'LABELS' };
   /* one way to say what is on a tree, for a photograph's kind and for what was seen: four groups, a tap opens one, a second picks;
      first the last three used and what the season brings (southern spring candles and pollen, summer growth, autumn cones and seed, winter storms) */
@@ -464,7 +464,7 @@
      drawn). The trees met as dots in their family's colour, never on top of each other (pushed apart, a line back to where each stands);
      the way walked; the area the trees cover, with 200 m around it; a tap shows a tree, MOVE places it with the cross in the middle ───────── */
   var HOME0 = [-39.8784, 175.9652], VIEWS = ['photo', 'land', 'plan'], VN = { photo: 'PHOTO', land: 'TERRAIN', plan: 'PLAN' };
-  var MAP = { s: 0, x: 0, y: 0, dirty: 1, ground: null, elev: null, view: VIEWS.indexOf(get('da.conifers.view.v2', 'land')) >= 0 ? get('da.conifers.view.v2', 'land') : 'land', focus: null, sel: null, mode: null, pid: null, ret: null, fam: {}, fc: [0, 0] };
+  var MAP = { s: 0, x: 0, y: 0, dirty: 1, ground: null, elev: null, view: 'land', focus: null, sel: null, mode: null, pid: null, ret: null, fam: {}, fc: [0, 0] };
   var zoomAt = function () {}, fly = function (x, y, sc, ms) { MAP.anim = { x0: MAP.x, y0: MAP.y, s0: MAP.s || sc, x1: x, y1: y, s1: sc, t0: Date.now(), ms: ms || 450 }; MAP.dirty = 1; };
   var DPR = function () { return Math.min(2, window.devicePixelRatio || 1); };
   (function () { var d = 1, raf = 0; Object.defineProperty(MAP, 'dirty', { configurable: true, get: function () { return d; }, set: function (v) { d = v; if (v && !raf && typeof requestAnimationFrame === 'function') raf = requestAnimationFrame(function () { raf = 0; paint(); }); } }); })();
@@ -579,7 +579,7 @@
     /* the land, its heights and the paths follow the eye: looked at more than 450 m from where they were made, they are made again there */
     if (Math.hypot(MAP.x - MAP.fc[0], MAP.y - MAP.fc[1]) > 450) { MAP.fc = [Math.round(MAP.x / 100) * 100, Math.round(MAP.y / 100) * 100]; if (MAP.field && !MAP.field.none) MAP.old = MAP.field; MAP.field = null; terrain(); osm(); }
     var tilesN = onPhoto ? photo(W2, H2, S, X, Y) : 0, F = MAP.field && !MAP.field.none ? MAP.field : MAP.field ? null : MAP.old || null; if (!MAP.field) fieldSoon(); else MAP.old = null;
-    var ART = V === 'land' && !HID.lidar && LID && LID.ai && LID.gr; if (V === 'land' && !ART) landBase(cx, X, Y, S, W2, H2, F); if (ART) { cx.fillStyle = '#E8ECE2'; cx.fillRect(0, 0, W2, H2); var aa = Math.min(1, (NOW - LID.aiT) / 600); if (aa < 1) MORE = 1; cx.save(); cx.globalAlpha = aa; cx.imageSmoothingEnabled = true; cx.imageSmoothingQuality = 'high'; cx.drawImage(LID.ai, X([LID.gr[0], 0]), Y([0, LID.gr[1]]), LID.gr[2] * S, LID.gr[3] * S); cx.restore(); }
+    var PL = LID && LID.gr && (HID.lidar ? LID.bi : LID.ai), ART = V === 'land' && !!PL; if (V === 'land' && !ART) landBase(cx, X, Y, S, W2, H2, F); if (ART) { cx.fillStyle = '#E8ECE2'; cx.fillRect(0, 0, W2, H2); var aa = Math.min(1, (NOW - (LID.aiT || 0)) / 600); if (aa < 1) MORE = 1; cx.save(); cx.globalAlpha = aa; cx.imageSmoothingEnabled = true; cx.imageSmoothingQuality = 'high'; cx.drawImage(PL, X([LID.gr[0], 0]), Y([0, LID.gr[1]]), LID.gr[2] * S, LID.gr[3] * S); cx.restore(); }
     var LC = !HID.contours && V !== 'photo' && LID && LID.ci && LID.gr; if (LC) { cx.save(); cx.globalAlpha = V === 'plan' ? 0.8 : 1; cx.imageSmoothingEnabled = true; cx.drawImage(LID.ci, X([LID.gr[0], 0]), Y([0, LID.gr[1]]), LID.gr[2] * S, LID.gr[3] * S); cx.restore(); }
     if (V !== 'photo' && !ART && !HID.lidar && LID && LID.gi && LID.gr) { cx.save(); var EG0 = edgeOf(); if (EG0) { cx.beginPath(); EG0.forEach(function (p, i) { cx[i ? 'lineTo' : 'moveTo'](X(p), Y(p)); }); cx.closePath(); cx.clip(); } cx.globalCompositeOperation = 'multiply'; cx.globalAlpha = V === 'land' ? 0.9 : 0.3; cx.imageSmoothingEnabled = true; cx.drawImage(LID.gi, X([LID.gr[0], 0]), Y([0, LID.gr[1]]), LID.gr[2] * S, LID.gr[3] * S); cx.restore(); }
     paintBoard(cx, X, Y, S, MAP.mode === 'ref');
@@ -588,7 +588,7 @@
     if (V !== 'photo') (MAP.ground || []).forEach(function (e) { var t = e.t, g = e.g, closed = g.length > 2 && g[0][0] === g[g.length - 1][0] && g[0][1] === g[g.length - 1][1]; if (HID.areas) return;
       if (closed && (t.natural === 'wood' || t.landuse === 'forest' || t.natural === 'scrub')) { if (V === 'land' && ((F && F.cover && S < 1.2) || ART)) return; line(g, 1); cx.fillStyle = V === 'land' ? 'rgba(150,176,140,.75)' : 'rgba(47,74,54,.10)'; cx.fill(); } });
     /* the contours: all of them on TERRAIN, every fifth on the photograph and the plan, each with its height now and then */
-    if (F && F.lines && !ART && !LC && !HID.contours) { var every = V === 'land'; cx.lineJoin = 'round'; [0, 1].forEach(function (mj) { cx.beginPath(); F.lines.forEach(function (q) { if (q.m !== !!mj || (!q.m && (!every || S < 0.35))) return; q.p.forEach(function (m, i) { cx[i ? 'lineTo' : 'moveTo'](X(m), Y(m)); }); });
+    if (F && F.lines && !ART && !LC && !HID.contours && !(LID && LID.ci)) { var every = V === 'land'; cx.lineJoin = 'round'; [0, 1].forEach(function (mj) { cx.beginPath(); F.lines.forEach(function (q) { if (q.m !== !!mj || (!q.m && (!every || S < 0.35))) return; q.p.forEach(function (m, i) { cx[i ? 'lineTo' : 'moveTo'](X(m), Y(m)); }); });
         cx.strokeStyle = onPhoto ? (mj ? 'rgba(255,255,255,.55)' : 'rgba(255,255,255,.3)') : V === 'land' ? (mj ? 'rgba(60,52,40,.34)' : 'rgba(60,52,40,.16)') : mj ? 'rgba(60,52,40,.62)' : 'rgba(60,52,40,.30)'; cx.lineWidth = mj ? 1.1 : 0.6; cx.stroke(); });
       cx.font = '500 10px Plex, ui-monospace, monospace'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; var used = [];
       F.lab.forEach(function (l) { var x = X(l.p), y = Y(l.p); if (x < 20 || y < (MAP.barB || 62) + 48 || x > W2 - 20 || y > H2 - 120 || used.some(function (u) { return Math.abs(u[0] - x) < 110 && Math.abs(u[1] - y) < 70; })) return; used.push([x, y]);
@@ -597,13 +597,14 @@
     (MAP.ground || []).forEach(function (e) { var t = e.t, g = e.g; if (HID.paths && (t.highway || t.barrier)) return; if (HID.areas && (t.waterway || t.natural === 'water')) return; if (g.length === 1) { if (t.natural === 'tree' && !onPhoto && !ART) { var m = toM(g[0][0], g[0][1]); cx.beginPath(); cx.arc(X(m), Y(m), 2.5, 0, 7); cx.fillStyle = 'rgba(47,74,54,.45)'; cx.fill(); } return; }
       if (/pinetum/i.test(t.name || '') && g.length > 2) { if (edgeOf()) return; line(g, 1); cx.strokeStyle = ink + '.9)'; cx.lineWidth = 1.2; cx.setLineDash([10, 3, 2, 3]); cx.stroke(); cx.setLineDash([]); return; }
       if (t.waterway || t.natural === 'water') { line(g, t.natural === 'water'); if (V === 'land' && t.natural === 'water') { cx.fillStyle = '#BCD0CB'; cx.fill(); } cx.strokeStyle = onPhoto ? 'rgba(220,230,225,.8)' : V === 'land' ? '#9DB8B1' : '#8FA69A'; cx.lineWidth = t.waterway === 'river' ? 4 : 2; cx.stroke(); }
-      else if (t.highway && V === 'land') { line(g); var bg = /^(primary|secondary|tertiary|unclassified|residential|service)$/.test(t.highway); cx.lineCap = 'round'; cx.lineJoin = 'round'; cx.strokeStyle = 'rgba(20,33,26,.22)'; cx.lineWidth = bg ? 6.5 : 4.2; cx.stroke(); cx.strokeStyle = '#FBFCF8'; cx.lineWidth = bg ? 4.5 : 2.6; cx.stroke(); cx.lineCap = 'butt'; }
+      else if (t.highway && V === 'land') { line(g); var bg = /^(primary|secondary|tertiary|unclassified|residential|service)$/.test(t.highway), pw = bg ? 4.5 : Math.max(1.4, Math.min(4, 1.8 * S)); cx.lineCap = 'round'; cx.lineJoin = 'round'; cx.strokeStyle = 'rgba(74,60,40,.4)'; cx.lineWidth = pw + 1.8; cx.stroke(); cx.strokeStyle = '#FBF8EE'; cx.lineWidth = pw; cx.stroke(); cx.lineCap = 'butt'; }
       else if (t.highway) { line(g); var big = /^(primary|secondary|tertiary|unclassified|residential|service)$/.test(t.highway); cx.strokeStyle = ink + (onPhoto ? '.85)' : big ? '1)' : '.7)'); cx.lineWidth = big ? 2.4 : 1; cx.setLineDash(big ? [] : [3, 3]); cx.stroke(); cx.setLineDash([]); }
       else if (t.barrier) { line(g); cx.strokeStyle = ink + '.6)'; cx.lineWidth = 2; cx.lineCap = 'round'; cx.setLineDash([0, 5]); cx.stroke(); cx.setLineDash([]); cx.lineCap = 'butt'; } });
+    var NP = paintPaths(cx, X, Y, S, V);
     if (!HID.lidar && paintCrowns(cx, X, Y, S, V, W2, H2, NOW)) MORE = 1;
     paintArch(cx, X, Y, S, onPhoto);
     /* outside the pinetum the world fades to the paper; its edge a fine double line, drawn in from the road on the way in */
-    var EG = edgeOf(); if (EG) { var va = S < 0.9 ? 0.62 : S < 2 ? 0.45 : 0.3, ig = MAP.intro ? Math.min(1, (NOW - MAP.intro) / 700) : 1; cx.beginPath(); cx.rect(0, 0, W2, H2); EG.forEach(function (p, i) { cx[i ? 'lineTo' : 'moveTo'](X(p), Y(p)); }); cx.closePath(); cx.fillStyle = onPhoto ? 'rgba(30,36,32,' + (va * 0.95 * ig).toFixed(3) + ')' : V === 'plan' ? 'rgba(243,244,238,' + (va * ig).toFixed(3) + ')' : 'rgba(230,235,221,' + (va * ig).toFixed(3) + ')'; cx.fill('evenodd');
+    var EG = edgeOf(); if (EG) { var va = (S < 0.9 ? 0.62 : S < 2 ? 0.45 : 0.3) * (V === 'land' ? 0.7 : 1), ig = MAP.intro ? Math.min(1, (NOW - MAP.intro) / 700) : 1; cx.beginPath(); cx.rect(0, 0, W2, H2); EG.forEach(function (p, i) { cx[i ? 'lineTo' : 'moveTo'](X(p), Y(p)); }); cx.closePath(); cx.fillStyle = onPhoto ? 'rgba(30,36,32,' + (va * 0.95 * ig).toFixed(3) + ')' : V === 'plan' ? 'rgba(243,244,238,' + (va * ig).toFixed(3) + ')' : 'rgba(230,235,221,' + (va * ig).toFixed(3) + ')'; cx.fill('evenodd');
       var per = 0; EG.forEach(function (p, i) { var q = EG[(i + 1) % EG.length]; per += Math.hypot(q[0] - p[0], q[1] - p[1]) * S; }); cx.beginPath(); EG.forEach(function (p, i) { cx[i ? 'lineTo' : 'moveTo'](X(p), Y(p)); }); cx.closePath(); cx.lineJoin = 'round'; if (ig < 1) { cx.setLineDash([per * ig, per]); MORE = 1; }
       cx.strokeStyle = onPhoto ? 'rgba(20,33,26,.5)' : 'rgba(250,251,247,.75)'; cx.lineWidth = 4; cx.stroke(); cx.strokeStyle = onPhoto ? 'rgba(238,241,236,.9)' : 'rgba(20,33,26,.7)'; cx.lineWidth = 1.25; cx.stroke(); cx.setLineDash([]); }
     paintFeat(cx, X, Y, onPhoto, S);
@@ -630,13 +631,13 @@
     cx.textBaseline = 'alphabetic'; paintStops(cx, X, Y);
     cx.font = '400 11px Pop, system-ui, sans-serif'; cx.textAlign = 'left'; cx.textBaseline = 'middle'; (MAP.flab || []).forEach(function (q) { var w = cx.measureText(q[0]).width + 6, bx = q[1], by = q[2]; if (boxes.some(function (b) { return bx < b[0] + b[2] && bx + w > b[0] && by < b[1] + 14 && by + 14 > b[1]; })) return; boxes.push([bx, by, w]);
       halo(cx, q[0], bx + 3, by + 7.5, onPhoto); }); cx.textBaseline = 'alphabetic';
-    var bar = [10, 20, 50, 100, 200, 500].filter(function (v) { return v * S > 44; })[0] || 500, foot = Math.min(H2, ($('#bb').getBoundingClientRect().top || H2)) - 12; cx.fillStyle = onPhoto ? '#EEF1EC' : '#14211A'; cx.fillRect(12, foot - 14, bar * S, 2); cx.textAlign = 'left'; cx.font = '500 10px Plex, ui-monospace, monospace'; cx.fillText(bar + ' M', 12, foot - 20);
+    var bar = [10, 20, 50, 100, 200, 500].filter(function (v) { return v * S > 44; })[0] || 500, foot = Math.min(H2, ($('#dock').getBoundingClientRect().top || H2)) - 10; if (D.body.classList.contains('keyon')) foot = -99; cx.fillStyle = onPhoto ? '#EEF1EC' : '#14211A'; cx.fillRect(12, foot - 14, bar * S, 2); cx.textAlign = 'left'; cx.font = '500 10px Plex, ui-monospace, monospace'; cx.fillText(bar + ' M', 12, foot - 20);
     cx.fillStyle = onPhoto ? 'rgba(238,241,236,.8)' : '#56655B'; cx.fillText(say(onPhoto ? '© ESRI · MAXAR · EARTHSTAR' : F && F.lines ? (Object.keys(TT).length ? '© OPENSTREETMAP · LINZ · MAPZEN' : '© OPENSTREETMAP · OPEN-METEO') : '© OPENSTREETMAP') + (LID && LID.ok ? ' · ' + say('LINZ LIDAR CC BY 4.0') : ''), 12, foot);
     var sp = {}; placed.forEach(function (r) { if (r.l) sp[r.l] = 1; });
     $('#st').textContent = placed.length + ' ' + say('TREES') + ' · ' + Object.keys(sp).length + ' ' + say('KINDS'); var eh = EG ? haOf(EG) : 0;
-    MAP.facts = [eh ? eh.toFixed(1) + ' HA' : ha ? (ha >= 0.1 ? ha.toFixed(1) + ' HA' : Math.round(ha * 1e4) + ' M²') : '', LID && LID.ok ? LID.c.length + ' ' + say('CROWNS') : '', LID && LID.hi ? Math.round(LID.lo) + '–' + Math.round(LID.hi) + ' M' : F ? Math.round(F.lo) + '–' + Math.round(F.hi) + ' M' : '', ART ? say('CONTOURS') + ' 1 M' : F && F.lines && V !== 'photo' ? say('CONTOURS') + ' ' + MAP.iv + ' M' : ''].filter(Boolean).join(' · ');
+    MAP.facts = [eh ? eh.toFixed(1) + ' HA' : ha ? (ha >= 0.1 ? ha.toFixed(1) + ' HA' : Math.round(ha * 1e4) + ' M²') : '', LID && LID.ok ? LID.c.length + ' ' + say('CROWNS') : '', LID && LID.hi ? Math.round(LID.lo) + '–' + Math.round(LID.hi) + ' M' : F ? Math.round(F.lo) + '–' + Math.round(F.hi) + ' M' : '', LC || ART ? say('CONTOURS') + ' 1 M' : F && F.lines && V !== 'photo' ? say('CONTOURS') + ' ' + MAP.iv + ' M' : ''].filter(Boolean).join(' · ');
     if (!$('#lg').hidden) { var lf = $('#lg .lgf'); if (lf && lf.textContent !== MAP.facts) lf.textContent = MAP.facts; }
-    var mp = $('#mp'); mp.dataset.tiles = tilesN; mp.dataset.field = F && F.img ? '1' : ''; mp.dataset.dots = P.length; mp.dataset.shifted = shifted; mp.dataset.view = V; mp.dataset.crowns = LID && LID.ok ? LID.c.length : 0; if (MORE) MAP.dirty = 1; }
+    var mp = $('#mp'); mp.dataset.tiles = tilesN; mp.dataset.field = F && F.img ? '1' : ''; mp.dataset.dots = P.length; mp.dataset.shifted = shifted; mp.dataset.view = V; mp.dataset.plate = ART ? (PL === LID.bi ? 'bare' : 'art') : ''; mp.dataset.paths = NP || 0; mp.dataset.crowns = LID && LID.ok ? LID.c.length : 0; if (MORE) MAP.dirty = 1; }
 
   /* ───────── the pinetum from the air by laser (LINZ's LiDAR, 1 m, 2025): every crown with its height and shape, the pinetum's own edge, the
      ground lit from the north-west. Kept with the page for no signal ───────── */
@@ -644,13 +645,13 @@
   function lidar() { if (LID) return LID; LID = { c: [], by: {}, ok: 0 };
     fetch('/pinetum-lidar.json').then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (!j || !Array.isArray(j.crowns) || !j.crowns.length) { LID = null; return; }
       LID.c = j.crowns.map(function (q) { var c = { id: q[0], la: q[1], lo: q[2], h: q[3], rr: q[4] }; c.rm = c.rr.reduce(function (a, b) { return a + b; }, 0) / c.rr.length; LID.by[c.id] = c; return c; });
-      LID.edge = Array.isArray(j.edge) && j.edge.length > 2 ? j.edge : null; LID.gb = j.ground; LID.lo = j.lo; LID.hi = j.hi; LID.ok = 1; LIDK = '';
-      if (LID.gb) { var im = new Image(); im.onload = function () { LID.gi = im; MAP.dirty = 1; }; im.src = '/pinetum-ground.jpg'; var ai = new Image(); ai.onload = function () { LID.ai = ai; LID.aiT = Date.now(); MAP.dirty = 1; }; ai.src = '/pinetum-art.webp'; var ci = new Image(); ci.onload = function () { LID.ci = ci; MAP.dirty = 1; }; ci.src = '/pinetum-contours.png'; }
+      LID.edge = Array.isArray(j.edge) && j.edge.length > 2 ? j.edge : null; LID.paths = Array.isArray(j.paths) ? j.paths : []; LID.gb = j.ground; LID.lo = j.lo; LID.hi = j.hi; LID.ok = 1; LIDK = '';
+      if (LID.gb) { var im = new Image(); im.onload = function () { LID.gi = im; MAP.dirty = 1; }; im.src = '/pinetum-ground.jpg'; var ai = new Image(); ai.onload = function () { LID.ai = ai; LID.aiT = Date.now(); MAP.dirty = 1; }; ai.src = '/pinetum-art.webp'; var bi = new Image(); bi.onload = function () { LID.bi = bi; if (!LID.aiT) LID.aiT = Date.now(); MAP.dirty = 1; }; bi.src = '/pinetum-bare.webp'; var ci = new Image(); ci.onload = function () { LID.ci = ci; MAP.dirty = 1; }; ci.src = '/pinetum-contours.png'; }
       MAP.dirty = 1; if (MAP.wantFit && !MAP.touched) fitAll(true); }).catch(function () { LID = null; }); return LID; }
   /* the crowns in the map's metres (again only when the middle moves), a 10 m grid to find one by, the gate side the way in */
   function lidM() { if (!LID || !LID.ok) return; frame(); var k = C0[0] + ',' + C0[1]; if (LIDK === k) return; LIDK = k; LID.grid = {}; LK = {};
     LID.c.forEach(function (c) { c.m = toM(c.la, c.lo); var gk = Math.floor(c.m[0] / 10) + ',' + Math.floor(c.m[1] / 10); (LID.grid[gk] = LID.grid[gk] || []).push(c); });
-    LID.em = LID.edge ? LID.edge.map(function (p) { return toM(p[0], p[1]); }) : null; if (LID.gb) { var a = toM(LID.gb[0], LID.gb[1]), b = toM(LID.gb[2], LID.gb[3]); LID.gr = [a[0], a[1], b[0] - a[0], b[1] - a[1]]; }
+    LID.em = LID.edge ? LID.edge.map(function (p) { return toM(p[0], p[1]); }) : null; LID.pm = (LID.paths || []).map(function (g) { return g.map(function (p) { return toM(p[0], p[1]); }); }); if (LID.gb) { var a = toM(LID.gb[0], LID.gb[1]), b = toM(LID.gb[2], LID.gb[3]); LID.gr = [a[0], a[1], b[0] - a[0], b[1] - a[1]]; }
     var gt = (LID.em || LID.c.map(function (c) { return c.m; })).reduce(function (a, b) { return b[1] > a[1] ? b : a; }); LID.gate = gt; LID.span = Math.max.apply(0, LID.c.map(function (c) { return Math.hypot(c.m[0] - gt[0], c.m[1] - gt[1]); })) || 1; }
   var rAt = function (c, a) { var n = c.rr.length, f = ((a % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) / (2 * Math.PI) * n, i = Math.floor(f) % n, t = f - Math.floor(f); return c.rr[i] * (1 - t) + c.rr[(i + 1) % n] * t; };
   /* the crown at a place: the one it stands inside, else the nearest top within tol metres */
@@ -705,9 +706,18 @@
   var archDone = function (a) { return REC.some(function (r) { return r.ar === a.id; }); };
   function archOn(c) { if (!ARC || !ARC.ok) return null; return ARC.m.filter(function (a) { return a.c === c.id && !archDone(a); })[0] || null; }
   function archAt(x, y, X, Y) { if (!MAP.arch || !ARC || !ARC.ok) return null; frame(); var best = null, bd = 16; ARC.m.forEach(function (a) { if (archDone(a)) return; var m = toM(a.la, a.lo), d = Math.hypot(X(m) - x, Y(m) - y); if (d < bd) { bd = d; best = a; } }); return best; }
-  function paintArch(g, X, Y, S, onP) { if (!MAP.arch || !ARC || !ARC.ok) return; g.font = '500 10px Plex, ui-monospace, monospace'; g.textAlign = 'left'; g.textBaseline = 'middle'; var ink = onP ? '#EEF1EC' : '#5B4A33';
-    ARC.m.forEach(function (a) { if (archDone(a)) return; var m = toM(a.la, a.lo), x = X(m), y = Y(m), sel = MAP.asel === a.id; if (a.e * S > 8) { g.beginPath(); g.arc(x, y, a.e * S, 0, 7); g.setLineDash([2, 3]); g.strokeStyle = onP ? 'rgba(238,241,236,.45)' : 'rgba(91,74,51,.35)'; g.lineWidth = 1; g.stroke(); g.setLineDash([]); }
-      var k = S < 0.9 ? 2.5 : 3.5; g.beginPath(); g.moveTo(x - k, y - k); g.lineTo(x + k, y + k); g.moveTo(x + k, y - k); g.lineTo(x - k, y + k); g.strokeStyle = ink; g.globalAlpha = sel ? 1 : S < 0.9 ? 0.7 : 0.9; g.lineWidth = sel ? 2.4 : 1.2; g.stroke(); g.globalAlpha = 1; if (S > 0.9 || sel) halo(g, String(a.no), x + 6, y - 6, onP, ink); }); g.textBaseline = 'alphabetic'; }
+  function paintPaths(g, X, Y, S, V) { if (HID.paths || !LID || !LID.pm || !LID.pm.length) return 0; var onP = V === 'photo', w = Math.max(1.1, Math.min(4.5, 1.7 * S));
+    g.save(); g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); LID.pm.forEach(function (ms) { curve(g, ms, X, Y); });
+    if (V === 'plan') { g.strokeStyle = 'rgba(20,33,26,.5)'; g.lineWidth = Math.max(1, w * 0.55); g.setLineDash([5, 3]); g.stroke(); g.setLineDash([]); }
+    else { g.strokeStyle = onP ? 'rgba(16,20,16,.55)' : 'rgba(74,60,40,.42)'; g.lineWidth = w + 1.8; g.stroke(); g.strokeStyle = onP ? 'rgba(250,246,236,.92)' : '#FBF8EE'; g.lineWidth = w; g.stroke(); }
+    g.restore(); return LID.pm.length; }
+  function paintArch(g, X, Y, S, onP) { if (!MAP.arch || !ARC || !ARC.ok) return; var ink = onP ? '#F3EBDB' : '#6B5537', box = [], nums = S >= 1.4;
+    g.font = '500 9.5px Plex, ui-monospace, monospace'; g.textAlign = 'left'; g.textBaseline = 'middle';
+    ARC.m.forEach(function (a) { if (archDone(a)) return; var m = toM(a.la, a.lo), x = X(m), y = Y(m), sel = MAP.asel === a.id;
+      if (sel && a.e * S > 6) { g.beginPath(); g.arc(x, y, a.e * S, 0, 7); g.setLineDash([2, 3]); g.strokeStyle = onP ? 'rgba(243,235,219,.7)' : 'rgba(107,85,55,.55)'; g.lineWidth = 1; g.stroke(); g.setLineDash([]); }
+      g.beginPath(); g.arc(x, y, sel ? 4 : S < 0.9 ? 1.8 : 2.4, 0, 7); g.fillStyle = ink; g.fill(); if (onP || sel) { g.strokeStyle = onP ? 'rgba(16,20,16,.7)' : '#FBF8EE'; g.lineWidth = 1; g.stroke(); }
+      if (!nums && !sel) return; var tx = String(a.no), tw = g.measureText(tx).width + 4, bx = x + 4, by = y - 6;
+      if (!sel && box.some(function (b) { return bx < b[0] + b[2] && bx + tw > b[0] && by < b[1] + 12 && by + 12 > b[1]; })) return; box.push([bx, by, tw]); halo(g, tx, bx + 1, y, onP, ink); }); g.textBaseline = 'alphabetic'; }
   function peekA(a) { peek(null); MAP.asel = a.id; var p = $('#pk'), d = G.at ? Math.round(metres([G.at.lat, G.at.lon], [a.la, a.lo])) : null, c = LID && LID.by[a.c];
     p.innerHTML = '<button class="pkb" type="button" data-a="cx" aria-label="Back">←</button><i class="none arc">' + esc(String(a.no)) + '</i><div class="pki"><b>' + esc(say('NO.') + ' ' + a.no + (a.w ? ' ' + a.w : '')) + '</b><em>' + esc([say('1994'), '± ' + Math.round(a.e) + ' M', c ? Math.round(c.h) + ' M' : ''].filter(Boolean).join(' · ')) + '</em><em>' + esc(d != null ? d + ' M ' + say('AWAY') : '') + '</em></div>' +
       '<div class="pka"><button type="button" data-a="aname">' + esc(say('RECORD')) + '</button></div>'; p.hidden = false; MAP.dirty = 1; }
@@ -746,12 +756,12 @@
   /* on the way in: the pinetum's name and its planter's, for a moment */
   var ttlT = 0; function title() { var t = $('#ttl'); if (!t) return; t.innerHTML = '<b>' + esc(say('RAWHITI J. D. (IAN) McKEAN PINETUM')) + '</b>'; t.hidden = false; t.classList.remove('go'); void t.offsetWidth; t.classList.add('go'); clearTimeout(ttlT); ttlT = setTimeout(function () { t.hidden = true; }, 3400); }
   function showMap(on) { if (!on && HL) setTimeout(heroSoon, 0); $('#mp').hidden = !on; $('#main').classList.toggle('off', on); D.body.classList.toggle('onmap', on); $('#mapb').setAttribute('aria-pressed', String(on)); $('#lstb').setAttribute('aria-pressed', String(!on));
-    if (on) { MAP.barB = Math.round($('.bar').getBoundingClientRect().bottom); $('#mp').style.setProperty('--bar', MAP.barB + 'px'); }
+    if (on) { MAP.barB = Math.round($('.back').getBoundingClientRect().bottom) || 44; $('#mp').style.setProperty('--bar', MAP.barB + 'px'); $('#lgq').appendChild($('#q')); } else { $('.bar').insertBefore($('#q'), $('.bar').firstChild); sheet(false); }
     if (on && !MAP.gon) { gps(true); MAP.gon = 1; size(); osm(); terrain(); legend(); boardLoad(); lidar(); arch(); if (!MAP.fit) { MAP.fit = 1; fitAll(true); } } if (!on) { if (MAP.gon) { MAP.gon = 0; gps(false); } peek(null); menu(false); if (MAP.mode === 'draw') drawEnd(); else if (MAP.mode === 'ref') boardEnd(false); else if (MAP.mode) placeEnd(); } MAP.dirty = 1; }
   /* the map opened the first time: fitted to the trees met (and 40 m about them), else 700 m about the pinetum */
-  function fitAll(how) { frame(); lidM(); var vw = cv.clientWidth || 360, vh = cv.clientHeight || 640, tp = (MAP.barB || 60) + 14, ft = 74;
+  function fitAll(how) { frame(); lidM(); var vw = cv.clientWidth || 360, vh = cv.clientHeight || 640, tp = (MAP.barB || 44) + 10, dk = $('#dock').getBoundingClientRect(), ft = dk.top > 0 ? vh - dk.top + 10 : 74;
     if (LID && LID.em) { var ex = LID.em.map(function (m) { return m[0]; }), ey = LID.em.map(function (m) { return m[1]; }), bx0 = Math.min.apply(0, ex), bx1 = Math.max.apply(0, ex), by0 = Math.min.apply(0, ey), by1 = Math.max.apply(0, ey);
-      var sc = Math.max(0.15, Math.min(6, Math.min((vw - 48) / (bx1 - bx0), (vh - tp - ft - 24) / (by1 - by0)))), fx = (bx0 + bx1) / 2, fy = (by0 + by1) / 2 - (tp - ft) / 2 / sc; MAP.wantFit = 0;
+      var sc = Math.max(0.15, Math.min(6, Math.min((vw - 24) / (bx1 - bx0), (vh - tp - ft - 24) / (by1 - by0)))), fx = (bx0 + bx1) / 2, fy = (by0 + by1) / 2 - (tp - ft) / 2 / sc; MAP.wantFit = 0;
       if (how === true) { MAP.x = fx; MAP.y = fy + 260 / sc; MAP.s = sc / 6; fly(fx, fy, sc, 1200); MAP.intro = Date.now(); title(); } else if (how) fly(fx, fy, sc, 450); else { MAP.x = fx; MAP.y = fy; MAP.s = sc; MAP.dirty = 1; } return; }
     if (how === true) MAP.wantFit = 1;
     var s0 = site(), ms = here().filter(function (r) { return r.l && metres(s0, [r.lat, r.lon]) < 800; }).map(function (r) { return toM(r.lat, r.lon); }), w = cv.clientWidth || 360, h = (cv.clientHeight || 640) - 200;
@@ -766,9 +776,9 @@
   $('#mapb').addEventListener('click', function () { if ($('#mp').hidden) showMap(true); });
   $('#lstb').addEventListener('click', function () { if (!$('#mp').hidden) $('.back').click(); else window.scrollTo({ top: 0, behavior: 'smooth' }); });
   /* the page's ← steps back out of the map (and out of placing) before it leaves the list */
-  $('.back').addEventListener('click', function (e) { if (MAP.mode === 'draw') { e.preventDefault(); $('#dwx').click(); return; } if (MAP.mode === 'ref') { e.preventDefault(); boardEnd(false); return; } if (!$('#am').hidden) { e.preventDefault(); menu(false); return; } if (MAP.mode) { e.preventDefault(); placeCancel(); return; } if (!$('#mp').hidden) { e.preventDefault(); showMap(false); } });
-  var viewB = function () { $('#vw').textContent = say(VN[MAP.view]); };
-  $('#vw').addEventListener('click', function () { MAP.view = VIEWS[(VIEWS.indexOf(MAP.view) + 1) % VIEWS.length]; put('da.conifers.view.v2', MAP.view); viewB(); MAP.dirty = 1; }); viewB();
+  $('.back').addEventListener('click', function (e) { if (MAP.mode === 'draw') { e.preventDefault(); $('#dwx').click(); return; } if (MAP.mode === 'ref') { e.preventDefault(); boardEnd(false); return; } if (!$('#am').hidden) { e.preventDefault(); menu(false); return; } if (!$('#lg').hidden) { e.preventDefault(); sheet(false); return; } if (MAP.mode) { e.preventDefault(); placeCancel(); return; } if (!$('#mp').hidden) { e.preventDefault(); showMap(false); } });
+  var viewB = function () { $('#mp').dataset.view = MAP.view; };
+  $('#dl').addEventListener('click', function () { $('#lstb').click(); });
   $('#me').addEventListener('click', function () { if (!G.at || !atSite(G.at.lat, G.at.lon) || metres(site(), [G.at.lat, G.at.lon]) > 800) { fitAll('fly'); return; } frame(); var m = toM(G.at.lat, G.at.lon); fly(m[0], m[1], Math.max(MAP.s, 1.6), 450); });
   window.addEventListener('resize', function () { if (!$('#mp').hidden) size(); });
   /* the families, as a key that also hides or shows each */
@@ -788,13 +798,22 @@
     if (LID && LID.ok) { var cr = crownRecs(), nm = Object.keys(cr).filter(function (k) { return cr[k].l; }).length; rows.push(['crowns', say('CROWNS'), nm, LID.c.length]); }
     blocksOf().forEach(function (b) { rows.push(['b:' + b.id, b.name, b.got, b.n]); });
     return '<div class="lga">' + rows.map(function (q) { var left = q[3] - q[2]; return '<button type="button" data-u="' + esc(q[0]) + '"><span>' + esc(q[1]) + '</span><i style="--p:' + (q[3] ? (q[2] / q[3] * 100).toFixed(1) : 0) + '%"></i><b>' + q[2] + '/' + q[3] + '</b></button>'; }).join('') + '</div>'; }
-  function legend() { var have = {}; REC.forEach(function (r) { if (r.lat != null) have[famOf(r.l)] = 1; });
-    $('#lg').innerHTML = '<em class="lgt">' + esc(say('RAWHITI J. D. (IAN) McKEAN PINETUM')) + '</em><em class="lgf">' + esc(MAP.facts || '') + '</em>' + audit() + '<div class="lgy">' + VIEWS.map(function (v) { return '<button type="button" data-v="' + v + '" aria-pressed="' + (MAP.view === v) + '">' + esc(say(VN[v])) + '</button>'; }).join('') + '</div><div class="lgy">' + LAYERS.map(function (y) { return '<button type="button" data-y="' + y + '" aria-pressed="' + !HID[y] + '">' + esc(say(LAYN[y])) + '</button>'; }).join('') + (ARC && ARC.ok ? '<button type="button" data-k="arch" aria-pressed="' + !!MAP.arch + '"><i class="ax"></i>' + esc(say('1994')) + '</button>' : '') + '</div>' + Object.keys(FAM).filter(function (f) { return have[f]; }).map(function (f) { return '<button type="button" data-f="' + esc(f) + '" aria-pressed="' + !MAP.fam[f] + '"><i style="background:' + FAM[f] + '"></i>' + esc(f ? f.replace(/aceae$/, '') : '?') + '</button>'; }).join(''); }
-  $('#st').addEventListener('click', function () { legend(); $('#lg').hidden = !$('#lg').hidden; });
-  $('#lg').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; var u = b.dataset.u;
+  var SLOPE = [[0, '#E4E9D8'], [10, '#DEDEC4'], [20, '#CEC09C'], [30, '#B09672'], [45, '#967C5E']];
+  function legend() { var have = {}; REC.forEach(function (r) { if (r.lat != null) have[famOf(r.l)] = 1; }); var V = MAP.view;
+    $('#lgc').innerHTML = '<em class="lgt">' + esc(say('RAWHITI J. D. (IAN) McKEAN PINETUM')) + '</em><em class="lgf">' + esc(MAP.facts || '') + '</em>' +
+      '<div class="lgv">' + VIEWS.map(function (v) { return '<button type="button" data-v="' + v + '" aria-pressed="' + (V === v) + '">' + esc(say(VN[v])) + '</button>'; }).join('') + '</div>' +
+      (V === 'land' ? '<div class="lgs"><i style="background:linear-gradient(90deg,' + SLOPE.map(function (q) { return q[1] + ' ' + (q[0] / 45 * 100).toFixed(0) + '%'; }).join(',') + ')"></i><span>0°</span><span>10°</span><span>20°</span><span>30°+</span></div>' : '') +
+      '<div class="lgy">' + LAYERS.map(function (y) { return '<button type="button" data-y="' + y + '" aria-pressed="' + !HID[y] + '">' + esc(say(LAYN[y])) + '</button>'; }).join('') + (ARC && ARC.ok ? '<button type="button" data-k="arch" aria-pressed="' + !!MAP.arch + '">' + esc(say('1994')) + '</button>' : '') + '</div>' +
+      (Object.keys(FAM).some(function (f) { return have[f]; }) ? '<div class="lgm">' + Object.keys(FAM).filter(function (f) { return have[f]; }).map(function (f) { return '<button type="button" data-f="' + esc(f) + '" aria-pressed="' + !MAP.fam[f] + '"><i style="background:' + FAM[f] + '"></i>' + esc(f ? f.replace(/aceae$/, '') : '?') + '</button>'; }).join('') + '</div>' : '') + audit(); }
+  /* the sheet opened, the map moved up out from under it; closed, back down */
+  var SHO = 0; function sheet(on) { var l = $('#lg'); if (on == null) on = l.hidden; if (on === !l.hidden) return; if (on) legend(); l.hidden = !on; $('#st').setAttribute('aria-expanded', String(!!on)); D.body.classList.toggle('keyon', !!on);
+    var h = on ? l.getBoundingClientRect().height / 2 / (MAP.s || 1) : -SHO; if (!on) SHO = 0; else SHO = h; if (MAP.s && h) fly(MAP.x, MAP.y + h, MAP.s, 300); MAP.dirty = 1; }
+  $('#st').addEventListener('click', function () { sheet(); });
+  $('#lgi').addEventListener('click', function () { sheet(false); $('#mi').click(); });
+  $('#lg').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b || b.id === 'ad' || b.id === 'lgi') return; var u = b.dataset.u;
     if (b.dataset.v) { MAP.view = b.dataset.v; put('da.conifers.view.v2', MAP.view); viewB(); legend(); MAP.dirty = 1; return; }
-    if (b.dataset.y) { if (HID[b.dataset.y]) delete HID[b.dataset.y]; else HID[b.dataset.y] = 1; put('da.conifers.layers.v1', HID); legend(); MAP.dirty = 1; return; }
-    if (u) { $('#lg').hidden = true; if (u === 'arch') { MAP.arch = true; MAP.dirty = 1; return; } if (u === 'crowns') { if (MAP.view !== 'land') { MAP.view = 'land'; MAP.dirty = 1; } fitAll('fly'); return; } SHOW = 'want'; BLK = u.indexOf('b:') === 0 ? u.slice(2) : null; showMap(false); draw(); return; } if (b.dataset.k === 'arch') { MAP.arch = !MAP.arch; peek(null); legend(); MAP.dirty = 1; return; } var f = b.dataset.f; if (MAP.fam[f]) delete MAP.fam[f]; else MAP.fam[f] = 1; legend(); MAP.dirty = 1; });
+    if (b.dataset.y) { if (HID[b.dataset.y]) delete HID[b.dataset.y]; else HID[b.dataset.y] = 1; legend(); MAP.dirty = 1; return; }
+    if (u) { sheet(false); if (u === 'arch') { MAP.arch = true; MAP.dirty = 1; return; } if (u === 'crowns') { if (MAP.view !== 'land') { MAP.view = 'land'; viewB(); MAP.dirty = 1; } fitAll('fly'); return; } SHOW = 'want'; BLK = u.indexOf('b:') === 0 ? u.slice(2) : null; showMap(false); draw(); return; } if (b.dataset.k === 'arch') { MAP.arch = !MAP.arch; peek(null); legend(); MAP.dirty = 1; return; } var f = b.dataset.f; if (f == null) return; if (MAP.fam[f]) delete MAP.fam[f]; else MAP.fam[f] = 1; legend(); MAP.dirty = 1; });
 
   /* one tree, tapped on the map: its own photograph first (or the reference, marked), its name, number, place and height; OPEN, MOVE, ← */
   function peek(id) { MAP.sel = id; MAP.fsel = null; MAP.csel = null; MAP.asel = null; var p = $('#pk'), r = id && recOf(id); if (!r) { p.hidden = true; MAP.dirty = 1; return; } loadFT([r]); var t = info(r.l), own = r.ph && r.ph[0] && FT[r.ph[0].id], rf = REF[r.l];
@@ -852,7 +871,7 @@
       var d = DPR(), W2 = cv.width / d, H2 = cv.height / d, X = function (m) { return (m[0] - MAP.x) * MAP.s + W2 / 2; }, Y = function (m) { return (m[1] - MAP.y) * MAP.s + H2 / 2; };
       /* drawing: a tap is a point; on a walk, a tap on a tree makes it a stop */
       if (MAP.mode === 'draw') { if (DR.k === 'walk' && best && best.lat != null) drawAdd([best.lat, best.lon], best.id); else drawAdd(toLL(MAP.x + (x - W2 / 2) / MAP.s, MAP.y + (y - H2 / 2) / MAP.s)); return; }
-      if (!$('#am').hidden) { menu(false); return; }
+      if (!$('#am').hidden) { menu(false); return; } if (!$('#lg').hidden) { sheet(false); return; }
       if (best) { peek(best.id); return; } var f = featAt(x, y, X, Y); if (f) { peekF(f.id); return; }
       if (!$('#pk').hidden) { peek(null); return; }
       var am = archAt(x, y, X, Y); if (am) { peekA(am); return; }
@@ -997,7 +1016,7 @@
     var jobs = FEAT.filter(function (f) { return f.k !== 'walk' && f.s !== 'DONE'; }).length, walks = FEAT.filter(function (f) { return f.k === 'walk'; }).length, done = FEAT.filter(function (f) { return f.s === 'DONE'; }).length;
     m.innerHTML = KN.map(function (k) { return '<button type="button" data-k="' + k + '">' + esc(say(k.toUpperCase())) + '</button>'; }).join('') + '<i class="sep"></i>' +
       (jobs || done ? '<button type="button" data-l="jobs">' + esc(say('JOBS')) + ' ' + jobs + '</button>' : '') + (walks ? '<button type="button" data-l="walks">' + esc(say('WALKS')) + ' ' + walks + '</button>' : '') + '<button type="button" data-r="1">' + esc(say('REF')) + '</button><button type="button" data-c="1">' + esc(say('CENTRE')) + '</button>'; }
-  $('#ad').addEventListener('click', function () { menu(); });
+  $('#ad').addEventListener('click', function () { sheet(false); menu(); });
   $('#am').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return;
     if (b.dataset.k) { drawStart(b.dataset.k); return; } if (b.dataset.r) { boardStart(); return; } if (b.dataset.l) { menu(false); listF(b.dataset.l); return; }
     if (b.dataset.c) { if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = say('CENTRE') + '?'; return; } var ll = toLL(MAP.x, MAP.y); put('da.conifers.site.v1', [+ll[0].toFixed(6), +ll[1].toFixed(6)]); put('da.conifers.siteat.v1', Date.now()); C0 = null; frame(); MAP.x = 0; MAP.y = 0; MAP.fc = [0, 0]; MAP.field = null; TT = {}; osm(); terrain(); menu(false); MAP.dirty = 1; } });
@@ -1262,5 +1281,5 @@
   setTimeout(function () { flush(); keepSoon(); }, 4000);
   fetch('/api/settings', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : {}; }).then(function (j) { try { SAY = j.say ? JSON.parse(j.say) || {} : {}; } catch (e) { SAY = {}; }
     $('#q').placeholder = say('FIND'); $('#pv [data-a="open"]').textContent = say('OPEN'); $('#add').textContent = say('ADD'); $('#rec').textContent = say('RECORD'); $('#sp').placeholder = say('NAME'); $('#no').placeholder = say('NO.'); $('#nt').placeholder = say('NOTE');
-    $('#gpsr').textContent = say('REDO'); $('#gpsm').textContent = say('PLACE'); $('#shx').textContent = say('DONE'); $('#me').textContent = say('ME'); $('#lstb').textContent = say('LIST'); $('#mapb').textContent = say('MAP'); viewB(); $('#pls').textContent = say('SET'); $('#plg').textContent = say('GPS'); $('#off').textContent = say('OFFLINE'); $('#plh').textContent = say('PLACE'); $('#inl').firstChild.nodeValue = say('IMPORT'); $('#fb').textContent = say('FEEDBACK'); $('#fbf button').textContent = say('SEND'); [].forEach.call(D.querySelectorAll('#om [data-x]'), function (b) { b.textContent = say(b.dataset.x.toUpperCase()); }); keyB(); $('#dwa').title = say('ADD'); $('#mapb').textContent = say('MAP'); draw(); }).catch(function () {});
+    $('#gpsr').textContent = say('REDO'); $('#gpsm').textContent = say('PLACE'); $('#shx').textContent = say('DONE'); $('#me').textContent = say('ME'); $('#lstb').textContent = say('LIST'); $('#dl').textContent = say('LIST'); $('#mapb').textContent = say('MAP'); viewB(); $('#pls').textContent = say('SET'); $('#plg').textContent = say('GPS'); $('#off').textContent = say('OFFLINE'); $('#plh').textContent = say('PLACE'); $('#inl').firstChild.nodeValue = say('IMPORT'); $('#fb').textContent = say('FEEDBACK'); $('#fbf button').textContent = say('SEND'); [].forEach.call(D.querySelectorAll('#om [data-x]'), function (b) { b.textContent = say(b.dataset.x.toUpperCase()); }); keyB(); $('#dwa').title = say('ADD'); $('#mapb').textContent = say('MAP'); draw(); }).catch(function () {});
 })();
