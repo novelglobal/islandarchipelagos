@@ -1807,11 +1807,18 @@ const KEEPS = { key: /^[a-z0-9]{26}$/, name: /^(conifers\.json|p-[a-z0-9]{4,24}\
    unless edited after; finds and own names joined; the longer walked line */
 function keepMerge(o, n) { const g = {}, ok = x => x && typeof x === 'object' && !Array.isArray(x);
   for (const s of [o.gone, n.gone]) if (ok(s)) for (const k in s) if (+s[k] > (g[k] || 0)) g[k] = +s[k];
-  const by = (a, b) => { const m = new Map(); for (const x of [...(Array.isArray(a) ? a : []), ...(Array.isArray(b) ? b : [])]) { if (!ok(x) || typeof x.id !== 'string' || (g[x.id] && (+x.ed || 0) <= g[x.id])) continue; const h = m.get(x.id); if (!h || (+x.ed || 0) > (+h.ed || 0)) m.set(x.id, x); } return [...m.values()]; };
-  const found = ok(o.found) ? { ...o.found } : {}; if (ok(n.found)) for (const k in n.found) if (!found[k] || +n.found[k] < +found[k]) found[k] = n.found[k];
+  /* the same tree from two phones: the later edit's words, and the photographs of both (less those deleted) */
+  const by = (a, b) => { const m = new Map(); for (const x of [...(Array.isArray(a) ? a : []), ...(Array.isArray(b) ? b : [])]) { if (!ok(x) || typeof x.id !== 'string' || (g[x.id] && (+x.ed || 0) <= g[x.id])) continue; const h = m.get(x.id); if (!h) { m.set(x.id, x); continue; }
+      const nw = (+x.ed || 0) > (+h.ed || 0) ? x : h, ol = nw === x ? h : x; if (Array.isArray(nw.ph) || Array.isArray(ol.ph)) { const ph = [], seen = new Set(); for (const p of [...(Array.isArray(nw.ph) ? nw.ph : []), ...(Array.isArray(ol.ph) ? ol.ph : [])]) if (ok(p) && typeof p.id === 'string' && !seen.has(p.id) && !g[p.id]) { seen.add(p.id); ph.push(p); } m.set(x.id, { ...nw, ph }); } else m.set(x.id, nw); } return [...m.values()]; };
+  /* a kind ticked and unticked: each by when, the later winning */
+  const found = {}, unfound = {}; for (const s of [o.found, n.found]) if (ok(s)) for (const k in s) if (+s[k] > (found[k] || 0)) found[k] = +s[k]; for (const s of [o.unfound, n.unfound]) if (ok(s)) for (const k in s) if (+s[k] > (unfound[k] || 0)) unfound[k] = +s[k];
+  for (const k in unfound) if (found[k] && found[k] <= unfound[k]) delete found[k];
   const mine = Array.isArray(o.mine) ? o.mine.filter(Array.isArray) : []; for (const x of Array.isArray(n.mine) ? n.mine : []) if (Array.isArray(x) && x[0] && !mine.some(y => y[0] === x[0])) mine.push(x);
   const track = Array.isArray(n.track) && n.track.length > (Array.isArray(o.track) ? o.track.length : 0) ? n.track : Array.isArray(o.track) ? o.track : [];
-  return { v: 2, at: Date.now(), records: by(o.records, n.records), feat: by(o.feat, n.feat), found, mine, track, site: Array.isArray(o.site) ? o.site : Array.isArray(n.site) ? n.site : null, gone: g,
+  /* each phone's own walked line, the longer of each kept */
+  const tracks = {}; for (const s of [o.tracks, n.tracks]) if (ok(s)) for (const k in s) if (/^[a-z0-9]{4}$/.test(k) && Array.isArray(s[k]) && s[k].length > (tracks[k] ? tracks[k].length : 0)) tracks[k] = s[k].slice(-12000);
+  const sAt = x => Array.isArray(x.site) ? +x.siteAt || 1 : 0, site = sAt(n) > sAt(o) ? n : o;
+  return { v: 2, at: Date.now(), records: by(o.records, n.records), feat: by(o.feat, n.feat), found, unfound, mine, track, tracks, site: Array.isArray(site.site) ? site.site : null, siteAt: sAt(site) || 0, gone: g,
     notes: by(o.notes, n.notes).filter(x => typeof x.t === 'string').map(x => ({ ...x, t: x.t.slice(0, 2000) })).sort((a, b) => (+b.at || 0) - (+a.at || 0)).slice(0, 500) }; }
 async function keepApi(db, env, req, key, name) { const m = req.method;
   if (!KEEPS.key.test(key || '')) return fail(404, 'not found'); if (!env.MEDIA) return fail(503, 'no store'); const base = `keep/${key}/`;

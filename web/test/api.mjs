@@ -869,6 +869,14 @@ try {
     check('KEEP with five phones: each phone\'s trees joined, the later edit kept, a delete carried to every phone, the whole sent back; unchanged reads answer 304; CONIFER PRINT is off until admin turns it on',
       ids(a.json) === 'a1,x1' && ids(b.json) === 'a1,b1,x1' && b.json.records.find(r => r.id === 'a1').l === 'Pinus pinea' && b.json.feat.length === 1 && b.json.found['Pinus pinea'] === 5 && ids(c.json) === 'a1,b1' && ids(d.json) === 'a1,b1' && e.status === 304 && st.json.coniferPrint === false,
       JSON.stringify({ a: ids(a.json), b: ids(b.json), c: ids(c.json), e: e.status, cp: st.json.coniferPrint })); }
+  /* two phones on one KEY: an untick reaches the other, each phone's walk is kept, both phones' photographs of one tree are kept (less a deleted one), the newer centre wins */
+  { const K = 'synctestsynctestsynctestsy', put = (d, ip) => call('/api/keep/' + K + '/conifers.json', { method: 'PUT', ip, raw: JSON.stringify({ v: 2, ...d }) });
+    await put({ records: [{ id: 't1', l: 'Pinus pinea', ed: 10, ph: [{ id: 'pa' }, { id: 'pb' }] }], found: { 'Pinus pinea': 5, 'Abies alba': 5 }, tracks: { aaaa: [[1, 1, 1], [2, 2, 2]] }, site: [-39.878, 175.965], siteAt: 10 }, '10.9.1.1');
+    const b = await put({ records: [{ id: 't1', l: 'Pinus pinea', ed: 20, ph: [{ id: 'pc' }, { id: 'pb' }] }], unfound: { 'Abies alba': 9 }, tracks: { bbbb: [[3, 3, 3]] }, gone: { pb: 15 }, site: [-39.879, 175.966], siteAt: 20 }, '10.9.1.2');
+    const c = await put({ records: [], found: { 'Abies alba': 30 }, site: [-39.870, 175.960], siteAt: 5 }, '10.9.1.3'), j = b.json, ph = (j.records[0].ph || []).map(p => p.id).sort().join();
+    check('KEEP with two phones: an untick reaches the other, each phone\'s walk kept, both phones\' photographs of one tree kept less the deleted one, the newer centre wins, a later tick wins over an untick',
+      !j.found['Abies alba'] && j.found['Pinus pinea'] === 5 && j.unfound['Abies alba'] === 9 && j.tracks.aaaa.length === 2 && j.tracks.bbbb.length === 1 && ph === 'pa,pc' && j.site[0] === -39.879 && c.json.found['Abies alba'] === 30 && c.json.site[0] === -39.879,
+      JSON.stringify({ f: j.found, u: j.unfound, t: Object.keys(j.tracks || {}), ph, site: j.site, c: c.json.found, cs: c.json.site })); }
   /* every card's notes as rows for the owner's spreadsheet, only with the feed's word */
   { await call('/api/notes', { method: 'POST', ip: '10.8.0.9', body: { card: 'conifers', t: 'Zoom jumps', w: 'ab12 · TERRAIN · -39.87840 175.96520' } });
     const f = await server.fetch(new URL('/api/notes.csv?t=feedwordfeedword', O)), ft = await f.text(), no = await server.fetch(new URL('/api/notes.csv?t=wrong', O)), none = await server.fetch(new URL('/api/notes.csv', O));

@@ -2056,12 +2056,18 @@ if (run('notice')) try {
     w.hash.map && /Visit/.test(w.hash.pk) && w.hash.url === '' && w.stops0.split('|').length === 3 && w.stops1.split('|').length === 3 && w.stops1.split('|')[2] !== 'Kauri' && w.printOff && w.save && w.print, JSON.stringify(w));
   /* its own address: /pinetum is the same list on its own, a KEY link joins a phone to the others, the board's trees in squares at the top,
      a tree tried far away never counted or centred on */
-  { const p2 = await ctx.newPage(); await p2.goto('https://oan.test/pinetum#k=pinetumgrouppinetumgroup12'); await sleep(1500);
+  { const p2 = await ctx.newPage(); await p2.goto('https://oan.test/pinetum#k=pinetumgrouppinetumgroup12'); await sleep(2200);
+    /* it opens on the pinetum itself: every crown the laser found, the name on the way in; a crown tapped offers RECORD; the key offers 1994 */
+    const om = await p2.evaluate(() => { const mp = document.getElementById('mp'), c = document.getElementById('mc'), r = c.getBoundingClientRect(); return { map: !mp.hidden, crowns: +mp.dataset.crowns, back: !document.querySelector('.back').hidden, bar: Math.round(document.querySelector('.bar').getBoundingClientRect().top), w: r.width, h: r.height }; });
+    await p2.mouse.click(om.w / 2, om.h / 2); await sleep(400); om.pk = await p2.evaluate(() => { const p = document.getElementById('pk'); return !p.hidden ? (p.querySelector('[data-a="cname"]') || p.querySelector('[data-a="open"]') ? 'ok' : p.textContent) : 'none'; });
+    await p2.click('#st'); await sleep(1500); om.k1994 = await p2.evaluate(() => !!document.querySelector('#lg [data-k="arch"]') && /McKEAN/.test(document.getElementById('lg').textContent));
+    await p2.click('.back'); await sleep(400);
     const sa = await p2.evaluate(() => ({ key: localStorage.getItem('da.conifers.key.v1') || '', hash: location.hash, back: document.querySelector('.back').hidden, hp: document.querySelectorAll('#hp button').length, man: !!document.querySelector('link[rel="manifest"]'), url: location.pathname }));
+    sa.om = om; sa.back = sa.back && om.map && om.crowns > 800 && om.back && om.bar === 0 && om.pk === 'ok' && om.k1994;
     await p2.evaluate(() => { const R = JSON.parse(localStorage.getItem('da.conifers.rec.v1')); R.push({ id: 'far1', l: '', no: '', lat: -39.80, lon: 175.90, acc: 5, src: 'gps', at: Date.now(), ed: Date.now(), ph: [], note: '' }); localStorage.setItem('da.conifers.rec.v1', JSON.stringify(R)); });
-    await p2.reload(); await sleep(1200); await p2.click('#mapb'); await sleep(900); sa.st = await p2.evaluate(() => document.getElementById('st').textContent); sa.back2 = await p2.evaluate(() => document.querySelector('.back').hidden);
+    await p2.reload(); await sleep(1200); if (await p2.evaluate(() => document.getElementById('mp').hidden)) await p2.click('#mapb'); await sleep(900); sa.st = await p2.evaluate(() => document.getElementById('st').textContent); sa.back2 = await p2.evaluate(() => document.querySelector('.back').hidden);
     await p2.click('#kf, #key').catch(() => {}); sa.link = await p2.evaluate(() => { document.getElementById('key').click(); return document.getElementById('ki').value; });
-    check('CONIFER LIST on its own at /pinetum: a KEY link joins this phone to the others, the board\'s trees in squares above the list, a tree tried far away neither counted nor centred on, the KEY giving the link to pass on',
+    check('CONIFER LIST on its own at /pinetum: it opens on the pinetum, every crown from the laser, a crown tapped to record, 1994 in the key; ← to the list; a KEY link joins this phone to the others, the board\'s trees in squares above the list, a tree tried far away neither counted nor centred on, the KEY giving the link to pass on',
       sa.url === '/pinetum' && sa.key.includes('pinetumgrouppinetumgroup12') && sa.hash === '' && sa.back && sa.hp === 9 && sa.man && /^5 TREES/.test(sa.st) && !sa.back2 && /\/pinetum#k=pinetumgrouppinetumgroup12$/.test(sa.link), JSON.stringify(sa)); await p2.close(); }
   await ctx.close();
 } catch (e) { results.push(`FAIL  section notice: ${e.message.split("\n").slice(0, 12).join(" | ")} ${(e.stack.match(/run.mjs:\d+/) || [])[0]}`); }
@@ -2157,7 +2163,7 @@ if (run('static')) try {
   /* the words to keep out: general ones here, private ones (names, tools) one per line in test/.private-words, which never leaves this machine */
   const priv = path.join(ROOT, 'test/.private-words'); const words = ['utm_source', ...(fs.existsSync(priv) ? fs.readFileSync(priv, 'utf8').split(/\r?\n/).map(w => w.trim()).filter(Boolean) : [])];
   const bad = new RegExp(words.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'i'); const hits = [];
-  const left = /DA_DEMO|demo\.js|specimen|sign-up sheet|signed up|upvote/i; const old = [];
+  const left = /DA_DEMO|demo\.js|(?<!Living)specimen|sign-up sheet|signed up|upvote/i; const old = [];
   /* AI is said in three places only, all chosen by the owner: the class's name (Fashion AI), the Ethics and AI disclosure, and the label;
      the label's own words are taken out before looking */
   const LBL = (() => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'src/worker/label.js'), 'utf8').match(/export const LABEL = (\{[\s\S]*?\n\});/)[1]).body || ''; } catch (e) { return ''; } })();
