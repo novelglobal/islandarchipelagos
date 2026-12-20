@@ -391,7 +391,18 @@
   "CHANGE",
   "PATHS",
   "AREAS",
-  "LABELS"
+  "LABELS",
+  "TO NOVEL.GLOBAL",
+  "WHAT TO FIX OR ADD",
+  "SOURCES",
+  "PATH",
+  "ROAD",
+  "SHAPE",
+  "HISTORY",
+  "NOW",
+  "MOVED",
+  "TIME",
+  "OSM"
  ],
  "WILD AXIS": [
   "MAKE YOURS",

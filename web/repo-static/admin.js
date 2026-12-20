@@ -156,7 +156,11 @@
     main.replaceChildren(...head('Pinetum'),
       el('section', { class: 'ed' }, el('h3', { text: 'TREES' }), el('small', { class: 'hint', text: 'Every tree met in the pinetum, from every phone, open to all. HIDE takes one away from everyone; VERIFIED and NEEDS ID show beside it.' }), el('div', { class: 'tools' }, q), list),
       el('section', { class: 'ed' }, el('h3', { text: 'LISTS' }), el('small', { class: 'hint', text: 'The pinetum’s own blocks, sections, species and numbered trees, from a spreadsheet (CSV) or JSON. Columns are read by name (number, species, common name, block or section, latitude, longitude, height, planted, notes); every other column is kept as it is. A new file replaces the last.' }),
-        comp ? audit(comp) : el('p', { class: 'empty', text: 'NONE YET' }), el('div', { class: 'tools' }, file), prev, say));
+        comp ? audit(comp) : el('p', { class: 'empty', text: 'NONE YET' }), el('div', { class: 'tools' }, file), prev, say),
+      el('section', { class: 'ed' }, el('h3', { text: 'VERSIONS' }), el('small', { class: 'hint', text: 'A copy of the shared record is kept each month, never changed. SNAPSHOT keeps one now.' }),
+        el('p', { class: 'note', text: [(j.ways || []).length + ' WAYS CHANGED', (j.snaps || []).length + ' COPIES'].join(' · ') }),
+        el('div', { class: 'acts' }, ...(j.snaps || []).slice(-24).reverse().map(x => el('a', { href: '/api/pinetum/snap-' + x.k + '.json', target: '_blank', rel: 'noopener', text: x.k }))),
+        el('div', { class: 'tools' }, el('button', { type: 'button', class: 'on', text: 'SNAPSHOT', onclick: async () => { await api('pinetum', { method: 'POST', body: JSON.stringify({ snap: 1 }) }); show('pinetum'); } }))));
   }
   async function talk() {
     const j = await (await api('talk')).json(), all = j.talk || [], secs = [...new Set(all.map(t => t.sec))].sort(), list = talkSec ? all.filter(t => t.sec === talkSec) : all;
