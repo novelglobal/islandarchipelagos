@@ -1792,7 +1792,14 @@ const notesReady = new WeakMap();
 const noteTable = db => { if (!notesReady.has(db)) notesReady.set(db, db.prepare('CREATE TABLE IF NOT EXISTS notes (id TEXT PRIMARY KEY, card TEXT NOT NULL, t TEXT NOT NULL, at INTEGER NOT NULL)').run().catch(e => { notesReady.delete(db); throw e; })); return notesReady.get(db); };
 async function notePost(db, env, req) { if (await tooMany(db, env, req, 'notes', 20, 10 * 60e3)) return fail(429, 'slow down');
   const b = await body(req, 8192), card = typeof b.card === 'string' && /^[a-z0-9-]{1,30}$/.test(b.card) ? b.card : '', t = typeof b.t === 'string' ? b.t.trim().slice(0, 2000) : '';
-  if (!card || !t) return fail(400, 'note'); await noteTable(db); await db.prepare('INSERT INTO notes (id, card, t, at) VALUES (?, ?, ?, ?)').bind(rid(12), card, t, now()).run(); return json({ ok: true }, 201); }
+  const w = typeof b.w === 'string' ? b.w.replace(/[\r\n]+/g, ' ').trim().slice(0, 80) : '';
+  if (!card || !t) return fail(400, 'note'); await noteTable(db); await db.prepare('INSERT INTO notes (id, card, t, at) VALUES (?, ?, ?, ?)').bind(rid(12), card, w ? t + '\n— ' + w : t, now()).run(); return json({ ok: true }, 201); }
+/* every card's notes as rows for the owner's spreadsheet (=IMPORTDATA of this address): only with the feed's word, kept off this code as its hash */
+const NOTES_FEED = '7fcf9bfa47c316c0fca8a846dc2ea9a7d2325b599767ce0fa362b25f4ab7a484';
+async function notesFeed(db, env, url) { const t = url.searchParams.get('t') || ''; if (!t || !((env.NOTES_FEED && t === env.NOTES_FEED) || await sha256(t) === NOTES_FEED)) return fail(404, 'not found');
+  await noteTable(db); const { results } = await db.prepare('SELECT card, t, at FROM notes ORDER BY at DESC LIMIT 2000').all();
+  const q = v => { const x = String(v == null ? '' : v).replace(/\r?\n/g, ' '); return /[",]/.test(x) || /^[=+\-@]/.test(x) ? '"' + (/^[=+\-@]/.test(x) ? "'" : '') + x.replace(/"/g, '""') + '"' : x; };
+  return new Response(['DATE,CARD,NOTE'].concat((results || []).map(n => [new Date(+n.at).toISOString().slice(0, 16).replace('T', ' '), n.card, n.t].map(q).join(','))).join('\n') + '\n', { headers: { 'content-type': 'text/csv; charset=utf-8', 'cache-control': 'private, no-store' } }); }
 /* ───────── KEEP: a card's own data and photographs, off the phone, in R2 under a key the phone made (26 letters and numbers; no name, no
    account, no list of keys). Only someone holding the key reads it back; a new phone given the key brings it all back ───────── */
 const KEEPS = { key: /^[a-z0-9]{26}$/, name: /^(conifers\.json|p-[a-z0-9]{4,24}\.jpg)$/, json: 6 * 1024 * 1024, jpg: 3 * 1024 * 1024 };
@@ -2424,6 +2431,7 @@ async function api(req, env, url, ctx) {
   if (p[0] === 'elev' && !p[1] && m === 'GET') return elevThrough(db, env, req, url);
   if (p[0] === 'terrain' && !p[1] && m === 'GET') return terrainThrough(db, env, req, url);
   if (p[0] === 'notes' && !p[1] && m === 'POST') return notePost(db, env, req);
+  if (p[0] === 'notes.csv' && !p[1] && m === 'GET') return notesFeed(db, env, url);
   if (p[0] === 'keep' && p[1] && !p[3]) return keepApi(db, env, req, p[1], p[2]);
   if (p[0] === 'places' && !p[1] && m === 'GET') return listPlaces(db);
   if (p[0] === 'places' && !p[1] && m === 'POST') return suggestPlace(db, env, req);

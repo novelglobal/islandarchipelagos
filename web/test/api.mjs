@@ -30,7 +30,7 @@ const DAY0 = melDay(), { PK, BOTH, SITE } = (() => {
     return { PK: pk, BOTH: both, SITE: site }; }
   throw new Error('no pass key fits ' + DAY0); })();
 const results = []; const check = (name, cond, info = '') => results.push(`${cond ? 'PASS' : 'FAIL'}  ${name}${info ? ' — ' + info : ''}`);
-const server = createTestHarness({ root: ROOT, workers: [{ configPath: './wrangler.jsonc', secrets: { ADMIN_KEY: KEY, PASS_KEY: PK, NO_NET: '1' } }] });
+const server = createTestHarness({ root: ROOT, workers: [{ configPath: './wrangler.jsonc', secrets: { ADMIN_KEY: KEY, PASS_KEY: PK, NO_NET: '1', NOTES_FEED: 'feedwordfeedword' } }] });
 const { url } = await server.listen(); const O = url.origin;
 let GAPN = 0;
 const call = async (p, { method = 'GET', body, key, token, origin = O, raw, ip, gap } = {}) => {
@@ -869,6 +869,10 @@ try {
     check('KEEP with five phones: each phone\'s trees joined, the later edit kept, a delete carried to every phone, the whole sent back; unchanged reads answer 304; CONIFER PRINT is off until admin turns it on',
       ids(a.json) === 'a1,x1' && ids(b.json) === 'a1,b1,x1' && b.json.records.find(r => r.id === 'a1').l === 'Pinus pinea' && b.json.feat.length === 1 && b.json.found['Pinus pinea'] === 5 && ids(c.json) === 'a1,b1' && ids(d.json) === 'a1,b1' && e.status === 304 && st.json.coniferPrint === false,
       JSON.stringify({ a: ids(a.json), b: ids(b.json), c: ids(c.json), e: e.status, cp: st.json.coniferPrint })); }
+  /* every card's notes as rows for the owner's spreadsheet, only with the feed's word */
+  { await call('/api/notes', { method: 'POST', ip: '10.8.0.9', body: { card: 'conifers', t: 'Zoom jumps', w: 'ab12 · TERRAIN · -39.87840 175.96520' } });
+    const f = await server.fetch(new URL('/api/notes.csv?t=feedwordfeedword', O)), ft = await f.text(), no = await server.fetch(new URL('/api/notes.csv?t=wrong', O)), none = await server.fetch(new URL('/api/notes.csv', O));
+    check('every card\'s notes as rows for the owner\'s spreadsheet, where it was and on which phone, only with the feed\'s word', f.status === 200 && ft.split('\n')[0] === 'DATE,CARD,NOTE' && /,conifers,Zoom jumps — ab12 · TERRAIN · -39\.87840 175\.96520/.test(ft) && no.status === 404 && none.status === 404, JSON.stringify({ s: f.status, ft: ft.slice(0, 300), no: no.status })); }
   /* notes on a list: kept with it, joined from every phone, read by a spreadsheet as rows, newest first */
   { const K = 'notestestnotestestnotestes', put = (d, ip) => call('/api/keep/' + K + '/conifers.json', { method: 'PUT', ip, raw: JSON.stringify({ v: 2, records: [], ...d }) });
     await put({ notes: [{ id: 'n1', t: 'Zoom jumps', at: 1000, ed: 1000, by: 'ab12', v: ['land', -39.8784, 175.9652] }] }, '10.9.1.1');
