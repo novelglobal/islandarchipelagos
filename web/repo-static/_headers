@@ -19,6 +19,16 @@
 /admin.js
   Cache-Control: no-store
 
+# the farm: its map is open, its records are under its own key; never indexed
+/farm
+  X-Robots-Tag: noindex, nofollow
+  Referrer-Policy: no-referrer
+/farm.html
+  X-Robots-Tag: noindex, nofollow
+  Referrer-Policy: no-referrer
+/farm-t/*
+  Cache-Control: public, max-age=31536000
+
 # the islands: asked fresh each time
 /islands
   Cache-Control: no-cache

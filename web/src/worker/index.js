@@ -8,6 +8,7 @@
    Kept to a minimum: no accounts, no addresses kept. A sender's network address is only ever counted, hashed with a
    salt that changes each day, and forgotten within the hour. A story not approved within 30 days is deleted; a print
    job waits a day at most, and once printed only its status is kept, for a week. A preview build has its own database. */
+import FARM from '../../repo-static/farm-core.js';
 import { BUILD, PREVIEW, PARTNERS, PART_IDS, PART_KIND } from './stamp.js';
 import { FIRST_PLAY } from './first-play.js';
 import { CLUB_BOOKS, yearOf, fullOf } from './club-books.js';
@@ -1803,7 +1804,7 @@ async function notesFeed(db, env, url) { const t = url.searchParams.get('t') || 
   return new Response(['DATE,CARD,NOTE'].concat((results || []).map(n => [new Date(+n.at).toISOString().slice(0, 16).replace('T', ' '), n.card, n.t].map(q).join(','))).join('\n') + '\n', { headers: { 'content-type': 'text/csv; charset=utf-8', 'cache-control': 'private, no-store' } }); }
 /* ───────── KEEP: a card's own data and photographs, off the phone, in R2 under a key the phone made (26 letters and numbers; no name, no
    account, no list of keys). Only someone holding the key reads it back; a new phone given the key brings it all back ───────── */
-const KEEPS = { key: /^[a-z0-9]{26}$/, name: /^(conifers\.json|p-[a-z0-9]{4,24}\.jpg)$/, json: 6 * 1024 * 1024, jpg: 3 * 1024 * 1024 };
+const KEEPS = { key: /^[a-z0-9]{26}$/, name: /^(conifers\.json|farm\.json|[pf]-[a-z0-9]{4,24}\.jpg)$/, json: 6 * 1024 * 1024, jpg: 3 * 1024 * 1024 };
 /* two keeps of the conifer list made one: each tree and each thing by its id, the later edit winning; what was deleted stays deleted
    unless edited after; finds and own names joined; the longer walked line */
 /* a thing's history from two copies: each change once (by when and by whom), newest first, at most 24 */
@@ -1876,8 +1877,9 @@ async function pinetumAdmin(env, req) { if (!env.MEDIA) return fail(503, 'no sto
   if (b && b.companion) { const t = JSON.stringify(b.companion); if (t.length > PIN.comp || typeof b.companion !== 'object') return fail(400, 'size'); await env.MEDIA.put('pinetum/companion.json', t, { httpMetadata: { contentType: 'application/json' } }); return json({ ok: true }); }
   if (!b || typeof b.id !== 'string' || (b.s && !PIN.st.test(b.s))) return fail(400, 'mark');
   const w = await pinWrite(env, j => { if (b.s) j.st[b.id] = b.s; else delete j.st[b.id]; return j; }); return typeof w === 'string' ? fail(409, w) : json({ ok: true }); }
+const farmMerge = (a, b) => FARM.merge(a, b);
 async function keepApi(db, env, req, key, name) { const m = req.method;
-  if (!KEEPS.key.test(key || '')) return fail(404, 'not found'); if (!env.MEDIA) return fail(503, 'no store'); const base = `keep/${key}/`;
+  if (!KEEPS.key.test(key || '')) return fail(404, 'not found'); if (!env.MEDIA) return fail(503, 'no store'); const base = `${PREVIEW && /^f/.test(name || '') ? 'preview/' : ''}keep/${key}/`;
   if (!name && m === 'GET') { const l = await env.MEDIA.list({ prefix: base, limit: 1000 }); return json({ files: (l.objects || []).map(o => ({ n: o.key.slice(base.length), b: o.size })) }); }
   /* the notes of a list, as rows a spreadsheet can read (=IMPORTDATA of this address): newest first */
   if (name === 'notes.csv' && m === 'GET') { const o = await env.MEDIA.get(base + 'conifers.json'); let j = null; try { j = o ? JSON.parse(await o.text()) : null; } catch (e) { j = null; }
@@ -1890,11 +1892,15 @@ async function keepApi(db, env, req, key, name) { const m = req.method;
     if (isJ) return new Response(o.body, { headers: { 'content-type': 'application/json', 'cache-control': 'private, no-store', etag: o.httpEtag } }); return new Response(o.body, { headers: { 'content-type': isJ ? 'application/json' : 'image/jpeg', 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' } }); }
   if (m === 'PUT') { if (await tooMany(db, env, req, 'keep', 600, 10 * 60e3)) return fail(429, 'slow down');
     const b = new Uint8Array(await req.arrayBuffer()); if (!b.length || b.length > (isJ ? KEEPS.json : KEEPS.jpg)) return fail(400, 'size');
-    if (isJ) { let j; try { j = JSON.parse(new TextDecoder().decode(b)); } catch (e) { return fail(400, 'json'); } if (!j || typeof j !== 'object' || !Array.isArray(j.records)) return fail(400, 'json');
+    if (isJ) { let j; try { j = JSON.parse(new TextDecoder().decode(b)); } catch (e) { return fail(400, 'json'); } const farm = name === 'farm.json', ob = x => !!x && typeof x === 'object' && !Array.isArray(x);
+      if (!ob(j) || (farm ? !ob(j.o) || !ob(j.e) : !Array.isArray(j.records))) return fail(400, 'json');
+      /* the farm: only what is a thing or a record under its own id */
+      const tidy = x => Object.fromEntries(Object.entries(ob(x) ? x : {}).filter(([k, v]) => /^[A-Za-z0-9.-]{1,60}$/.test(k) && ob(v) && v.id === k && +v.ed > 0).map(([k, v]) => [k, +v.ed > Date.now() + 864e5 ? { ...v, ed: Date.now() } : v]));
+      if (farm) j = { v: 1, set: ob(j.set) ? j.set : {}, o: tidy(j.o), e: tidy(j.e) };
       /* several phones on one KEY: what comes in is laid over what is kept, the newer of each tree winning, and kept only if no other phone
          kept in between (else read again and laid again); the whole goes back, so each phone has everyone's */
-      for (let i = 0; i < 6; i++) { const cur = await env.MEDIA.get(base + name); let old = {}; if (cur) { try { old = await cur.json(); } catch (e) { old = {}; } }
-        const out = JSON.stringify(keepMerge(old, j)); if (out.length > KEEPS.json) return fail(400, 'size');
+      for (let i = 0; i < 6; i++) { const cur = await env.MEDIA.get(base + name); let old = {}; if (cur) { const raw = await cur.text(); try { old = JSON.parse(raw); if (!ob(old)) throw 0; } catch (e) { old = {}; await env.MEDIA.put(base + 'aside-' + Date.now() + '.json', raw); /* one that cannot be read is put aside whole, never written over */ } }
+        const out = JSON.stringify(farm ? farmMerge(old, j) : keepMerge(old, j)); if (out.length > KEEPS.json) return fail(400, 'size');
         const done = await env.MEDIA.put(base + name, out, { httpMetadata: { contentType: 'application/json' }, ...(cur ? { onlyIf: { etagMatches: cur.etag } } : {}) });
         if (done) return new Response(out, { headers: { 'content-type': 'application/json', 'cache-control': 'private, no-store', etag: done.httpEtag } }); }
       return fail(409, 'busy'); }

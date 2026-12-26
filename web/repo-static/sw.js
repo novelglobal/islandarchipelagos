@@ -3,8 +3,8 @@
    Its libraries and type (vendor/): kept first, since they change only with a release, and a release renames the cache.
    Imagery, land and photos: kept once seen. Live data: network first, the last answer when offline. Since stage 4 iNaturalist and
    OpenStreetMap come through novel.global's own /api/inat/ and /api/osm, and photographs through /api/img: kept the same way */
-const V = 'da-v423';
-const SHELL = ['./', 'index.html', 'base.css', 'base.js', 'aura.css', 'aura.js', 'home.css', 'home.js', 'base-db.json', 'studio', 'style.css', 'config.js', 'at.js', 'home-back.js', 'info.js', 'bookclub-card.svg', 'class-card.svg', 'cards/species.svg', 'cards/noticings.svg', 'cards/conifers.svg', 'noticings', 'noticings.js', 'conifers', 'pinetum', 'pinetum-guide', 'pinetum.webmanifest', 'conifers.js', 'pinetum-lidar.json', 'pinetum-ground.jpg', 'pinetum-art.webp', 'pinetum-bare.webp', 'pinetum-contours.png', 'pinetum-1994.json', 'vendor/d3-contour.js', 'cards/sis.svg', 'cards/fai.svg', 'cards/make.svg', 'places.js', 'examples.js', 'field.js', 'briefs.js', 'marks.js', 'app.js', 'away.js', 'vendor/maplibre-gl.js', 'vendor/maplibre-gl.css', 'vendor/qrcode.js', 'ladder.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'printer-top.jpg', 'twin', 'twin.js', 'isle-art.js', 'card-art.js', 'twin-theme.js', 'mesh.js', 'parts.js', 'vendor/rough.js'];
+const V = 'da-v424';
+const SHELL = ['./', 'index.html', 'base.css', 'base.js', 'aura.css', 'aura.js', 'home.css', 'home.js', 'base-db.json', 'studio', 'style.css', 'config.js', 'at.js', 'home-back.js', 'info.js', 'bookclub-card.svg', 'class-card.svg', 'cards/species.svg', 'cards/noticings.svg', 'cards/conifers.svg', 'noticings', 'noticings.js', 'conifers', 'pinetum', 'pinetum-guide', 'pinetum.webmanifest', 'conifers.js', 'pinetum-lidar.json', 'pinetum-ground.jpg', 'pinetum-art.webp', 'pinetum-bare.webp', 'pinetum-contours.png', 'pinetum-1994.json', 'farm', 'farm.js', 'farm-core.js', 'farm-map.json', 'farm-ground.png', 'farm.webmanifest', 'vendor/d3-contour.js', 'cards/sis.svg', 'cards/fai.svg', 'cards/make.svg', 'places.js', 'examples.js', 'field.js', 'briefs.js', 'marks.js', 'app.js', 'away.js', 'vendor/maplibre-gl.js', 'vendor/maplibre-gl.css', 'vendor/qrcode.js', 'ladder.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'printer-top.jpg', 'twin', 'twin.js', 'isle-art.js', 'card-art.js', 'twin-theme.js', 'mesh.js', 'parts.js', 'vendor/rough.js'];
 const KEEP = /arcgisonline\.com|elevation-tiles-prod|inaturalist-open-data|static\.inaturalist\.org/;
 const LIVE = /api\.inaturalist\.org|open-meteo\.com|overpass|data\.melbourne\.vic\.gov\.au/;
 const OWN_LIVE = /^\/api\/(inat\/|osm$|posters$)/, OWN_KEEP = /^\/api\/(img|posters\/[A-Za-z0-9_-]+)$/;   // the wall of posters: its list fresh, each poster kept once seen
@@ -29,6 +29,11 @@ self.addEventListener('fetch', e => {
   /* the app's own server and the approval page are never kept (stories waiting for approval stay off every device), but for the
      open data it passes on */
   if (own && !OWN_LIVE.test(url.pathname) && !OWN_KEEP.test(url.pathname) && (url.pathname.startsWith('/api/') || url.pathname.startsWith('/admin'))) return;
+  /* the farm's map: drawn once, kept first (its own cache, let go of only when the drawing changes) */
+  if (own && url.pathname.startsWith('/farm-t/')) {
+    e.respondWith(caches.open('conifers-farm-v1').then(async c => (await c.match(url.pathname)) || fetch(req).then(r => { if (r.ok) c.put(url.pathname, r.clone()); return r; }).catch(() => Response.error())));
+    return;
+  }
   if (own && !url.pathname.startsWith('/api/')) {
     e.respondWith((async () => {
       const c = await caches.open(`${V}-shell`);

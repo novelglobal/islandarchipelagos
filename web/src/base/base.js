@@ -2619,8 +2619,8 @@ if (location.hash) route();
 var USED = Date.now(); ['pointerdown', 'keydown', 'wheel'].forEach(function (k) { addEventListener(k, function () { USED = Date.now(); }, { passive: true }); });
 /* start again, for the whole site on this device: every page and panel stops saving, everything made here goes (saved keys, the
    boards, the kept prints and pictures, drafts in this tab, the offline copy), and the site opens fresh. Only what was fetched from
-   elsewhere (sightings, tiles, weather) is kept, so the map is not downloaded again */
-var WIPE_KEEP = /^da\.(obs|hist|tx|hg|wx|tiles|kph|partners|posts|epoch)\b/;
+   elsewhere (sightings, tiles, weather) is kept, so the map is not downloaded again; and the farm (/farm), a book of its own with its own key */
+var WIPE_KEEP = /^da\.(farm|obs|hist|tx|hg|wx|tiles|kph|partners|posts|epoch)\b/;
 function wipeAll() {
   var wins = [window]; try { [].forEach.call(document.querySelectorAll('iframe'), function (f) { try { if (f.contentWindow && f.contentWindow.localStorage) wins.push(f.contentWindow); } catch (e) { /* elsewhere */ } }); } catch (e) { /* none */ }
   wins.forEach(function (w) { try { w.__wiping = true; w.Storage.prototype.setItem = function () {}; } catch (e) { /* not ours */ } });

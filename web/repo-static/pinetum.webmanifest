@@ -2,7 +2,7 @@
   "name": "CONIFER LIST",
   "short_name": "CONIFERS",
   "start_url": "/pinetum",
-  "scope": "/pinetum",
+  "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#DDE3DA",

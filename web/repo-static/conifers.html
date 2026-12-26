@@ -305,9 +305,12 @@ body.onmap #dock .sw::before { transform: translateX(100%); }
 #st[aria-expanded="true"] { background: var(--tint); }
 #st[aria-expanded="true"]::after { transform: translateY(-2px) rotate(45deg); }
 /* ME: round, above RECORD, on the map only */
-#me { position: fixed; right: var(--dk-x); bottom: calc(var(--dk-b) + var(--dk-h) + 12px); z-index: 4; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; font-size: 0; color: transparent; background: var(--glass); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: var(--lift); cursor: pointer; }
+#me { position: fixed; right: var(--dk-x); top: calc(env(safe-area-inset-top) + 10px); z-index: 4; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; font-size: 0; color: transparent; background: var(--glass); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: var(--lift); cursor: pointer; }
 #me::before { content: ''; position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; margin: -8px 0 0 -8px; border: 3px solid var(--ink); border-radius: 50%; }
-body:not(.onmap) #me, body.keyon #me, body.placing #me, body.drawing #me, body.reffing #me, body.onmap:has(#pk:not([hidden])) #me { display: none; }
+body:not(.onmap) #me, body.keyon #me, body.placing #me, body.drawing #me, body.reffing #me { display: none; }
+/* FARM, beside the ring: the farm about it, on its own page */
+#fm { position: fixed; right: calc(var(--dk-x) + 44px); top: calc(env(safe-area-inset-top) + 10px); z-index: 3; height: 36px; padding: 0 14px; border-radius: 18px; background: var(--glass); -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2); box-shadow: 0 2px 10px rgba(20,33,26,.14); color: var(--ink); font: 500 10.5px/36px Plex, ui-monospace, monospace; letter-spacing: .1em; text-decoration: none; animation: tpIn 240ms var(--e-out); }
+#fm[hidden], body:not(.onmap) #fm, body.keyon #fm, body.placing #fm, body.drawing #fm, body.reffing #fm, body.past #fm { display: none; }
 /* the sheet: above the dock, its handle to pull it down; on a desk, a card at the left */
 #lg { position: fixed; left: var(--dk-x); right: var(--dk-x); bottom: calc(var(--dk-b) + var(--dk-h) + 8px); z-index: 6; max-height: min(64dvh, 560px); overflow: auto; overscroll-behavior: contain; padding: 22px 16px 14px; border-radius: 20px;
   background: rgba(246,247,242,.95); -webkit-backdrop-filter: blur(16px) saturate(1.2); backdrop-filter: blur(16px) saturate(1.2); box-shadow: var(--lift2); animation: lgIn var(--t-slow) var(--e-out); touch-action: pan-y; }
@@ -485,12 +488,13 @@ body.keyon #pk { visibility: hidden; }
 #st[aria-expanded="true"] b, #st[aria-expanded="true"] em { color: var(--bg); }
 #st[aria-expanded="true"]::before { opacity: 0; }
 
-#tp { position: absolute; right: var(--dk-x); top: calc(env(safe-area-inset-top) + 10px); z-index: 4; display: grid; justify-items: end; gap: 8px; }
+body:has(.back:not([hidden])) #tp { left: max(54px, var(--dk-x)); }
+#tp { position: absolute; left: var(--dk-x); top: calc(env(safe-area-inset-top) + 10px); z-index: 4; display: grid; justify-items: start; gap: 8px; }
 #tpb { height: 36px; padding: 0 14px; border: 0; border-radius: 18px; background: var(--glass); -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2); box-shadow: 0 2px 10px rgba(20,33,26,.14); color: var(--ink); font: 500 10.5px Plex, ui-monospace, monospace; letter-spacing: .1em; cursor: pointer; display: flex; align-items: center; gap: 8px; }
 #tpb::after { content: ''; width: 5px; height: 5px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: translateY(-2px) rotate(45deg); transition: transform var(--t) var(--e-out); }
 #tpb[aria-expanded="true"] { background: var(--ink); color: var(--bg); }
 #tpb[aria-expanded="true"]::after { transform: translateY(1px) rotate(-135deg); }
-#tpl { width: min(300px, calc(100vw - 2 * var(--dk-x))); max-height: calc(100dvh - 200px); overflow: auto; padding: 10px; border-radius: 16px; background: var(--glass); -webkit-backdrop-filter: blur(18px) saturate(1.2); backdrop-filter: blur(18px) saturate(1.2); box-shadow: 0 8px 28px rgba(20,33,26,.2); transform-origin: top right; animation: tpIn 180ms var(--e-out); }
+#tpl { width: min(300px, calc(100vw - 2 * var(--dk-x))); max-height: calc(100dvh - 200px); overflow: auto; padding: 10px; border-radius: 16px; background: var(--glass); -webkit-backdrop-filter: blur(18px) saturate(1.2); backdrop-filter: blur(18px) saturate(1.2); box-shadow: 0 8px 28px rgba(20,33,26,.2); transform-origin: top left; animation: tpIn 180ms var(--e-out); }
 @keyframes tpIn { from { opacity: 0; transform: translateY(-6px) scale(.98); } }
 #tpl .tph { display: flex; align-items: center; justify-content: space-between; padding: 2px 4px 8px; }
 #tpl .tph b { font: 500 10px Plex, ui-monospace, monospace; letter-spacing: .12em; color: var(--ink2); }
@@ -635,7 +639,7 @@ body.guide { background: #F6F7F2; }
   <div class="chips"><button id="fsh" type="button">MOVE</button><button id="fsp" type="button" hidden>PRINT</button><button id="fsv" type="button" hidden>SAVE</button><button id="fdel" type="button">DELETE</button></div>
 </div></section>
 <section id="fl" hidden><div class="shb"><div class="sht"><button id="flb" type="button" aria-label="Back">←</button></div><ul id="fll"></ul></div></section>
-<nav id="dock"><div class="sw"><button id="lstb" type="button" aria-pressed="false">LIST</button><button id="mapb" type="button" aria-pressed="true">MAP</button></div><button id="st" type="button" aria-expanded="false"></button></nav><button id="me" type="button">ME</button>
+<nav id="dock"><div class="sw"><button id="lstb" type="button" aria-pressed="false">LIST</button><button id="mapb" type="button" aria-pressed="true">MAP</button></div><button id="st" type="button" aria-expanded="false"></button></nav><button id="me" type="button">ME</button><a id="fm" href="/farm" hidden>FARM</a>
 <div id="lg" data-face="key" data-d="half" hidden><div class="lgh"><b class="lgt" id="lgt"></b><button id="ad" type="button" aria-expanded="false" aria-label="Add">+</button><button id="mi" type="button" aria-expanded="false" aria-label="i">i</button><button class="lgz" type="button" aria-label="Close"><i></i></button></div><div class="lgb"><div class="fc fk"><div id="lgq"></div><div id="lgc"></div></div>
   <div class="fc fa"><div class="fh"><b id="adh">ADD</b><button class="x" type="button" data-x="key" aria-label="Back"><i></i></button></div><div id="am"></div></div>
   <div class="fc fi" id="mip"><div class="fh"><b id="mih">FEEDBACK</b><button class="x" type="button" data-x="key" aria-label="Back"><i></i></button></div><em id="mito">TO NOVEL.GLOBAL</em><form id="mif"><textarea maxlength="2000" aria-label="Feedback" placeholder="WHAT TO FIX OR ADD"></textarea><button type="submit" disabled>SEND</button></form><ol id="mil"></ol><div class="src" id="msrc"></div></div></div></div>

@@ -1,0 +1,184 @@
+/* THE FARM'S OWN SENSE (farm.js draws it, test/farm.mjs proves it): what is kept, what can be recorded, and what follows from it.
+   Records only ever add: where a mob is, how many, how long a paddock has rested are all worked out from the records in the order they
+   happened, so two phones out of signal each add theirs and both count. Stock units are the common New Zealand figures; a mob can carry its own */
+(function (root) {
+  'use strict';
+  const DAY = 864e5;
+  /* kind: [class, stock units, its young's class] */
+  const KINDS = {
+    sheep: { w: 'SHEEP', young: 'LAMBS', cls: [['EWES', 1], ['HOGGETS', 0.7], ['LAMBS', 0.6], ['RAMS', 0.8], ['WETHERS', 0.7]] },
+    beef: { w: 'BEEF', nait: 1, young: 'CALVES', cls: [['COWS', 5.5], ['HEIFERS', 4.5], ['STEERS', 5], ['CALVES', 3.5], ['BULLS', 5.5]] },
+    dairy: { w: 'DAIRY', nait: 1, milk: 1, young: 'CALVES', cls: [['MILKERS', 7.5], ['DRY COWS', 5.5], ['HEIFERS', 5], ['CALVES', 3.5], ['BULLS', 5.5]] },
+    deer: { w: 'DEER', nait: 1, young: 'FAWNS', cls: [['HINDS', 1.9], ['STAGS', 2], ['WEANERS', 1.2], ['FAWNS', 0.6]] },
+    goats: { w: 'GOATS', milk: 1, young: 'KIDS', cls: [['DOES', 1], ['KIDS', 0.5], ['BUCKS', 1], ['WETHERS', 0.7]] },
+    pigs: { w: 'PIGS', young: 'PIGLETS', cls: [['SOWS', 0], ['BOARS', 0], ['GROWERS', 0], ['PIGLETS', 0]] },
+    horses: { w: 'HORSES', young: 'FOALS', cls: [['HORSES', 7], ['FOALS', 4]] },
+    alpacas: { w: 'ALPACAS', young: 'CRIA', cls: [['ALPACAS', 0.8], ['CRIA', 0.4]] },
+    poultry: { w: 'POULTRY', young: 'CHICKS', cls: [['LAYERS', 0], ['MEAT BIRDS', 0], ['DUCKS', 0], ['CHICKS', 0]] },
+    bees: { w: 'BEES', young: 'NUCS', cls: [['HIVES', 0], ['NUCS', 0]] },
+    dogs: { w: 'DOGS', young: 'PUPS', cls: [['DOGS', 0], ['PUPS', 0]] }
+  };
+  const GRAZE = ['sheep', 'beef', 'dairy', 'deer', 'goats', 'horses', 'alpacas'], WARM = GRAZE.concat(['pigs']);
+  /* what can be recorded: w its word, g its group, f its fields, c its causes, d what it does to a count, j a job (0 now, 1 today, 2 soon), k only for these kinds */
+  const EV = {
+    count: { w: 'COUNT', g: 'STOCK', f: ['mob', 'n'], d: 'set' },
+    move: { w: 'MOVE', g: 'STOCK', f: ['mob', 'to'], k: WARM.concat(['bees', 'poultry']) },
+    dead: { w: 'DEAD', g: 'STOCK', f: ['mob', 'n', 'tag'], c: ['UNKNOWN', 'SICK', 'BIRTH', 'CAST', 'BLOAT', 'INJURY', 'WATER', 'DOGS', 'OLD'], d: -1, paper: 1 },
+    sick: { w: 'SICK', g: 'STOCK', f: ['mob', 'n', 'tag'], c: ['LAME', 'DOWN', 'CAST', 'BLOAT', 'STAGGERS', 'MILK FEVER', 'CALVING', 'FLYSTRIKE', 'ECZEMA', 'SCOUR', 'MASTITIS', 'EYE', 'INJURY', 'THIN'], j: 1, hot: ['DOWN', 'CAST', 'BLOAT', 'STAGGERS', 'MILK FEVER', 'CALVING', 'FLYSTRIKE'] },
+    loose: { w: 'STOCK OUT', g: 'STOCK', f: ['mob', 'n'], c: ['ROAD', 'RIVER', 'NEXT DOOR', 'WRONG PADDOCK', 'GARDEN'], j: 0 },
+    lost: { w: 'LOST', g: 'STOCK', f: ['mob', 'n', 'tag'], j: 1 },
+    stray: { w: 'STRAY', g: 'STOCK', f: ['n', 'tag'], j: 1 },
+    born: { w: 'BORN', g: 'STOCK', f: ['mob', 'n'], c: ['UNASSISTED', 'ASSISTED', 'ORPHAN'], d: 1, young: 1 },
+    treat: { w: 'TREAT', g: 'STOCK', f: ['mob', 'n', 'prod', 'tag', 'meat', 'milk'], c: ['DRENCH', 'VACCINE', 'DIP', 'ANTIBIOTIC', 'ZINC', 'MINERAL', 'DOG DOSE', 'VARROA'] },
+    weigh: { w: 'WEIGH', g: 'STOCK', f: ['mob', 'v:KG', 'v2:SCORE'], k: WARM },
+    mate: { w: 'MATE', g: 'STOCK', f: ['mob'], c: ['MALES IN', 'MALES OUT', 'AI', 'ON HEAT'], k: WARM },
+    scan: { w: 'SCAN', g: 'STOCK', f: ['mob', 'v:PREGNANT', 'v2:DRY'], k: WARM },
+    mark: { w: 'TAIL', g: 'STOCK', f: ['mob', 'n'], d: 'set', c: ['TAILED', 'MARKED', 'DEHORNED', 'TAGGED'], k: ['sheep', 'beef', 'dairy', 'goats'] },
+    shear: { w: 'SHEAR', g: 'STOCK', f: ['mob', 'v:BALES'], c: ['SHORN', 'CRUTCHED', 'DAGGED'], k: ['sheep', 'goats', 'alpacas'] },
+    wean: { w: 'WEAN', g: 'STOCK', f: ['mob', 'to'], k: WARM },
+    test: { w: 'TEST', g: 'STOCK', f: ['mob', 'v:RESULT'], c: ['TB', 'FEC', 'SPORES', 'HERD', 'BLOOD', 'MILK'], k: WARM },
+    milk: { w: 'MILK', g: 'STOCK', f: ['mob', 'v:LITRES', 'v2:SOLIDS KG'], c: ['MILKED', 'DRIED OFF'], k: ['dairy', 'goats'] },
+    velvet: { w: 'VELVET', g: 'STOCK', f: ['mob', 'n', 'v:KG', 'meat'], k: ['deer'] },
+    hive: { w: 'HIVE', g: 'STOCK', f: ['mob', 'n'], c: ['CHECKED', 'SUPER ON', 'FED', 'QUEEN', 'SWARM', 'AFB'], k: ['bees'] },
+    on: { w: 'STOCK IN', g: 'STOCK', f: ['mob', 'n', 'tag'], c: ['ARRIVED', 'GRAZING', 'BACK HOME'], d: 1, paper: 1 },
+    off: { w: 'STOCK OFF', g: 'STOCK', f: ['mob', 'n', 'tag'], c: ['WORKS', 'SALEYARD', 'NEW FARM', 'GRAZING', 'HOME KILL'], d: -1, paper: 1 },
+    split: { w: 'SPLIT MOB', g: 'STOCK', f: ['mob', 'n', 'to'] },
+    join: { w: 'JOIN MOBS', g: 'STOCK', f: ['mob', 'mob2'] },
+    water: { w: 'WATER', g: 'FIX', f: ['thing'], c: ['NO WATER', 'LEAK', 'LOW', 'DIRTY', 'FROZEN', 'PUMP', 'PIPE'], j: 1, hot: ['NO WATER', 'FROZEN', 'PUMP'] },
+    fence: { w: 'FENCE', g: 'FIX', f: ['thing'], c: ['DOWN', 'LOOSE', 'SHORTING', 'POST', 'NEW'], j: 2, hot: ['DOWN'] },
+    gate: { w: 'GATE', g: 'FIX', f: ['thing'], c: ['BROKEN', 'LEFT OPEN', 'LATCH', 'NEW'], j: 2, hot: ['LEFT OPEN'] },
+    track: { w: 'TRACK', g: 'FIX', f: ['thing'], c: ['SLIP', 'WASHOUT', 'BOG', 'BLOCKED'], j: 2 },
+    drain: { w: 'DRAIN', g: 'FIX', f: ['thing'], c: ['BLOCKED', 'CULVERT', 'FLOOD', 'EFFLUENT'], j: 2, hot: ['FLOOD', 'EFFLUENT'] },
+    tree: { w: 'TREE DOWN', g: 'FIX', f: [], c: ['CLEAR', 'ON FENCE', 'ON TRACK', 'ON LINES'], j: 2, hot: ['ON LINES'] },
+    shed: { w: 'YARDS SHED', g: 'FIX', f: ['thing'], c: ['YARDS', 'SHED', 'MACHINE', 'POWER', 'TOOLS'], j: 2 },
+    hazard: { w: 'HAZARD', g: 'FIX', f: [], c: ['HOLE', 'WIRE', 'POWER LINE', 'STEEP', 'BULL', 'SPRAY', 'FIRE', 'SHOOTING', 'WASPS'], j: 1, hot: ['POWER LINE', 'FIRE'] },
+    grass: { w: 'GRASS', g: 'LAND', f: ['v:KG DM/HA', 'v2:CM'] },
+    feed: { w: 'FEED OUT', g: 'LAND', f: ['mob', 'v:AMOUNT'], c: ['HAY', 'SILAGE', 'BALEAGE', 'NEW BREAK', 'GRAIN', 'MEAL', 'PALM KERNEL', 'SYRUP'] },
+    spray: { w: 'SPRAY', g: 'LAND', f: ['prod', 'v:RATE/HA', 'v2:WIND KM/H', 'graze'], c: ['WEEDS', 'PEST', 'CROP', 'SPOT'] },
+    fert: { w: 'FERT', g: 'LAND', f: ['v:KG/HA', 'graze'], c: ['SUPER', 'UREA', 'LIME', 'DAP', 'EFFLUENT', 'COMPOST'] },
+    sow: { w: 'SOW', g: 'LAND', f: ['v:KG/HA', 'graze'], c: ['GRASS', 'KALE', 'SWEDES', 'TURNIPS', 'OATS', 'PLANTAIN', 'CHICORY', 'LUCERNE', 'MAIZE', 'BARLEY', 'WHEAT', 'POTATOES'] },
+    harvest: { w: 'HARVEST', g: 'LAND', f: ['v:AMOUNT'], c: ['HAY', 'SILAGE', 'BALEAGE', 'GRAIN', 'FRUIT', 'VEGETABLES', 'LOGS', 'FIREWOOD', 'HONEY'] },
+    weed: { w: 'WEEDS', g: 'LAND', f: [], c: ['THISTLE', 'RAGWORT', 'GORSE', 'BLACKBERRY', 'DOCK', 'WILDING PINE', 'OLD MAN’S BEARD'], j: 2 },
+    pest: { w: 'PESTS', g: 'LAND', f: ['n'], c: ['POSSUM', 'RABBIT', 'STOAT', 'RAT', 'WILD PIG', 'GRUB', 'SLUGS', 'GEESE'] },
+    plant: { w: 'PLANT', g: 'LAND', f: ['n'], c: ['POPLAR', 'WILLOW', 'PINE', 'NATIVE', 'SHELTER', 'FRUIT'] },
+    prune: { w: 'PRUNE THIN', g: 'LAND', f: ['n'], c: ['PRUNED', 'THINNED', 'FELLED'] },
+    soil: { w: 'SOIL', g: 'LAND', f: ['v:PH', 'v2:OLSEN P'] },
+    irrig: { w: 'IRRIGATE', g: 'LAND', f: ['v:MM'] },
+    job: { w: 'JOB', g: 'DAY', f: ['thing'], j: 1 },
+    check: { w: 'CHECK', g: 'DAY', f: ['mob'], j: 1 },
+    rain: { w: 'RAIN', g: 'DAY', f: ['v:MM'] },
+    frost: { w: 'WEATHER', g: 'DAY', f: ['v:°C'], c: ['FROST', 'SNOW', 'WIND', 'HAIL', 'FLOOD', 'DRY'] },
+    visit: { w: 'VISITOR', g: 'DAY', f: [], c: ['VET', 'SHEARERS', 'TRUCK', 'AGENT', 'CONTRACTOR', 'INSPECTOR', 'WALKER'] },
+    harm: { w: 'INCIDENT', g: 'DAY', f: [], c: ['NEAR MISS', 'INJURY', 'SERIOUS'], hot: ['SERIOUS'], j: 1 },
+    note: { w: 'NOTE', g: 'DAY', f: [] }
+  };
+  const GROUPS = ['STOCK', 'FIX', 'LAND', 'DAY'];
+  /* the year on lower North Island hill and river land: [kind ('' any), event, cause, months]. A nudge, never a rule */
+  const YEAR = [
+    ['sheep', 'mate', 'MALES IN', [3, 4]], ['sheep', 'scan', '', [6, 7]], ['sheep', 'treat', 'VACCINE', [7, 8]], ['sheep', 'check', 'LAMBING', [8, 9, 10]], ['sheep', 'mark', 'TAILED', [9, 10]], ['sheep', 'wean', '', [11, 12, 1]], ['sheep', 'shear', 'SHORN', [12, 1]], ['sheep', 'shear', 'CRUTCHED', [2, 3, 7]], ['sheep', 'test', 'FEC', [12, 1, 2, 3, 4, 5]], ['sheep', 'treat', 'DIP', [11, 12, 1, 2, 3, 4]], ['sheep', 'test', 'SPORES', [1, 2, 3, 4, 5]],
+    ['beef', 'check', 'CALVING', [8, 9, 10]], ['beef', 'mate', 'MALES IN', [11, 12, 1]], ['beef', 'scan', '', [2, 3]], ['beef', 'wean', '', [3, 4]], ['beef', 'test', 'SPORES', [1, 2, 3, 4, 5]],
+    ['dairy', 'check', 'CALVING', [7, 8, 9]], ['dairy', 'mate', 'AI', [10, 11, 12]], ['dairy', 'test', 'HERD', [10, 12, 1, 3]], ['dairy', 'milk', 'DRIED OFF', [4, 5]],
+    ['deer', 'mate', 'MALES IN', [3, 4]], ['deer', 'check', 'FAWNING', [11, 12]], ['deer', 'velvet', '', [10, 11, 12, 1]], ['deer', 'wean', '', [3]],
+    ['bees', 'hive', 'CHECKED', [8, 9, 10, 11]], ['bees', 'treat', 'VARROA', [2, 3, 8, 9]], ['dogs', 'treat', 'DOG DOSE', [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]],
+    ['', 'soil', '', [2, 8]], ['', 'fert', '', [3, 4, 9, 10]], ['', 'sow', 'GRASS', [3, 4, 9]], ['', 'sow', 'KALE', [11, 12]], ['', 'harvest', 'SILAGE', [10, 11]], ['', 'harvest', 'HAY', [12, 1]], ['', 'plant', 'POPLAR', [6, 7, 8]], ['', 'weed', 'THISTLE', [10, 11, 12, 1]], ['', 'water', 'FROZEN', [6, 7, 8]]
+  ];
+
+  /* what only some kinds get: asked only of them */
+  const ONLY = { 'DOG DOSE': ['dogs'], VARROA: ['bees'], DIP: ['sheep', 'goats', 'alpacas'], ZINC: ['sheep', 'beef', 'dairy', 'deer', 'goats', 'alpacas'], 'MILK FEVER': ['sheep', 'dairy', 'beef', 'goats'], STAGGERS: ['sheep', 'dairy', 'beef', 'deer', 'goats', 'alpacas'], CALVING: ['beef', 'dairy'], CAST: ['sheep', 'horses', 'goats', 'alpacas'], FLYSTRIKE: ['sheep', 'goats', 'alpacas'], BLOAT: ['beef', 'dairy', 'sheep', 'goats'], ECZEMA: ['sheep', 'dairy', 'beef', 'deer', 'goats', 'alpacas'], MASTITIS: ['sheep', 'dairy', 'beef', 'goats', 'pigs'], DRENCH: ['sheep', 'beef', 'dairy', 'deer', 'goats', 'alpacas', 'horses', 'pigs'] };
+  const causes = (k, kinds) => (EV[k].c || []).filter(c => !ONLY[c] || !kinds.length || ONLY[c].some(q => kinds.includes(q)));
+
+  /* ───────── the state, worked out from the records ───────── */
+  const live = o => Object.values(o || {}).filter(x => x && !x.x);
+  const midnight = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
+  const daysBetween = (a, b) => Math.max(0, Math.round((midnight(b) - midnight(a)) / DAY));
+  function suOf(m) { if (m.su != null && m.su !== '') return +m.su; const k = KINDS[m.kind], c = k && k.cls.find(q => q[0] === m.cls); return c ? c[1] : 0; }
+  function fold(S, now) {
+    const M = {}, P = {}, pad = c => P[c] || (P[c] = { mobs: [], out: 0, in: 0, hold: 0, crop: '', cover: null, visits: [] });
+    for (const m of live(S.o)) if (m.k === 'mob') M[m.id] = { m, n: 0, pad: '', since: 0, count: 0, meat: 0, milk: 0, lost: 0, exp: 0, off: [], su: 0 };
+    const leave = (q, t) => { if (!q.pad) return; const p = pad(q.pad); p.out = Math.max(p.out, t); const v = p.visits.find(y => y.m === q.m.id && !y.b); if (v) v.b = t; };
+    const enter = (q, c, t) => { if (!c || q.pad === c) return; leave(q, t); q.pad = c; q.since = t; const p = pad(c); p.in = t; p.visits.push({ m: q.m.id, a: t, b: 0 }); };
+    for (const e of live(S.e).sort((a, b) => a.t - b.t || (a.id < b.id ? -1 : 1))) {
+      if (e.job && !e.done && (EV[e.k] || {}).j == null) continue; /* planned, not yet done */
+      const q = e.mob && M[e.mob], d = (EV[e.k] || {}).d, n = Math.max(0, +e.n || 0);
+      if (q) {
+        if (e.k === 'start') { q.n = n; q.count = e.t; enter(q, e.pad, e.t); }
+        else if (e.k === 'move' || e.k === 'wean') enter(q, e.to, e.t);
+        else if (e.k === 'split') { const r = M[e.mob2]; q.n = Math.max(0, q.n - n); if (r) { r.n += n; r.count = q.count; r.meat = q.meat; r.milk = q.milk; enter(r, e.to || q.pad, e.t); } }
+        else if (e.k === 'join') { const r = M[e.mob2]; if (r && r !== q) { r.n += q.n; r.meat = Math.max(r.meat, q.meat); r.milk = Math.max(r.milk, q.milk); q.n = 0; leave(q, e.t); q.pad = ''; } }
+        else if (d === 'set') { if (e.n != null && e.n !== '') { q.off.push([e.t, n - q.n]); q.n = n; q.count = e.t; } }
+        else if (d) { if (e.k === 'born' && !q.pad && e.pad) enter(q, e.pad, e.t); q.n = Math.max(0, q.n + d * n); }
+        if (e.k === 'lost' && !e.done) q.lost += n || 1;
+        if (+e.meat) { const u = e.t + e.meat * DAY; if (!+e.n || +e.n >= q.n) q.meat = Math.max(q.meat, u); else q.part = Math.max(q.part || 0, u); }
+        if (+e.milk) q.milk = Math.max(q.milk, e.t + e.milk * DAY);
+        if (q.n === 0 && q.pad && e.k !== 'start') { leave(q, e.t); q.pad = ''; }
+      }
+      if (e.pad) { const p = pad(e.pad); if (+e.graze) p.hold = Math.max(p.hold, e.t + e.graze * DAY); if (e.k === 'sow' && e.c) p.crop = e.c === 'GRASS' ? '' : e.c; if (e.k === 'harvest' && p.crop) p.crop = ''; if (e.k === 'grass' && +e.v) p.cover = { v: +e.v, t: e.t }; }
+    }
+    for (const q of Object.values(M)) { q.su = q.n * suOf(q.m); q.days = q.pad ? daysBetween(q.since, now) + 1 : 0; if (q.pad && q.n > 0) pad(q.pad).mobs.push(q); }
+    for (const p of Object.values(P)) { p.rest = p.mobs.length ? 0 : p.out ? daysBetween(p.out, now) : null; p.su = p.mobs.reduce((a, q) => a + q.su, 0); }
+    return { M, P, now };
+  }
+  /* ───────── what comes first: how soon a job really is, from what stands around it ───────── */
+  const NEAR = { water: 1, fence: 1, gate: 1 };
+  function urgency(e, F, wx) { if (e.u != null && e.u !== '') return { u: +e.u, why: '' }; const E = EV[e.k] || {}; let u = E.j == null ? 2 : E.j, why = '';
+    if (E.hot && E.hot.includes(e.c)) u = Math.min(u, 0);
+    const p = (e.pads || [e.pad]).map(c => F.P[c]).filter(Boolean), head = p.flatMap(x => x.mobs);
+    if (NEAR[e.k]) { if (head.length) { why = head.map(q => q.n + ' ' + (q.m.nm || q.m.cls)).join(' · '); if (e.k === 'water' || e.c === 'DOWN' || e.c === 'LEFT OPEN' || e.c === 'BROKEN') u = 0; else u = Math.min(u, 1); } else if (E.hot && E.hot.includes(e.c)) u = e.k === 'water' ? 2 : 1; }
+    if (e.k === 'drain' && e.c === 'BLOCKED' && wx && wx.rain >= 25) u = Math.min(u, 1);
+    if (e.due) { const d = daysBetween(F.now, e.due); if (midnight(e.due) <= midnight(F.now)) u = Math.min(u, e.due < F.now - DAY ? 0 : 1); else if (u === 1 && d >= 1) u = 2; }
+    return { u, why }; }
+  /* the jobs of the day: those recorded and not done, and what the records themselves ask for */
+  function jobs(S, F, wx) { const now = F.now, out = [], skip = {}; for (const e of live(S.e)) if (e.k === 'skip' && midnight(e.t) === midnight(now)) skip[e.of] = 1;
+    for (const e of live(S.e)) { if (!e.job || e.done) continue; const r = urgency(e, F, wx), E = EV[e.k] || {}; out.push({ id: e.id, e, k: e.k, w: E.w || e.k, c: e.c || '', pad: e.pad || '', at: e.at || null, u: r.u, why: r.why, t: e.t, due: e.due || 0 }); }
+    const auto = (id, o) => { if (!skip[id]) out.push({ id, auto: 1, c: '', why: '', at: null, t: now, due: 0, ...o }); };
+    for (const q of Object.values(F.M)) { if (!(q.n > 0)) continue; const m = q.m;
+      if (+m.shift > 0 && q.pad && q.days > +m.shift) auto('a.move.' + m.id, { k: 'move', w: 'MOVE', mob: m.id, pad: q.pad, u: q.days > +m.shift * 2 ? 1 : 1, why: q.n + ' ' + (m.nm || m.cls), days: q.days });
+      if (+m.every > 0 && now - q.count > +m.every * DAY) auto('a.count.' + m.id, { k: 'count', w: 'COUNT', mob: m.id, pad: q.pad, u: 2, why: q.n + ' ' + (m.nm || m.cls), days: daysBetween(q.count, now) });
+      if (q.pad && F.P[q.pad] && F.P[q.pad].hold > now) auto('a.hold.' + m.id, { k: 'move', w: 'MOVE', c: 'SPRAYED', mob: m.id, pad: q.pad, u: 0, why: q.n + ' ' + (m.nm || m.cls) }); }
+    if (wx) { const mobs = Object.values(F.M).filter(q => q.n > 0 && q.pad), bare = mobs.filter(q => /LAMBS|FAWNS|KIDS|CALVES/.test(q.m.cls));
+      if ((wx.gust >= 75 || wx.rain >= 40) && bare.length) auto('a.wx.' + midnight(now), { k: 'check', w: 'SHELTER', mob: bare[0].m.id, pad: bare[0].pad, u: 1, why: Math.round(wx.rain) + ' MM · ' + Math.round(wx.gust) + ' KM/H' });
+      if (wx.hot >= 27) mobs.filter(q => q.su > 0).slice(0, 6).forEach(q => auto('a.hot.' + q.m.id + midnight(now), { k: 'water', w: 'WATER', c: 'CHECK', mob: q.m.id, pad: q.pad, u: 1, why: Math.round(wx.hot) + '° · ' + q.n + ' ' + (q.m.nm || q.m.cls) })); }
+    /* two reasons to shift the same mob are one job, the more urgent */
+    const seen = {}; return out.sort((a, b) => a.u - b.u || a.t - b.t).filter(j => { if (!j.auto || j.k !== 'move') return true; if (seen[j.mob]) return false; seen[j.mob] = 1; return true; }); }
+  /* a day in order: what is NOW first, nearest first; then TODAY's by the shortest round; what can wait only where it is on the way */
+  function order(J, from, dist, near) { dist = dist || ((a, b) => Math.hypot(a[0] - b[0], a[1] - b[1])); near = near == null ? 260 : near; const at = J.filter(j => j.at), un = J.filter(j => !j.at), R = []; let p = from || null;
+    for (const u of [0, 1]) { let L = at.filter(j => j.u === u), leg = []; while (L.length) { if (!p) p = L[0].at; let b = 0; for (let i = 1; i < L.length; i++) if (dist(p, L[i].at) < dist(p, L[b].at)) b = i; p = L[b].at; leg.push(L.splice(b, 1)[0]); }
+      if (u === 1 && leg.length > 2) { const s = R.length ? R[R.length - 1].at : from || leg[0].at, len = A => A.reduce((a, j, i) => a + dist(i ? A[i - 1].at : s, j.at), 0); for (let better = 1, k = 0; better && k < 20; k++) { better = 0; for (let i = 0; i < leg.length - 1; i++) for (let j = i + 1; j < leg.length; j++) { const N = leg.slice(0, i).concat(leg.slice(i, j + 1).reverse(), leg.slice(j + 1)); if (len(N) + 1e-6 < len(leg)) { leg = N; better = 1; } } } }
+      R.push(...leg); if (R.length) p = R[R.length - 1].at; }
+    const later = []; for (const j of at.filter(q => q.u > 1)) { let bi = -1, bc = near; for (let i = 0; i < R.length; i++) { const a = i ? R[i - 1].at : from; if (R[i].u === 0 && i === 0 && !a) continue; if (!a) continue; if (R[i].u === 0) continue; const c = dist(a, j.at) + dist(j.at, R[i].at) - dist(a, R[i].at); if (c < bc) { bc = c; bi = i; } }
+      if (bi < 0 && R.length && dist(R[R.length - 1].at, j.at) < near / 2) bi = R.length; if (bi >= 0) R.splice(bi, 0, { ...j, way: 1 }); else later.push(j); }
+    return { run: R.concat(un.filter(j => j.u < 2)), later: later.concat(un.filter(j => j.u > 1)) }; }
+  /* the paddock to go to next: rested longest, nothing held against it, nobody in it, big enough to matter; those joined to this one first */
+  function nextPads(F, pads, from, now) { const me = pads.find(p => p.c === from); return pads.filter(p => p.u === 'pasture' && p.c !== from && !(F.P[p.c] && (F.P[p.c].mobs.length || F.P[p.c].hold > now)))
+    .map(p => { const f = F.P[p.c], r = f && f.rest != null ? f.rest : 60, d = me ? Math.hypot(p.m[0] - me.m[0], p.m[1] - me.m[1]) : 0; return { c: p.c, r, s: Math.min(90, r) - d / 25 }; }).sort((a, b) => b.s - a.s); }
+  const season = (S, month) => { const kinds = new Set(live(S.o).filter(o => o.k === 'mob').map(o => o.kind)); return YEAR.filter(y => y[3].includes(month) && (!y[0] || kinds.has(y[0]))); };
+
+  /* ───────── shapes ───────── */
+  const area = P => { let a = 0; for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length]; a += p[0] * q[1] - q[0] * p[1]; } return a / 2; };
+  const inside = (P, x, y) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
+  const segD = (a, b, x, y) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy, t = l ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / l)) : 0; return [Math.hypot(a[0] + t * dx - x, a[1] + t * dy - y), t, a[0] + t * dx, a[1] + t * dy]; };
+  const edgeD = (P, x, y) => { let b = 1e9; for (let i = 0; i < P.length; i++) b = Math.min(b, segD(P[i], P[(i + 1) % P.length], x, y)[0]); return b; };
+  /* the middle a name sits on: well inside, however odd the shape */
+  function middle(P) { const xs = P.map(p => p[0]), ys = P.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys); let st = Math.max(x1 - x0, y1 - y0) / 14, b = [P[0][0], P[0][1], -1]; const tryAt = (x, y) => { if (!inside(P, x, y)) return; const d = edgeD(P, x, y); if (d > b[2]) b = [x, y, d]; };
+    for (let x = x0 + st / 2; x < x1; x += st) for (let y = y0 + st / 2; y < y1; y += st) tryAt(x, y); for (let k = 0; k < 4; k++) { st /= 2.4; const [cx, cy] = b; for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) tryAt(cx + i * st, cy + j * st); } return b; }
+  /* a new fence across a paddock: two, from where the line first meets its edge to where it leaves; null when it does not cross */
+  function split(P, L) { if (!L || L.length < 2) return null; const ext = (a, b, m) => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [b[0] + (b[0] - a[0]) / d * m, b[1] + (b[1] - a[1]) / d * m]; }; L = L.slice(); if (inside(P, ...L[0])) L.unshift(ext(L[1], L[0], 4000)); if (inside(P, ...L[L.length - 1])) L.push(ext(L[L.length - 2], L[L.length - 1], 4000));
+    const X = []; for (let s = 0; s < L.length - 1; s++) for (let i = 0; i < P.length; i++) { const a = L[s], b = L[s + 1], c = P[i], d = P[(i + 1) % P.length], den = (b[0] - a[0]) * (d[1] - c[1]) - (b[1] - a[1]) * (d[0] - c[0]); if (Math.abs(den) < 1e-9) continue; const t = ((c[0] - a[0]) * (d[1] - c[1]) - (c[1] - a[1]) * (d[0] - c[0])) / den, u = ((c[0] - a[0]) * (b[1] - a[1]) - (c[1] - a[1]) * (b[0] - a[0])) / den; if (t >= 0 && t < 1 && u >= 0 && u < 1) X.push({ s: s + t, i, u, p: [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])] }); }
+    X.sort((a, b) => a.s - b.s); let A = null, B = null; for (let k = 0; k < X.length - 1; k++) { const m = (X[k].s + X[k + 1].s) / 2, i = Math.floor(m), f = m - i, q = [L[i][0] + f * (L[i + 1][0] - L[i][0]), L[i][1] + f * (L[i + 1][1] - L[i][1])]; if (inside(P, q[0], q[1])) { A = X[k]; B = X[k + 1]; break; } } if (!A) return null;
+    const mid = L.map((p, i) => [i, p]).filter(q => q[0] > A.s && q[0] < B.s).map(q => q[1]), walk = (a, b) => { const o = [a.p]; let i = a.i; if (a.i === b.i && b.u > a.u) return o.concat([b.p]); do { i = (i + 1) % P.length; o.push(P[i]); } while (i !== b.i); return o.concat([b.p]); };
+    const one = walk(A, B).concat(mid.slice().reverse()), two = walk(B, A).concat(mid); if (Math.abs(area(one)) < 50 || Math.abs(area(two)) < 50) return null; return Math.abs(area(one)) >= Math.abs(area(two)) ? [one, two] : [two, one]; }
+  /* the fence between two taken away: one paddock; null when they do not share one */
+  function join(A, B, tol) { tol = tol || 3; if (area(A) < 0) A = A.slice().reverse(); if (area(B) < 0) B = B.slice().reverse(); B = B.map(p => { const q = A.find(a => Math.hypot(a[0] - p[0], a[1] - p[1]) < tol); return q || p; });
+    const put = (P, Q) => { const o = []; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; o.push(a); Q.filter(q => q !== a && q !== b && !P.includes(q)).map(q => [segD(a, b, q[0], q[1]), q]).filter(z => z[0][0] < tol && z[0][1] > 0.001 && z[0][1] < 0.999).sort((x, y) => x[0][1] - y[0][1]).forEach(z => o.push(z[1])); } return o; };
+    const A2 = put(A, B), B2 = put(B, A), id = new Map(), key = p => { if (!id.has(p)) { let f = null; for (const [q, n] of id) if (Math.hypot(q[0] - p[0], q[1] - p[1]) < 0.01) { f = n; break; } id.set(p, f == null ? id.size : f); } return id.get(p); };
+    const E = new Map(), pts = {}; let cut = 0; const add = P => P.forEach((p, i) => { const q = P[(i + 1) % P.length], a = key(p), b = key(q); pts[a] = p; pts[b] = q; if (a === b) return; if (E.has(b + '>' + a)) { E.delete(b + '>' + a); cut++; } else E.set(a + '>' + b, [a, b]); }); add(A2); add(B2); if (!cut) return null;
+    const nx = new Map(); for (const [a, b] of E.values()) nx.set(a, (nx.get(a) || []).concat(b)); let best = null; while (nx.size) { const s = nx.keys().next().value, ring = []; let c = s; do { ring.push(pts[c]); const l = nx.get(c); if (!l) break; const n = l.shift(); if (!l.length) nx.delete(c); c = n; } while (c !== s && ring.length < 5000); if (!best || Math.abs(area(ring)) > Math.abs(area(best))) best = ring; }
+    return best && best.length > 2 && Math.abs(area(best)) > Math.max(Math.abs(area(A)), Math.abs(area(B))) ? best : null; }
+
+  /* two phones' farms made one: each thing and each record by its id, the later edit winning, the photographs of both */
+  function merge(a, b) { const un = (x, y) => { const o = { ...(x || {}) }; for (const id in y || {}) { const n = y[id], h = o[id]; if (!n || typeof n !== 'object') continue; if (!h) { o[id] = n; continue; } const w = (+n.ed || 0) > (+h.ed || 0) ? n : h, l = w === n ? h : n; o[id] = w; if (Array.isArray(l.ph) && l.ph.length) { const seen = new Set((w.ph || []).map(p => p.id)), gone = new Set((w.phx || []).concat(l.phx || [])), ph = (w.ph || []).concat(l.ph.filter(p => !seen.has(p.id))).filter(p => !gone.has(p.id)); if (ph.length !== (w.ph || []).length || gone.size) o[id] = { ...w, ph, ...(gone.size ? { phx: [...gone] } : {}) }; } } return o; };
+    const nm = (+(b.set || {}).ed || 0) > (+(a.set || {}).ed || 0) ? b.set : a.set; return { v: 1, set: nm || {}, o: un(a.o, b.o), e: un(a.e, b.e) }; }
+
+  const api = { DAY, KINDS, EV, GROUPS, YEAR, causes, live, midnight, daysBetween, suOf, fold, urgency, jobs, order, nextPads, season, area, inside, segD, edgeD, middle, split, join, merge };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.FARM = api;
+})(typeof window !== 'undefined' ? window : globalThis);
