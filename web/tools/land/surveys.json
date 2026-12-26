@@ -1,0 +1,17 @@
+{
+ "farm": [
+  1851800,
+  5580200,
+  1855700,
+  5583000
+ ],
+ "wide": [
+  1848000,
+  5575000,
+  1864000,
+  5590000
+ ],
+ "photo": "manawatu-whanganui/manawatu-whanganui_2025-2026_0.2m",
+ "laser": "manawatu-whanganui/oroua_2025",
+ "laser_wide": "manawatu-whanganui/manawatu-whanganui_2024"
+}

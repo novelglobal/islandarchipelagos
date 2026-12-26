@@ -57,7 +57,7 @@ button:disabled { opacity: .4; pointer-events: none; }
 body.edit #dock, body.edit #rec, body.edit #lg, body.edit #lk { display: none; }
 /* one sheet for everything, three heights */
 #lg { position: fixed; left: var(--dk-x); right: var(--dk-x); bottom: calc(var(--dk-b) + var(--dk-h) + 8px); z-index: 6; display: flex; flex-direction: column; overflow: hidden; border-radius: 20px; background: rgba(246,247,242,.96); -webkit-backdrop-filter: blur(16px) saturate(1.2); backdrop-filter: blur(16px) saturate(1.2); box-shadow: var(--lift2); height: min(54dvh, 500px); transition: height 300ms cubic-bezier(.2,.9,.25,1); animation: up 240ms var(--e-out); }
-#lg[data-d="peek"] { height: 150px; } #lg[data-d="full"] { height: calc(100dvh - var(--top) - var(--dk-b) - var(--dk-h) - 56px); } #lg[data-fit] { height: auto; max-height: calc(100dvh - var(--top) - var(--dk-b) - var(--dk-h) - 56px); } #lg.drag { transition: none; }
+#lg[data-d="peek"] { height: 150px; } #lg[data-d="full"] { height: calc(100dvh - var(--top) - var(--dk-b) - var(--dk-h) - 56px); } #lg[data-fit] { height: auto; max-height: calc(100dvh - var(--top) - var(--dk-b) - var(--dk-h) - 56px); } #lg[data-short] { height: auto; max-height: min(54dvh, 500px); } #lg.drag { transition: none; }
 @keyframes up { from { opacity: 0; transform: translateY(10px) scale(.985); } }
 .hd { position: relative; flex: none; display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 20px 12px 8px 16px; touch-action: none; cursor: grab; -webkit-user-select: none; user-select: none; }
 .hd::before { content: ''; position: absolute; left: 50%; top: 7px; width: 36px; height: 5px; margin-left: -18px; border-radius: 3px; background: rgba(20,33,26,.2); }
@@ -76,10 +76,10 @@ body.edit #dock, body.edit #rec, body.edit #lg, body.edit #lk { display: none; }
 .lb button { height: 30px; margin: -6px -8px -6px 0; padding: 0 8px; font: var(--m); letter-spacing: .1em; color: var(--ink); }
 .sec { display: grid; gap: 8px; }
 .ch { display: flex; flex-wrap: wrap; gap: 8px; }
-.ch button, .ch label { position: relative; height: 38px; padding: 0 14px; border-radius: 19px; box-shadow: inset 0 0 0 1px #8D9B8F; font: var(--m); letter-spacing: .06em; color: var(--ink2); display: inline-flex; align-items: center; gap: 6px; }
-.ch button[aria-pressed="true"], .ch .k { background: var(--ink); color: var(--bg); box-shadow: none; }
+.ch button, .ch label, .ch .lk { position: relative; height: 38px; padding: 0 14px; border-radius: 19px; box-shadow: inset 0 0 0 1px #8D9B8F; font: var(--m); letter-spacing: .06em; color: var(--ink2); display: inline-flex; align-items: center; gap: 6px; }
+.ch .lk { text-decoration: none; } .ch button[aria-pressed="true"], .ch .k { background: var(--ink); color: var(--bg); box-shadow: none; }
 .ch button small { font: 500 9.5px Plex, ui-monospace, monospace; opacity: .7; }
-.ch.col button { width: 38px; padding: 0; justify-content: center; } .ch.col button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--ink); }
+.ch .bk { width: 38px; padding: 0; justify-content: center; font-size: 17px; color: var(--ink); } .ch.col button { width: 38px; padding: 0; justify-content: center; } .ch.col button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--ink); }
 /* a wall of words: what happened? */
 .gr { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .gr button { min-height: 50px; padding: 4px 6px; border-radius: 14px; background: var(--tint); font: 500 11px Plex, ui-monospace, monospace; letter-spacing: .07em; }
@@ -108,10 +108,14 @@ input[type="search"]::-webkit-search-cancel-button { display: none; }
 .held { padding: 12px 14px; border-radius: 14px; background: var(--ink); color: var(--bg); font: 500 12px/1.5 Plex, ui-monospace, monospace; letter-spacing: .05em; } .held a { color: inherit; }
 .wx { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; font: 500 11px/1.45 Plex, ui-monospace, monospace; letter-spacing: 0; color: var(--ink2); } .wx button { padding: 7px 0 8px 9px; margin: 0; border-radius: 12px; text-align: left; font: inherit; letter-spacing: inherit; align-content: start; } .wx button[aria-pressed="true"] { background: var(--tint2); color: var(--ink); } .wx b { display: block; font: 600 15px Plex, ui-monospace, monospace; color: var(--ink); }
 .st3 { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; } .st3 div { font: 500 11px/1.4 Plex, ui-monospace, monospace; letter-spacing: .06em; color: var(--ink2); } .st3 b { display: block; font: 600 20px/1.2 Plex, ui-monospace, monospace; letter-spacing: -.01em; color: var(--ink); }
+.yr { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; margin: 0 4px 4px; } #lkl .yr button { height: 32px; padding: 0 7px; border-radius: 10px; letter-spacing: .02em; text-align: center; }
+/* water over the years: one ink, its bands behind it as four greys, A to D */
+.wq, .wk { display: block; touch-action: pan-y; } .wqb { position: relative; padding-bottom: 44.2%; } .wq { position: absolute; inset: 0; width: 100%; height: 100%; } .wq text { font: 500 10px Plex, ui-monospace, monospace; fill: var(--ink2); } .wqr { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; } .wqr b { font: 600 22px Plex, ui-monospace, monospace; } .wqr small { font: var(--m); color: var(--ink2); white-space: nowrap; } .wqr b { white-space: nowrap; } .wqr em { font: var(--m); font-style: normal; color: var(--ink2); text-align: right; }
+.rw.wr { grid-template-columns: 28px 1fr auto; cursor: pointer; } .wr > i { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font: 600 12px Plex, ui-monospace, monospace; font-style: normal; box-shadow: inset 0 0 0 1.5px var(--ink2); } .wr[data-on] > i { background: var(--ink); color: var(--bg); box-shadow: none; }
 .qr { width: 168px; height: 168px; image-rendering: pixelated; border-radius: 8px; background: #fff; }
 /* placing and drawing: the map is the page, one bar at the foot */
 #ed { position: fixed; left: var(--dk-x); right: var(--dk-x); bottom: var(--dk-b); z-index: 8; display: flex; gap: 6px; align-items: center; min-height: 48px; padding: 6px 6px 6px 16px; border-radius: 24px; } #ed > div { flex: 1; display: grid; } #ed b { font: 600 11px Plex, ui-monospace, monospace; letter-spacing: .12em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #ed em { font: 500 10.5px Plex, ui-monospace, monospace; font-style: normal; color: var(--ink2); }
-#ed button { height: 36px; min-width: 40px; padding: 0 12px; border-radius: 18px; font: var(--m); letter-spacing: .08em; background: var(--tint); } #ed #edk { background: var(--on); color: #EEF1EC; padding: 0 16px; }
+#ed button { height: 36px; min-width: 40px; padding: 0 12px; border-radius: 18px; font: var(--m); letter-spacing: .08em; background: var(--tint); } #ed #eda[aria-pressed="true"] { background: var(--ink); color: var(--bg); } #ed #edk { background: var(--on); color: #EEF1EC; padding: 0 16px; }
 #cr { position: fixed; left: 50%; top: 50%; width: 40px; height: 40px; margin: -20px; z-index: 5; pointer-events: none; border-radius: 50%; box-shadow: 0 0 0 1.5px var(--ink), 0 0 0 3.5px rgba(246,247,242,.8); } #cr::before { content: ''; position: absolute; left: 18px; top: 18px; width: 4px; height: 4px; border-radius: 2px; background: var(--ink); }
 /* what was just kept, and UNDO: on the top row beside the ring, over nothing that is pressed */
 #un { position: fixed; right: 54px; top: var(--top); z-index: 9; height: 36px; max-width: calc(100vw - 196px); padding: 0 4px 0 14px; border-radius: 18px; background: var(--ink); color: var(--bg); font: var(--m); letter-spacing: .06em; display: flex; align-items: center; gap: 8px; box-shadow: var(--lift2); animation: up 200ms var(--e-out); } #un > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #un > i { width: 6px; flex: none; }
@@ -134,7 +138,9 @@ input[type="search"]::-webkit-search-cancel-button { display: none; }
 <div id="un" hidden></div>
 <div id="pv" hidden></div>
 <input id="cam" type="file" accept="image/*" multiple hidden>
+<input id="imp" type="file" accept=".json,.geojson,.kml,.kmz,.gpx,.csv,.xlsx" hidden>
 <script src="farm-core.js"></script>
+<script src="farm-air.js"></script>
 <script src="farm.js"></script>
 </body>
 </html>
