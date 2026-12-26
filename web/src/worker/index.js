@@ -2023,7 +2023,7 @@ async function pinetumAdmin(env, req) { if (!env.MEDIA) return fail(503, 'no sto
   if (!b || typeof b.id !== 'string' || (b.s && !PIN.st.test(b.s))) return fail(400, 'mark');
   const w = await pinWrite(env, j => { if (b.s) j.st[b.id] = b.s; else delete j.st[b.id]; return j; }); return typeof w === 'string' ? fail(409, w) : json({ ok: true }); }
 /* THE FARM, OPEN: names, shapes and places only, made here from what the farm's KEY keeps. A field not named here never leaves */
-const FKIND = /^(pad|gate|trough|tank|pump|bridge|yard|roof|pond|track|pipe|drain|line|trap|place|road|stream|area|tree|site|plot)$/, FSTR = { c: 12, nm: 60, u: 12, col: 9, sp: 80, tag: 24, from: 60, ap: 80 };
+const FKIND = /^(pad|gate|trough|tank|pump|bridge|yard|roof|pond|track|pipe|drain|line|trap|place|road|stream|area|tree|site|plot|run)$/, FSTR = { c: 12, nm: 60, w: 24, u: 24, col: 9, sp: 80, tag: 24, from: 60, ap: 80 };
 function farmOpen(S, hide) { const o = {}; for (const [id, v] of Object.entries(S.o || {})) { if (!v || !FKIND.test(v.k) || hide[id]) continue; const w = { id, k: v.k, ed: +v.ed || 0 }; if (v.x) { w.x = 1; o[id] = w; continue; } for (const f in FSTR) if (typeof v[f] === 'string' && v[f]) w[f] = v[f].slice(0, FSTR[f]); for (const f of ['h', 'r', 'par']) if (Number.isFinite(v[f])) w[f] = v[f];
   for (const f of ['p', 'at']) if (Array.isArray(v[f]) && v[f].length <= 4000 && v[f].every(Number.isFinite)) w[f] = v[f]; o[id] = w; } return { v: 1, nm: String((S.set || {}).nm || '').slice(0, 60), o }; }
 const farmWhich = async env => { const o = await env.MEDIA.get(PRE + 'farm/which.json'); let j = null; try { j = o ? await o.json() : null; } catch (e) { j = null; } return j && KEEPS.key.test(j.key || '') ? { key: j.key, hide: j.hide || {} } : null; };
