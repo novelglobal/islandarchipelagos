@@ -1,0 +1,4 @@
+const q = new URLSearchParams(location.search), w = +q.get('w') || 1280, h = +q.get('h') || 900, s = +q.get('s') || 1, oy = +q.get('oy') || 0;
+document.body.style.cssText = 'margin:0;overflow:hidden;display:flex;background:#fff';
+q.get('ids').split(',').forEach(id => { const b = document.createElement('div'); b.style.cssText = `width:${w * s}px;height:100vh;overflow:hidden;flex:none`; const f = document.createElement('iframe'); f.style.cssText = `width:${w}px;height:${h}px;border:0;transform-origin:0 0;transform:translateY(${-oy}px) scale(${s})`; f.src = 's-new.html?n=' + Math.random() + '#' + id;
+  f.onload = () => { const c = f.contentDocument.createElement('style'); c.textContent = '*{scrollbar-width:none!important;animation:none!important;transition:none!important}'; f.contentDocument.head.append(c); }; b.attachShadow({ mode: 'closed' }).append(f); document.body.append(b); });

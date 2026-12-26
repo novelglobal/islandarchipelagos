@@ -36,6 +36,7 @@ jobs:
           set +e
           node test/run.mjs > run.log 2>&1
           code=$?
+          grep -a -E "^(FAIL|[0-9]+/[0-9]+ passed)" run.log | cut -c1-900 | sed "s/^/::notice::/"; sed -n "/^ERRORS/,/passed/p" run.log | cut -c1-600 | tr "\n" "~" | cut -c1-3500 | sed "s/^/::notice::/"; echo
           { echo '### browser'; echo; grep -a -E '^(FAIL|[0-9]+/[0-9]+ passed)' run.log | sed 's/^/    /'; } >> "$GITHUB_STEP_SUMMARY"
           exit $code
       - if: always()

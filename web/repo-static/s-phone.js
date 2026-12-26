@@ -1,0 +1,6 @@
+(async () => { document.querySelectorAll('iframe').forEach(f => { f.setAttribute('aria-hidden','true'); f.inert = true; }); const q = new URLSearchParams(location.search), p = q.get('p') || 'overview', o = (q.get('o') || '').split('|').filter(Boolean), y = +q.get('y') || 0, W = ms => new Promise(r => setTimeout(r, ms));
+  if (q.get('w')) document.querySelectorAll('iframe').forEach(f => { f.style.width = q.get('w') + 'px'; });
+  for (const [id, f] of [['a', 's-old.html'], ['b', 's-new.html']]) document.getElementById(id).src = f + '#' + p; await W(2200);
+  for (const id of ['a', 'b']) { const w = document.getElementById(id).contentWindow; [...w.document.querySelectorAll('main h3')].filter(h => o.includes(h.textContent.trim())).forEach(h => { const s = h.closest('.fold'), d = h.closest('details'); if (s) s._fold(true); if (d) d.open = true; });
+    const t = q.get('t') && [...w.document.querySelectorAll('main h3')].find(h => h.textContent.trim() === q.get('t')); await W(150); if (t) w.scrollTo(0, t.getBoundingClientRect().top + w.scrollY - 120); else w.scrollTo(0, y);
+    const r = w.document.documentElement; document.title += ' ' + id + ':' + r.scrollWidth + '/' + w.innerWidth; } })();
