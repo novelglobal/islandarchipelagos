@@ -17,7 +17,9 @@
     b.className = 'on' + (bad ? ' bad' : '') + (undo ? ' undo' : ''); clearTimeout(TOLD); TOLD = setTimeout(() => { b.className = ''; }, undo ? 10000 : bad ? 5000 : 2200); }
   const unsaved = t => { tell(t || 'Not saved. Try again.', true); if (SAVING && SAVING.isConnected) { SAVING.classList.add('dirty'); pend(); } };
   async function call(path, opt = {}) {
-    const r = await fetch('/api/admin/' + path, { cache: 'no-store', ...opt, headers: { authorization: `Bearer ${KEY}`, 'content-type': 'application/json', ...(opt.headers || {}) } });
+    const ask = () => fetch('/api/admin/' + path, { cache: 'no-store', ...opt, headers: { authorization: `Bearer ${KEY}`, 'content-type': 'application/json', ...(opt.headers || {}) } });
+    /* something only read is asked for once more when the line drops for a moment; a save never is */
+    const r = opt.method && opt.method !== 'GET' ? await ask() : await ask().catch(() => new Promise(res => setTimeout(res, 600)).then(ask));
     /* locked only by the password itself: a busy moment (a 503 or 429 from Cloudflare) is an error to try again, never a lock */
     if (r.status === 401 || r.status === 429 || r.status === 503) { const j = await r.clone().json().catch(() => ({}));
       const why = r.status === 401 ? 'WRONG PASSWORD' : r.status === 429 && j.error === 'too many' ? 'TOO MANY TRIES · WAIT TEN MINUTES' : r.status === 503 && /ADMIN_KEY/.test(j.error || '') ? String(j.error).toUpperCase() : '';
