@@ -1935,9 +1935,13 @@ if (run('courses')) try {
   check('on a desk, the paper is large and stands beside the field near the middle, both from the top', m.cvW >= 360 && m.cvR < 640 && m.cvR > 520 && m.fL > 640 && m.fT < 260 && m.cvT < 140, JSON.stringify(m));
   await page.type('#mki', 'night cleaners'); await page.keyboard.press('Enter'); await page.waitForFunction(() => /PLACE|where you stood/.test(document.querySelector('#mkf .lab').textContent));
   check('Enter in a one-line field goes to the next field', true);
-  await page.click('#mkn'); await sleep(200); const own = await page.evaluate(() => document.querySelector('#mkf .lab').textContent); await page.click('#mkn'); await sleep(150); await page.click('#mkn'); await sleep(200);
+  await page.click('#mkn'); await sleep(200); const own = await page.evaluate(() => document.querySelector('#mkf .lab').textContent); await page.click('#mkn'); await sleep(200);
   const end = await page.evaluate(() => ({ g: (document.querySelector('#mkf .guide') || {}).textContent, p: !!document.getElementById('mkp') }));
-  check('their own words asked for in the week\'s own question; at the end, what the paper is for, above PRINT', own === 'Why do you think it happens?' && end.g === 'Leaves 1.' && end.p, JSON.stringify({ own, end }));
+  check('their own words asked for in the week\'s own question, and no photo step in a week with no photo prompt; at the end, what the paper is for, above PRINT', own === 'Why do you think it happens?' && end.g === 'Leaves 1.' && end.p, JSON.stringify({ own, end }));
+  await page.keyboard.press('Escape'); await sleep(200); await page.evaluate(() => { location.hash = '#sis-2'; }); await page.waitForFunction(() => document.getElementById('q').textContent === 'Question 2?'); await page.click('#print'); await page.waitForSelector('#mk:not([hidden]) #mki');
+  await page.type('#mki', 'night cleaners'); await page.keyboard.press('Enter'); await sleep(150); await page.click('#mkn'); await sleep(200);
+  const end2 = await page.evaluate(() => ({ g: (document.querySelector('#mkf .guide') || {}).textContent, p: !!document.getElementById('mkp'), own: !!document.querySelector('#mkf textarea#mki[rows="3"]') }));
+  check('a week whose card asks no follow-on question and no photos goes from the slip straight to PRINT', end2.p && !end2.own, JSON.stringify(end2));
   await page.setViewportSize({ width: 390, height: 844 }); await sleep(400); const ph = await page.evaluate(() => ({ sx: document.documentElement.scrollWidth, cv: document.getElementById('mkc').getBoundingClientRect().width }));
   check('on a phone the paper and field still fit', ph.sx <= 390 && ph.cv > 200 && ph.cv <= 390, JSON.stringify(ph));
   await shot(page, 'courses-phone.png'); await admin('settings', { courses: '' }); await ctx.close();

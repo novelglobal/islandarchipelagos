@@ -150,7 +150,8 @@ const snap = () => JSON.stringify({ v: MK.v, on: MK.on, tone: MK.tone, size: MK.
 function keepUndo() { MK.hist.push({ s: snap(), img: Object.assign({}, MK.img), pics: MK.pics.slice() }); if (MK.hist.length > 60) MK.hist.shift(); $("mku").hidden = false; }
 function undo() { const h = MK.hist.pop(); if (!h) return; const s = JSON.parse(h.s); Object.assign(MK, { v: s.v, on: s.on, tone: s.tone, size: s.size, dev: s.dev || 0, img: h.img, pics: h.pics }); $("mku").hidden = !MK.hist.length; redraw(); mkStep(); }
 const blanks = () => MK.f.filter(f => (f.k === "txt" && !val(f)) || (f.k === "img" && !MK.img[f.id])).length;
-const steps = () => MK.f.filter(f => f.k !== "blank" && !(f.k === "qr" && f.auto)).concat([{ id: "own", k: "own" }, { id: "pics", k: "pics" }]);
+/* your own words and your photos come after the slip only in a week whose card asks for them (its follow-on question, its photo prompt), so a week asks one question unless the owner writes a second */
+const steps = () => { const w = (COURSES[state.c] || { weeks: [] }).weeks[state.w - 1] || {}; return MK.f.filter(f => f.k !== "blank" && !(f.k === "qr" && f.auto)).concat(String(w.o || "").trim() ? [{ id: "own", k: "own" }] : [], String(w.ph || "").trim() ? [{ id: "pics", k: "pics" }] : []); };
 const loadImg = (fl, done) => { const im = new Image(); im.onload = () => done(im); im.src = URL.createObjectURL(fl); };
 function mkStep() {
   const st = steps(), n = st.length, i = MK.step, box = $("mkf"), w = COURSES[state.c].weeks[state.w - 1];
