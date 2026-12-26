@@ -169,7 +169,8 @@ const inline = fs.readdirSync(out).filter(f => f.endsWith('.html')).flatMap(f =>
 const DATA = ['https://api.inaturalist.org', 'https://overpass-api.de', 'https://overpass.kumi.systems', 'https://api.open-meteo.com', 'https://ensemble-api.open-meteo.com', 'https://data.melbourne.vic.gov.au', 'https://server.arcgisonline.com', 'https://s3.amazonaws.com', 'https://nz-imagery.s3-ap-southeast-2.amazonaws.com', 'https://en.wikipedia.org', 'https://upload.wikimedia.org', 'https://services.arcgis.com'];
 const INAT_MEDIA = ['https://inaturalist-open-data.s3.amazonaws.com', 'https://static.inaturalist.org'];
 const HUMAN = 'https://challenges.cloudflare.com';   // Cloudflare Turnstile, the bot check, once the site has a key
-const CSP = [`default-src 'self'`, `script-src 'self' ${HUMAN} ${[...new Set(inline)].join(' ')}`, `style-src 'self' 'unsafe-inline'`, `img-src 'self' data: blob: ${[...DATA, ...INAT_MEDIA].join(' ')}`,
+/* those that only ever answer with rows are left out of img-src. A line over 2,000 characters is refused by the host, so the build stops first */
+const CSP = [`default-src 'self'`, `script-src 'self' ${HUMAN} ${[...new Set(inline)].join(' ')}`, `style-src 'self' 'unsafe-inline'`, `img-src 'self' data: blob: ${[...DATA.filter(h => !/overpass|open-meteo|services\.arcgis/.test(h)), ...INAT_MEDIA].join(' ')}`,
   `media-src 'self' data: blob: ${INAT_MEDIA.join(' ')}`, `connect-src 'self' data: blob: ${HUMAN} ${[...DATA, ...INAT_MEDIA].join(' ')}`, `font-src 'self' data:`, `worker-src 'self' blob:`, `frame-src 'self' ${HUMAN}`,
   `frame-ancestors 'self'`, `base-uri 'self'`, `form-action 'self'`, `object-src 'none'`].join('; ');
 const TWIN_CSP = `default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'`;
@@ -202,6 +203,7 @@ fs.appendFileSync(path.join(out, '_headers'), `
   ! Content-Security-Policy
   Content-Security-Policy: ${TWIN_CSP}
 `);
+for (const l of read(path.join(out, '_headers')).split('\n')) if (l.length > 2000) throw new Error('_headers: a line of ' + l.length + ' characters (the host takes 2,000): ' + l.slice(0, 60));
 /* the shelf: what an island copies while it is online, to keep its carts working on its own Wi-Fi with none.
    Every file with its sha-256, and the feeds each cart asks for (the island keeps a snapshot of each). kit/island/shelf.go reads it */
 {
