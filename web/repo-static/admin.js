@@ -107,7 +107,7 @@
     const to = aim(t), gp = pageOf(to.page) || pageOf('overview'), pg = gp[1], same = pg.id === tab && (!to.view || to.view === VIEW);
     if (!same && !leaveOk()) { if (location.hash !== '#' + ADDR && !/pair=/.test(location.hash)) history.replaceState(null, '', '#' + ADDR); return; }
     tab = pg.id; ADDR = pageOf(t) ? t : tab; if (to.view) VIEW = to.view; if (nav && to.mark && !FIND_T) FIND_T = to.mark; navDraw(); const me = ++DRAWING, y = same ? scrollY : 0;
-    if (!same) main.replaceChildren(el('p', { class: 'empty', text: 'LOADING' }));
+    if (!same) main.replaceChildren(el('p', { class: 'empty', text: 'Loading…' }));
     main.setAttribute('aria-busy', 'true'); SHARE = new Map();
     try { const got = new Map(); await Promise.all([...new Set(pg.parts.map(p => p.fn))].map(async fn => { got.set(fn, (await fn()).filter(n => n && n.nodeType === 1 && !n.matches('h2, .lede')).flatMap(splitUp)); }));
       if (me !== DRAWING) return; SHARE = null;
@@ -125,7 +125,7 @@
       if (same) { const kept = [...main.querySelectorAll('section.dirty, form.dirty')].map(n => [secKey(n), n]); kept.forEach(([k, n]) => { const at = [...box.querySelectorAll('section, form')].find(x => secKey(x) === k); if (at) at.replaceWith(n); }); }
       box.querySelectorAll('details').forEach(d => { const k = pg.id + '|' + secKey(d.closest('section') || d) + '|' + (d.querySelector('summary') || d).textContent; d._k = k; if (SEEN.has(k)) d.open = SEEN.get(k); });
       main.replaceChildren(box); main.removeAttribute('aria-busy'); unNull(main); main.querySelectorAll('textarea').forEach(grow); pend(); learn(pg.id); bookMark(pg.id); pathLinks(document, main); if (pg.id === 'overview') quick2(); scrollTo(0, y); findMark();
-    } catch (e) { if (me !== DRAWING) return; SHARE = null; main.removeAttribute('aria-busy'); if (e.message !== 'locked') { console.error(e); if (same) tell('No answer. Try again.', true); else main.replaceChildren(el('p', { class: 'empty', text: 'NO ANSWER · TRY AGAIN' })); } }
+    } catch (e) { if (me !== DRAWING) return; SHARE = null; main.removeAttribute('aria-busy'); if (e.message !== 'locked') { console.error(e); if (same) tell('No answer. Try again.', true); else main.replaceChildren(el('p', { class: 'empty', text: 'No answer. Try again.' })); } }
   }
 
   /* ───────── species: every kind of life the devices have met, learned from their pulls. In the field list, a kind has its months,
@@ -209,7 +209,7 @@
         (() => { const all = [...(j.snaps || []).map(x => ['', x.k]), ...(j.before || []).map(x => ['b', x.k])].sort((a, b) => (a[1] < b[1] ? 1 : -1)); if (!all.length) return null;
           const pick = el('select', { 'aria-label': 'COPY' }, ...all.map(([b, k]) => el('option', { value: b + '|' + k, text: (b ? 'BEFORE ' : '') + k }))), out = el('span', { class: 'note' });
           const go = async whole => { const [b, k] = pick.value.split('|'); if (!confirm(whole ? `Replace the whole record with the copy from ${k}? A copy of today’s is kept first.` : `Put back only the trees missing since ${k}?`)) return;
-            try { const r = await (await api('pinetum', { method: 'POST', body: JSON.stringify({ back: k, before: !!b, whole }) })).json(); await show('pinetum'); const s = document.getElementById('pin-back'); if (s) s.textContent = `BACK · ${r.n}`; } catch (e) { out.textContent = 'NO ANSWER · TRY AGAIN'; } };
+            try { const r = await (await api('pinetum', { method: 'POST', body: JSON.stringify({ back: k, before: !!b, whole }) })).json(); await show('pinetum'); const s = document.getElementById('pin-back'); if (s) s.textContent = `Put back: ${r.n}`; } catch (e) { out.textContent = 'No answer. Try again.'; } };
           out.id = 'pin-back'; return el('div', { class: 'tools' }, pick, el('button', { type: 'button', text: 'RESTORE MISSING TREES ONLY', onclick: () => go(false) }), el('button', { type: 'button', class: 'no', text: 'REPLACE EVERYTHING WITH THIS COPY', onclick: () => go(true) }), out); })(),
         el('div', { class: 'tools' }, el('button', { type: 'button', class: 'on', text: 'SAVE A COPY NOW', onclick: async () => { await api('pinetum', { method: 'POST', body: JSON.stringify({ snap: 1 }) }); show('pinetum'); } })))];
   }
@@ -219,7 +219,7 @@
     const row = t => el('li', { class: 'said' + (t.hidden ? ' soft' : '') }, el('div', { class: 'note', text: [t.sec.startsWith('p.') ? 'On piece ' + t.sec.slice(2) : 'In ' + t.sec, t.who, kinName(t.kin), t.k === 'swap' ? 'a swap' : t.k === 'share' ? 'shared' : t.re ? 'a reply' : '', when(t.at), t.hidden ? 'hidden' : ''].filter(Boolean).join(' · ') }), el('p', { text: t.text }),
       el('div', { class: 'acts' }, el('button', { type: 'button', text: t.hidden ? 'SHOW' : 'HIDE', onclick: async () => { await api('talk/' + t.id, { method: 'POST', body: JSON.stringify({ action: t.hidden ? 'show' : 'hide' }) }); show('talk'); } }),
         el('button', { type: 'button', class: 'no', text: 'DELETE', onclick: async () => { if (!confirm('Delete this for good?')) return; await api('talk/' + t.id, { method: 'POST', body: JSON.stringify({ action: 'delete' }) }); show('talk'); } })));
-    return [...head('Talk'), el('div', { class: 'tools' }, pick), list.length ? el('ol', { class: 'talk' }, ...list.map(row)) : el('p', { class: 'empty', text: 'NOTHING YET' })];
+    return [...head('Talk'), el('div', { class: 'tools' }, pick), list.length ? el('ol', { class: 'talk' }, ...list.map(row)) : el('p', { class: 'empty', text: 'Nothing yet.' })];
   }
 
   /* ───────── use: how far people get, step by step, and what is opened and what is not (counts only, never who) ───────── */
@@ -255,8 +255,8 @@
     main.replaceChildren(...head(who + (m.kin != null ? ' · ' + kinName(m.kin) : ''), true),
       el('p', { class: 'note', text: `${S1(m.posts || 0, 'piece')} sent. First seen ${when(m.first)}, last seen ${when(m.last)}.${m.stage ? ' Last made with ' + m.stage + '.' : ''}` }),
       el('div', { class: 'acts' }, el('button', { type: 'button', text: '‹ ALL PEOPLE', onclick: () => show('makers') }), el('button', { type: 'button', class: 'no', text: 'DELETE THIS PERSON', onclick: async () => { if (prompt('Type ' + who + ' to delete this person. Their pieces go to the archive. Their messages and record are deleted.') !== who) return; await api('makers/' + who, { method: 'POST', body: JSON.stringify({ action: 'delete' }) }); show('makers'); } })),
-      el('h3', { text: 'SENT · ' + st.length }), st.length ? el('div', { class: 'tw' }, el('table', { class: 'makers' }, el('tbody', {}, ...st))) : el('p', { class: 'empty', text: 'NOTHING' }),
-      el('h3', { text: 'MESSAGES · ' + tk.length }), tk.length ? el('div', { class: 'tw' }, el('table', { class: 'makers' }, el('tbody', {}, ...tk))) : el('p', { class: 'empty', text: 'NOTHING' }));
+      el('h3', { text: 'SENT · ' + st.length }), st.length ? el('div', { class: 'tw' }, el('table', { class: 'makers' }, el('tbody', {}, ...st))) : el('p', { class: 'empty', text: 'Nothing yet.' }),
+      el('h3', { text: 'MESSAGES · ' + tk.length }), tk.length ? el('div', { class: 'tw' }, el('table', { class: 'makers' }, el('tbody', {}, ...tk))) : el('p', { class: 'empty', text: 'Nothing yet.' }));
   }
   async function makers() {
     const j = await (await api('makers')).json(), list = j.makers || [];
@@ -505,7 +505,7 @@
       const ph = THERMAL.photo(im, W - 16, Q), c = document.createElement('canvas'); c.width = W; c.height = ph.height + 60; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, W, c.height);
       x.fillStyle = '#000'; x.textBaseline = 'top'; x.font = THERMAL.font(null, 'mono', 14); x.fillText(`PHOTO TEST · ${Q.preset.toUpperCase()} · ${THERMAL.dotName(ph.how)} · ${nameOf(p).toUpperCase()}`, 8, ph.height + 20);
       THERMAL.solid(c, 128); x.drawImage(ph, Math.round((W - ph.width) / 2), 8);
-      const r = await api('printers/' + p.id, { method: 'POST', body: JSON.stringify({ action: 'strip', escpos: THERMAL.raster(c, Object.assign(THERMAL.opts(Q), { grey: ph.how === 'grey' })) }) }); k.textContent = r.ok ? 'SENT' : 'NOT SENT'; } catch (e) { k.textContent = 'NOT SENT'; } }
+      const r = await api('printers/' + p.id, { method: 'POST', body: JSON.stringify({ action: 'strip', escpos: THERMAL.raster(c, Object.assign(THERMAL.opts(Q), { grey: ph.how === 'grey' })) }) }); k.textContent = r.ok ? 'Sent' : 'Not sent'; } catch (e) { k.textContent = 'Not sent'; } }
   /* everything each part last said: its small computer, its screen, their Wi-Fi, its last print */
   function isleMore(p) { const a = netOf(p.net), b = netOf(p.touch_net), L = netOf(p.last), R = netOf(p.refused), out = [], bars = r => (r == null ? '' : r > -60 ? 'strong' : r > -70 ? 'good' : r > -78 ? 'weak' : 'too weak');
     const one = (who, x) => (x ? `${who}: on ${x.n}, signal ${bars(x.rssi)} (${x.rssi} dBm)${x.ip ? `, address ${x.ip}` : ''}${x.g ? `, ${x.g} GHz` : ''}${x.c === '2.4' ? ', only uses 2.4 GHz Wi-Fi' : ''}${x.v ? `, version ${x.v}` : ', an older version'}. Said ${when(x.at)}.` : `${who}: has not said which Wi-Fi it is on.`);
@@ -790,7 +790,7 @@
         const by = {}; an.forEach(r => { const ti = r.querySelector('textarea'), v = ti.value.trim(); if (v) by[ti.dataset.tip] = v; }); p.tips = Object.keys(by).length ? { title: f.ttl.value.trim(), by } : null;
         const A = an.map(l => l.querySelector('input')).filter(c => c.checked).map(c => c.value); p.animals = A.length ? A : POP_ANIMALS.map(a => a[0]); if (!p.key) p.key = popMint(); };
       if (live) popQr(popUrl(p), q);
-      const [mark, said, to] = findable(p), copy = (t, u) => el('button', { type: 'button', text: t, onclick: async e => { try { await navigator.clipboard.writeText(u); e.target.textContent = 'COPIED'; } catch (x) { prompt('Copy this link', u); } } });
+      const [mark, said, to] = findable(p), copy = (t, u) => el('button', { type: 'button', text: t, onclick: async e => { try { await navigator.clipboard.writeText(u); e.target.textContent = 'Copied'; } catch (x) { prompt('Copy this link', u); } } });
       return el('section', { class: 'ed', 'data-pop': p.id }, el('h3', { class: 'name', text: p.name || p.id }), el('p', { class: 'state ' + mark, text: said }), to ? el('div', { class: 'acts' }, el('button', { type: 'button', text: 'PUT IT RIGHT IN PRINTERS', onclick: () => go(to) })) : '',
         live ? q : '', live ? el('div', { class: 'acts' }, el('button', { type: 'button', text: 'DOWNLOAD QR', onclick: () => { const c = q.querySelector('canvas'); if (!c) return; const a = document.createElement('a'); a.href = c.toDataURL('image/png'); a.download = (p.id || 'pop') + '-qr.png'; a.click(); } }), copy('COPY LINK', popUrl(p)),
           el('button', { type: 'button', text: 'TRY IT', onclick: () => window.open(popUrl(p).replace('https://novel.global', location.origin), '_blank', 'noopener') })) : '',
@@ -990,7 +990,7 @@
     const nas = el('select', {}, el('option', { value: 'i', text: 'From the small i on each card (as built)' }), el('option', { value: 'pop', text: 'By themselves, once, as each card is reached' })); nas.value = N.as === 'pop' ? 'pop' : 'i';
     const F = [['radio', 'Direct Action Radio'], ['wish', 'Bluepaper'], ['research', 'Research board'], ['zine', 'Design print'], ['kit', 'Island (make your own)'], ['space', 'Island Archipelagos'], ['utils', 'Everyday cards (weather to cards)'], ['soon', 'Coming cards'], ['dev', 'Your cards']]
       .map(([k, t]) => { const x = el('textarea', { rows: '8' }); x.value = N[k] || ''; const fm = el('input', { placeholder: 'film.mp4', maxlength: '80' }); fm.value = ((N.films || {})[k] || {}).file || ''; return [k, t, x, fm]; });
-    const save = async () => { const o = { on: on.checked, as: nas.value, films: {} }; for (const [k, t, x, fm] of F) { o[k] = x.value.replace(/\r/g, '').trim(); const fl = fm.value.trim(); if (fl && !/^\w[\w.-]{0,79}\.(mp4|webm|mov)$/.test(fl)) { say.textContent = t + ': the film has to be a file name ending .mp4, .webm or .mov'; return; } if (fl) o.films[k] = { file: fl, vol: 80 }; } await api('settings', { method: 'POST', body: JSON.stringify({ notes: JSON.stringify(o) }) }); say.textContent = 'SAVED'; };
+    const save = async () => { const o = { on: on.checked, as: nas.value, films: {} }; for (const [k, t, x, fm] of F) { o[k] = x.value.replace(/\r/g, '').trim(); const fl = fm.value.trim(); if (fl && !/^\w[\w.-]{0,79}\.(mp4|webm|mov)$/.test(fl)) { say.textContent = t + ': the film has to be a file name ending .mp4, .webm or .mov'; return; } if (fl) o.films[k] = { file: fl, vol: 80 }; } await api('settings', { method: 'POST', body: JSON.stringify({ notes: JSON.stringify(o) }) }); say.textContent = 'Saved.'; };
     return el('section', { class: 'ed' }, el('h3', { text: 'CARD NOTES' }), el('small', { class: 'hint', text: 'A note for each card. Leave one empty for no note. A short first line is its heading.' }),
       el('label', { class: 'check' }, on, 'SHOWN'), el('label', {}, 'How it opens', nas), ...F.map(([, t, x, fm]) => el('div', { style: 'display:grid;gap:10px;margin:0 0 22px' }, el('label', {}, t, x), el('label', {}, 'Film (empty for none)', fm))),
       el('div', { class: 'acts' }, el('button', { type: 'button', class: 'on', text: 'SAVE', onclick: save }), say)); }
@@ -1023,7 +1023,7 @@
     const tx = el('textarea', { rows: '14', style: 'font-family:var(--mono);max-width:44ch' }); tx.value = (w.lines || []).join('\n');
     const say = el('small', { class: 'hint' });
     const save = async () => { const u = url.value.trim(); if (u && !/^https:\/\//.test(u)) { say.textContent = 'The link has to start with https://'; return; }
-      await api('settings', { method: 'POST', body: JSON.stringify({ welcome: JSON.stringify({ on: on.checked, head: hd.value.trim(), url: u, lines: tx.value.replace(/\r/g, '').split('\n').map(s => s.replace(/\s+$/, '')) }) }) }); say.textContent = 'SAVED'; };
+      await api('settings', { method: 'POST', body: JSON.stringify({ welcome: JSON.stringify({ on: on.checked, head: hd.value.trim(), url: u, lines: tx.value.replace(/\r/g, '').split('\n').map(s => s.replace(/\s+$/, '')) }) }) }); say.textContent = 'Saved.'; };
     return el('section', { class: 'ed' }, el('h3', { text: 'THE JOINED SLIP' }), el('small', { class: 'hint', text: 'Prints when a printer joins a Wi-Fi. Plain letters, 42 to a line. A change shows the next time one joins.' }),
       el('label', { class: 'check' }, on, 'Print it'), el('div', { class: 'two' }, el('label', {}, 'Heading', hd), el('label', {}, 'Link (a pop-up or any page)', url)), el('label', {}, 'Words, one line each', tx),
       el('div', { class: 'acts' }, el('button', { type: 'button', class: 'on', text: 'SAVE', onclick: save }), say)); }
@@ -1142,7 +1142,7 @@
       el('div', { class: 'row wide' },
         el('div', { class: 'cell' }, el('i', { class: 'cap', text: 'PRINTERS' }), ...o.printers.map(p => el('div', { class: 'unit' + (fresh(p.seen) ? ' live' : '') }, el('i', { class: 'led' }), el('b', { text: (p.name || p.id).toUpperCase() }),
           el('span', { text: [p.paired ? '' : 'NOT CONNECTED', p.seen ? (fresh(p.seen) ? 'ONLINE' : 'LAST ' + new Date(p.seen).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' })) : 'NEVER CONNECTED', p.mesh && st && st.meshOn ? 'RADIO' : '', p.touch ? 'SCREEN' : ''].filter(Boolean).join(' · ') })))),
-        el('div', { class: 'cell' }, el('i', { class: 'cap', text: 'ACTIVITY · TODAY / 7 DAYS' }), ...(keys.length ? keys.map(k => el('div', { class: 'act' }, el('span', { text: TRAFFIC[k].toUpperCase() }), el('i', { class: 'bar', style: `width:${Math.round(100 * (o.week[k] || 0) / top)}%` }), el('b', { text: `${o.today[k] || 0} / ${o.week[k] || 0}` }))) : [el('span', { class: 'cap', text: 'NOTHING COUNTED YET' })]))));
+        el('div', { class: 'cell' }, el('i', { class: 'cap', text: 'ACTIVITY · TODAY / 7 DAYS' }), ...(keys.length ? keys.map(k => el('div', { class: 'act' }, el('span', { text: TRAFFIC[k].toUpperCase() }), el('i', { class: 'bar', style: `width:${Math.round(100 * (o.week[k] || 0) / top)}%` }), el('b', { text: `${o.today[k] || 0} / ${o.week[k] || 0}` }))) : [el('span', { class: 'cap', text: 'Nothing counted yet.' })]))));
     const how = el('details', { class: 'how', open: OV_OPEN }, el('summary', { text: 'HOW IT IS GOING' }), hud); how.addEventListener('toggle', () => { OV_OPEN = how.open; });
     /* read again each minute while it is open and looked at */
     ovT = setTimeout(function again() { if (tab !== 'overview') return; if (document.hidden) { ovT = setTimeout(again, 60000); return; } show('overview'); }, 60000);
@@ -1393,7 +1393,7 @@
     let sy = {}; try { sy = st.say ? JSON.parse(st.say) || {} : {}; } catch (e) { sy = {}; }
     const lnTabs = el('div', { class: 'acts' }), lnBody = el('div', {}), lnSay = el('p', { class: 'note' }), lnIn = [];
     const lines = el('section', { class: 'ed' }, el('h3', { text: 'EVERY LINE' }), hint('Choose a tab and type over a grey line to change it. Clear it to go back.'), lnTabs, lnBody,
-      el('div', { class: 'acts' }, el('button', { type: 'button', class: 'on', text: 'SAVE', onclick: async () => { const o = {}; for (const [d, i] of lnIn) { const v = i.value.trim(); if (v && v !== d) o[d] = v; } await api('settings', { method: 'POST', body: JSON.stringify({ say: JSON.stringify(o) }) }); lnSay.textContent = 'SAVED · ' + Object.keys(o).length + ' CHANGED'; } })), lnSay);
+      el('div', { class: 'acts' }, el('button', { type: 'button', class: 'on', text: 'SAVE', onclick: async () => { const o = {}; for (const [d, i] of lnIn) { const v = i.value.trim(); if (v && v !== d) o[d] = v; } await api('settings', { method: 'POST', body: JSON.stringify({ say: JSON.stringify(o) }) }); lnSay.textContent = 'Saved. ' + Object.keys(o).length + ' changed.'; } })), lnSay);
     fetch('/lines.json', { cache: 'no-store' }).then(r => r.json()).then(L => { const tabs = Object.keys(L), pick = t => { [...lnTabs.children].forEach(b => b.classList.toggle('on', b.dataset.t === t)); [...lnBody.children].forEach(g => { g.hidden = g.dataset.t !== t; }); };
       tabs.forEach(t => { lnTabs.append(el('button', { type: 'button', text: t, 'data-t': t, onclick: () => pick(t) }));
         lnBody.append(el('div', { 'data-t': t }, ...L[t].map(d => { const i = el('input', { type: 'text', maxlength: 300, placeholder: d }); i.value = sy[d] || ''; lnIn.push([d, i]); return el('label', {}, el('span', { class: 'note was' + (d.length <= 32 ? ' s1' : d.length <= 80 ? ' s2' : ''), text: d }), i); }))); });
@@ -1401,7 +1401,7 @@
     /* the book club's lists (another island's card, /bookclub): "# NAME", then a book a line: title | author | a note */
     const bcx = el('textarea', { rows: 10, maxlength: 12000, placeholder: '# SUMMER GUIDE\nTitle | Author | a line about it' }); bcx.value = st.bookclub || ''; const bcSay = el('p', { class: 'note' });
     const bclub = el('section', { class: 'ed' }, el('h3', { text: 'BOOK CLUB LISTS' }), hint('Start a list with # and its name. Then one book a line: title | author | note.'), bcx,
-      el('div', { class: 'acts' }, el('button', { type: 'button', class: 'on', text: 'SAVE', onclick: async () => { await api('settings', { method: 'POST', body: JSON.stringify({ bookclub: bcx.value.replace(/\r/g, '').trim() }) }); bcSay.textContent = 'SAVED'; } })), bcSay);
+      el('div', { class: 'acts' }, el('button', { type: 'button', class: 'on', text: 'SAVE', onclick: async () => { await api('settings', { method: 'POST', body: JSON.stringify({ bookclub: bcx.value.replace(/\r/g, '').trim() }) }); bcSay.textContent = 'Saved.'; } })), bcSay);
     /* the course cards (/courses): their weeks as JSON, or the course cards' own page (its COURSES) read from a file; kept here, never in the code */
     const crx = el('textarea', { rows: 8, maxlength: 120000, placeholder: '[{ "id": "sis", "name": "…", "look": "sis", "weeks": [{ "n": "…", "q": "…", "d": "…", "p": "…", "l": "…", "k": "…", "s": ["…"], "deck": "…" }] }]' }); crx.value = st.courses || ''; const crSay = el('p', { class: 'note' });
     const crFrom = t => { t = String(t || '').trim(); if (/^[\[{]/.test(t)) return JSON.parse(t);
@@ -1425,12 +1425,12 @@
     crx.addEventListener('input', () => { clearTimeout(crDraw.t); crDraw.t = setTimeout(crDraw, 400); }); crDraw();
     const crsSec = el('section', { class: 'ed' }, el('h3', { text: 'COURSES' }), hint('Choose a course and a week, change its words, then save.'), crEd,
       more(!st.courses, 'EVERY WEEK, AS ONE FILE', crx), crFile,
-      el('div', { class: 'acts' }, el('button', { type: 'button', text: 'LOAD A FILE', onclick: () => { if (crx.value.trim() && !confirm('A course file replaces every week of every course. Download a backup first (KEEP → BACKUP). Choose a file now?')) return; crFile.click(); } }), el('button', { type: 'button', class: 'on', text: 'SAVE', onclick: async () => { let v = crx.value.trim(); try { if (v) v = JSON.stringify(crFrom(v)); } catch (e) { crSay.textContent = 'This text has a mistake in it. Nothing was saved.'; return; } await api('settings', { method: 'POST', body: JSON.stringify({ courses: v }) }); crSay.textContent = 'SAVED'; } }), el('button', { type: 'button', text: st.coursesOpen === '1' ? 'STAMPS: ALL OPEN' : 'STAMPS: EARNED EACH WEEK', title: 'Each week a student prints leaves a stamp on later prints. All open: every stamp is there from the start', onclick: async e => { const on = st.coursesOpen !== '1'; await api('settings', { method: 'POST', body: JSON.stringify({ coursesOpen: on ? '1' : '' }) }); st.coursesOpen = on ? '1' : ''; e.target.textContent = on ? 'STAMPS: ALL OPEN' : 'STAMPS: EARNED EACH WEEK'; } }), el('a', { href: '/courses', target: '_blank', rel: 'noopener', class: 'btn', text: 'SEE IT ↗' })), crSay);
+      el('div', { class: 'acts' }, el('button', { type: 'button', text: 'LOAD A FILE', onclick: () => { if (crx.value.trim() && !confirm('A course file replaces every week of every course. Download a backup first (KEEP → BACKUP). Choose a file now?')) return; crFile.click(); } }), el('button', { type: 'button', class: 'on', text: 'SAVE', onclick: async () => { let v = crx.value.trim(); try { if (v) v = JSON.stringify(crFrom(v)); } catch (e) { crSay.textContent = 'This text has a mistake in it. Nothing was saved.'; return; } await api('settings', { method: 'POST', body: JSON.stringify({ courses: v }) }); crSay.textContent = 'Saved.'; } }), el('button', { type: 'button', text: st.coursesOpen === '1' ? 'STAMPS: ALL OPEN' : 'STAMPS: EARNED EACH WEEK', title: 'Each week a student prints leaves a stamp on later prints. All open: every stamp is there from the start', onclick: async e => { const on = st.coursesOpen !== '1'; await api('settings', { method: 'POST', body: JSON.stringify({ coursesOpen: on ? '1' : '' }) }); st.coursesOpen = on ? '1' : ''; e.target.textContent = on ? 'STAMPS: ALL OPEN' : 'STAMPS: EARNED EACH WEEK'; } }), el('a', { href: '/courses', target: '_blank', rel: 'noopener', class: 'btn', text: 'SEE IT ↗' })), crSay);
     /* the Wild Axis cards (/wild): JSON { cover: { q: [lines] }, cards: [{ n, t, h, v: [versions], i, w: { W, I, S, H } }] }; kept here, never in the code */
     const wdx = el('textarea', { rows: 8, maxlength: 160000, placeholder: '{ "cover": { "q": ["…"] }, "cards": [{ "n": "I", "t": "…", "h": "…", "v": ["…"], "i": "…", "w": { "W": "…", "I": "…", "S": "…", "H": "…" } }] }' }); wdx.value = st.wild || ''; const wdSay = el('p', { class: 'note' });
     const wdFile = el('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: async () => { const f = wdFile.files[0]; if (!f) return; try { wdx.value = JSON.stringify(JSON.parse(await f.text()), null, 1); wdSay.textContent = 'Read. Press SAVE to keep it.'; } catch (e) { wdSay.textContent = 'That file could not be read.'; } wdFile.value = ''; } });
     const wildSec = el('section', { class: 'ed' }, el('h3', { text: 'WILD AXIS' }), hint('The cards at novel.global/wild, as one file.'), wdx, wdFile,
-      el('div', { class: 'acts' }, el('button', { type: 'button', text: 'LOAD A FILE', onclick: () => wdFile.click() }), el('button', { type: 'button', class: 'on', text: 'SAVE', onclick: async () => { let v = wdx.value.trim(); try { if (v) v = JSON.stringify(JSON.parse(v)); } catch (e) { wdSay.textContent = 'This text has a mistake in it. Nothing was saved.'; return; } await api('settings', { method: 'POST', body: JSON.stringify({ wild: v }) }); wdSay.textContent = 'SAVED'; } }), el('a', { href: '/wild', target: '_blank', rel: 'noopener', class: 'btn', text: 'SEE IT ↗' })), wdSay);
+      el('div', { class: 'acts' }, el('button', { type: 'button', text: 'LOAD A FILE', onclick: () => wdFile.click() }), el('button', { type: 'button', class: 'on', text: 'SAVE', onclick: async () => { let v = wdx.value.trim(); try { if (v) v = JSON.stringify(JSON.parse(v)); } catch (e) { wdSay.textContent = 'This text has a mistake in it. Nothing was saved.'; return; } await api('settings', { method: 'POST', body: JSON.stringify({ wild: v }) }); wdSay.textContent = 'Saved.'; } }), el('a', { href: '/wild', target: '_blank', rel: 'noopener', class: 'btn', text: 'SEE IT ↗' })), wdSay);
     /* every section once; the pages (NAV) choose which they show, by heading */
     return [...head('Settings'), ...[printq, tuneSec, sends, gates, start, notice, country, events, lines, bclub, crsSec, wildSec, motion, styles, printing, openSec, gapSec, touchSec, making, linked, notesSec, blog, cur, sources, reset].flat()];
   }
@@ -1613,8 +1613,8 @@
   /* a zip read here, file by file: stored or deflated, as any zip tool makes them */
   function unzip(buf) { const d = new DataView(buf), u8 = new Uint8Array(buf), td = new TextDecoder(); let e = -1;
     for (let i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 65557); i--) if (d.getUint32(i, true) === 0x06054b50) { e = i; break; }
-    if (e < 0) throw new Error('NOT A ZIP'); const n = d.getUint16(e + 10, true); let at = d.getUint32(e + 16, true); if (n === 0xFFFF || at === 0xFFFFFFFF) throw new Error('TOO BIG A ZIP (ZIP64)');
-    const out = []; for (let k = 0; k < n; k++) { if (d.getUint32(at, true) !== 0x02014b50) throw new Error('A BROKEN ZIP');
+    if (e < 0) throw new Error('That is not a zip file.'); const n = d.getUint16(e + 10, true); let at = d.getUint32(e + 16, true); if (n === 0xFFFF || at === 0xFFFFFFFF) throw new Error('That zip file is too big.');
+    const out = []; for (let k = 0; k < n; k++) { if (d.getUint32(at, true) !== 0x02014b50) throw new Error('That zip file is broken.');
       const f = { flag: d.getUint16(at + 8, true), meth: d.getUint16(at + 10, true), csz: d.getUint32(at + 20, true), usz: d.getUint32(at + 24, true), lo: d.getUint32(at + 42, true) }, nl = d.getUint16(at + 28, true);
       f.name = td.decode(u8.subarray(at + 46, at + 46 + nl)); at += 46 + nl + d.getUint16(at + 30, true) + d.getUint16(at + 32, true); out.push(f); }
     out.forEach(f => { f.data = async () => { const s = f.lo + 30 + d.getUint16(f.lo + 26, true) + d.getUint16(f.lo + 28, true), raw = u8.subarray(s, s + f.csz); if (f.meth === 0) return raw;
@@ -1622,24 +1622,24 @@
     return out; }
   const BK_KINDS = /\.(html?|css|m?js|json|txt|md|csv|vtt|xml|svg|webp|png|jpe?g|gif|avif|ico|woff2?|ttf|otf|pdf|mp4|webm|mp3|m4a|ogg|wav|epub|zip)$/i;
   /* sent into a version of its own, six at a time; made the one read only when every file is there, so the book read is never half one */
-  async function bkUpload(file, bar, out) { let list; out.textContent = 'READING';
-    try { list = unzip(await file.arrayBuffer()); } catch (e) { out.textContent = String(e.message || 'NOT A ZIP').toUpperCase(); return; }
+  async function bkUpload(file, bar, out) { let list; out.textContent = 'Reading…';
+    try { list = unzip(await file.arrayBuffer()); } catch (e) { out.textContent = String(e.message || 'That is not a zip file.'); return; }
     list = list.filter(x => !x.name.endsWith('/') && !/(^|\/)(__MACOSX|\.)/.test(x.name) && !(x.flag & 1));
     const tops = new Set(list.map(x => x.name.split('/')[0])), cut = tops.size === 1 && list.every(x => x.name.includes('/')) ? [...tops][0].length + 1 : 0; list.forEach(x => { x.p = x.name.slice(cut); });
     const left = list.filter(x => !BK_KINDS.test(x.p) || x.usz > 16 << 20); list = list.filter(x => !left.includes(x));
-    if (!list.some(x => x.p === 'index.html')) { out.textContent = 'NO index.html IN IT'; return; } if (list.length > 5000) { out.textContent = 'MORE THAN 5000 FILES'; return; }
-    let v; try { ({ v } = await (await api('manual', { method: 'POST', body: JSON.stringify({ action: 'start' }) })).json()); } catch (e) { out.textContent = 'NO ANSWER · TRY AGAIN'; return; }
+    if (!list.some(x => x.p === 'index.html')) { out.textContent = 'There is no index.html in it.'; return; } if (list.length > 5000) { out.textContent = 'It has more than 5000 files.'; return; }
+    let v; try { ({ v } = await (await api('manual', { method: 'POST', body: JSON.stringify({ action: 'start' }) })).json()); } catch (e) { out.textContent = 'No answer. Try again.'; return; }
     bar.hidden = false; bar.max = list.length; bar.value = 0; let i = 0, done = 0; const bad = [];
     const send = async x => { let b; try { b = await x.data(); } catch (e) { bad.push(x.p); return; }
       for (let t = 0; t < 3; t++) { try { const r = await fetch('/api/admin/manual/' + v + '/' + x.p.split('/').map(encodeURIComponent).join('/'), { method: 'PUT', cache: 'no-store', headers: { authorization: `Bearer ${KEY}`, 'content-type': 'application/octet-stream' }, body: b });
           if (r.ok) return; if (r.status === 401) { bad.push(x.p); i = list.length; return; } if (r.status < 500 && r.status !== 429) break; } catch (e) { /* again */ } await new Promise(r => setTimeout(r, 900 * (t + 1))); }
       bad.push(x.p); };
-    await Promise.all(Array.from({ length: 6 }, async () => { while (i < list.length) { const x = list[i++]; await send(x); done++; bar.value = done; out.textContent = `SENDING ${done} / ${list.length}`; } }));
-    if (bad.length) { out.textContent = `${bad.length} NOT SENT · THE ONE BEFORE STAYS · TRY AGAIN`; return; }
-    let m; try { m = await (await api('manual', { method: 'POST', body: JSON.stringify({ action: 'done', v }) })).json(); } catch (e) { out.textContent = 'NO ANSWER · TRY AGAIN'; return; }
+    await Promise.all(Array.from({ length: 6 }, async () => { while (i < list.length) { const x = list[i++]; await send(x); done++; bar.value = done; out.textContent = `Sending ${done} of ${list.length}`; } }));
+    if (bad.length) { out.textContent = `${bad.length} not sent. The old manual stays. Try again.`; return; }
+    let m; try { m = await (await api('manual', { method: 'POST', body: JSON.stringify({ action: 'done', v }) })).json(); } catch (e) { out.textContent = 'No answer. Try again.'; return; }
     BK.meta = m; BK.tick = Date.now(); BK.idx = null; BK.hist = []; BK.at = -1; if (BK.frame) BK.frame.contentWindow.location.reload();
     const k = $('#bookk'); if (k) k.hidden = false; document.body.classList.add('has-book');
-    out.textContent = `DONE · ${m.n} FILES` + (left.length ? ` · ${left.length} LEFT OUT (${left.slice(0, 3).map(x => x.p).join(', ')}${left.length > 3 ? '…' : ''})` : ''); }
+    out.textContent = `Done. ${m.n} files.` + (left.length ? ` ${left.length} left out (${left.slice(0, 3).map(x => x.p).join(', ')}${left.length > 3 ? '…' : ''})` : ''); }
   async function manual() { const m = await bkMeta(true);
     const st = el('p', { class: 'note', text: bkOn() ? [m.title, `${m.n} files`, `${(m.bytes / 1048576).toFixed(1)} MB`, 'sent ' + when(m.at)].filter(Boolean).join(' · ') : 'None yet. Add one under REPLACE THE MANUAL below.' });
     const file = el('input', { type: 'file', accept: '.zip,application/zip' }), bar = el('progress', { class: 'bk-bar', max: 1, value: 0, hidden: true }), out = el('span', { class: 'note' });
