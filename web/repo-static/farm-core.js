@@ -128,7 +128,7 @@
     if (e.due) { const d = daysBetween(F.now, e.due); if (midnight(e.due) <= midnight(F.now)) u = Math.min(u, e.due < F.now - DAY ? 0 : 1); else if (u === 1 && d >= 1) u = 2; }
     return { u, why }; }
   /* the jobs of the day: those recorded and not done, and what the records themselves ask for */
-  function jobs(S, F, wx) { const now = F.now, out = [], skip = {}; for (const e of live(S.e)) if (e.k === 'skip' && midnight(e.t) === midnight(now)) skip[e.of] = 1;
+  function jobs(S, F, wx, me) { const now = F.now, out = [], skip = {}; for (const e of live(S.e)) if (e.k === 'skip' && midnight(e.t) === midnight(now) && (!e.who || e.who === me)) skip[e.of] = 1; /* not today: only for who said so; done: for everyone */
     for (const e of live(S.e)) { if (!e.job || e.done) continue; const r = urgency(e, F, wx), E = EV[e.k] || {}; out.push({ id: e.id, e, k: e.k, w: E.w || e.k, c: e.c || '', pad: e.pad || '', at: e.at || null, u: r.u, why: r.why, t: e.t, due: e.due || 0 }); }
     const auto = (id, o) => { if (!skip[id]) out.push({ id, auto: 1, c: '', why: '', at: null, t: now, due: 0, ...o }); };
     for (const q of Object.values(F.M)) { if (!(q.n > 0)) continue; const m = q.m;
@@ -140,6 +140,10 @@
       if (wx.hot >= 27) mobs.filter(q => q.su > 0).slice(0, 6).forEach(q => auto('a.hot.' + q.m.id + midnight(now), { k: 'water', w: 'WATER', c: 'CHECK', mob: q.m.id, pad: q.pad, u: 1, why: Math.round(wx.hot) + '° · ' + q.n + ' ' + (q.m.nm || q.m.cls) })); }
     /* two reasons to shift the same mob are one job, the more urgent */
     const seen = {}; return out.sort((a, b) => a.u - b.u || a.t - b.t).filter(j => { if (!j.auto || j.k !== 'move') return true; if (seen[j.mob]) return false; seen[j.mob] = 1; return true; }); }
+  /* a day still to come: what is promised for it, and the mobs whose days run out on it */
+  function ahead(S, now, n, wx, me) { const t = midnight(now) + n * DAY + DAY / 2, G = fold(S, t); return jobs(S, G, wx, me).filter(j => { if (!j.auto) return !!j.due && midnight(j.due) === midnight(t); const q = G.M[j.mob]; if (j.k === 'move' && !j.c) return q.days === +q.m.shift + 1; if (j.k === 'count') return t - DAY - q.count <= +q.m.every * DAY; return /^a\.(wx|hot)\./.test(j.id); }).map(j => ({ ...j, u: Math.max(1, j.u) })); }
+  /* whose job it is: the last to take it, or be given it; '' when it is anyone's */
+  const holder = (S, id) => { const t = S.e['t' + id], e = S.e[id]; return t && !t.x ? t.who || '' : e && e.who || ''; };
   /* a day in order: what is NOW first, nearest first; then TODAY's by the shortest round; what can wait only where it is on the way */
   function order(J, from, dist, near) { dist = dist || ((a, b) => Math.hypot(a[0] - b[0], a[1] - b[1])); near = near == null ? 260 : near; const at = J.filter(j => j.at), un = J.filter(j => !j.at), R = []; let p = from || null;
     for (const u of [0, 1]) { let L = at.filter(j => j.u === u), leg = []; while (L.length) { if (!p) p = L[0].at; let b = 0; for (let i = 1; i < L.length; i++) if (dist(p, L[i].at) < dist(p, L[b].at)) b = i; p = L[b].at; leg.push(L.splice(b, 1)[0]); }
@@ -150,7 +154,7 @@
     return { run: R.concat(un.filter(j => j.u < 2)), later: later.concat(un.filter(j => j.u > 1)) }; }
   /* the paddock to go to next: rested longest, nothing held against it, nobody in it, big enough to matter; those joined to this one first */
   function nextPads(F, pads, from, now) { const me = pads.find(p => p.c === from); return pads.filter(p => p.u === 'pasture' && p.c !== from && !(F.P[p.c] && (F.P[p.c].mobs.length || F.P[p.c].hold > now)))
-    .map(p => { const f = F.P[p.c], r = f && f.rest != null ? f.rest : 60, d = me ? Math.hypot(p.m[0] - me.m[0], p.m[1] - me.m[1]) : 0; return { c: p.c, r, s: Math.min(90, r) - d / 25 }; }).sort((a, b) => b.s - a.s); }
+    .map(p => { const f = F.P[p.c], r = f && f.rest != null ? f.rest : 21 /* not known: after any known to be well rested */, d = me ? Math.hypot(p.m[0] - me.m[0], p.m[1] - me.m[1]) : 0; return { c: p.c, r, s: Math.min(90, r) - d / 25 }; }).sort((a, b) => b.s - a.s); }
   const season = (S, month) => { const kinds = new Set(live(S.o).filter(o => o.k === 'mob').map(o => o.kind)); return YEAR.filter(y => y[3].includes(month) && (!y[0] || kinds.has(y[0]))); };
 
   /* ───────── shapes ───────── */
@@ -177,8 +181,10 @@
 
   /* two phones' farms made one: each thing and each record by its id, the later edit winning, the photographs of both */
   function merge(a, b) { const un = (x, y) => { const o = { ...(x || {}) }; for (const id in y || {}) { const n = y[id], h = o[id]; if (!n || typeof n !== 'object') continue; if (!h) { o[id] = n; continue; } const w = (+n.ed || 0) > (+h.ed || 0) ? n : h, l = w === n ? h : n; o[id] = w; if (Array.isArray(l.ph) && l.ph.length) { const seen = new Set((w.ph || []).map(p => p.id)), gone = new Set((w.phx || []).concat(l.phx || [])), ph = (w.ph || []).concat(l.ph.filter(p => !seen.has(p.id))).filter(p => !gone.has(p.id)); if (ph.length !== (w.ph || []).length || gone.size) o[id] = { ...w, ph, ...(gone.size ? { phx: [...gone] } : {}) }; } } return o; };
-    const nm = (+(b.set || {}).ed || 0) > (+(a.set || {}).ed || 0) ? b.set : a.set; return { v: 1, set: nm || {}, o: un(a.o, b.o), e: un(a.e, b.e) }; }
+    /* done is its own word on a record: a later change to its note never opens a finished job again */
+    const E = un(a.e, b.e); for (const id in E) { const x = (a.e || {})[id], y = (b.e || {})[id]; if (!x || !y) continue; const d = (+y.doneT || 0) > (+x.doneT || 0) ? y : x; if (+d.doneT && (E[id].doneT !== d.doneT)) E[id] = { ...E[id], done: d.done || 0, dby: d.dby, doneT: d.doneT }; }
+    const nm = (+(b.set || {}).ed || 0) > (+(a.set || {}).ed || 0) ? b.set : a.set; return { v: 1, set: nm || {}, o: un(a.o, b.o), e: E }; }
 
-  const api = { DAY, KINDS, EV, GROUPS, YEAR, causes, live, midnight, daysBetween, suOf, fold, urgency, jobs, order, nextPads, season, area, inside, segD, edgeD, middle, split, join, merge };
+  const api = { DAY, KINDS, EV, GROUPS, YEAR, causes, live, midnight, daysBetween, suOf, fold, urgency, jobs, ahead, holder, order, nextPads, season, area, inside, segD, edgeD, middle, split, join, merge };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.FARM = api;
 })(typeof window !== 'undefined' ? window : globalThis);
