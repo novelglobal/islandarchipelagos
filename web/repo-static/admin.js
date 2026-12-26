@@ -90,6 +90,8 @@
     return el('label', { class: 'opt' }, i, el('b', { text: t }), el('span', { text: d })); })); };
   /* a menu saved at once */
   const pickList = (label, opts, now, set) => { const e = el('select', { 'aria-label': label, 'data-auto': '' }, ...opts.map(([v, t]) => el('option', { value: String(v), text: t }))); e.value = String(now); e.addEventListener('change', () => Promise.resolve(set(e.value)).catch(() => show(tab))); return e; };
+  /* a list asked for only when its part is on the page being drawn, never for a part left out of it */
+  const late = (n, f) => { n.dataset.late = '1'; n._load = f; return n; }, loadLate = n => [n, ...n.querySelectorAll('[data-late]')].forEach(x => { const f = x._load; x._load = null; if (f) f(); });
   const day = t => new Date(t).toLocaleDateString('en-AU', { day: 'numeric', month: 'long' }), nameOf = p => p.name || p.id;
   /* where each page is in the manual (its sections numbered), beside its heading as §; FIND knows the numbers too. One place to renumber */
   const BOOK = { overview: ['21.3', '11.5'], opening: ['21.5', '19.6'], use: ['21.3'], waiting: ['21.4', '11.4'], places: ['16.2'], talk: ['11.4'], makers: ['6.2'], printers: ['21.6', '4.1'], popups: ['21.7', '19.1'], tune: ['21.9', '10.5'],
@@ -126,7 +128,7 @@
       /* typed and not saved, on this same page: that part stays as it stands */
       if (same) { const kept = [...main.querySelectorAll('section.dirty, form.dirty')].map(n => [secKey(n), n]); kept.forEach(([k, n]) => { const at = [...box.querySelectorAll('section, form')].find(x => secKey(x) === k); if (at) at.replaceWith(n); }); }
       box.querySelectorAll('details').forEach(d => { const k = pg.id + '|' + secKey(d.closest('section') || d) + '|' + (d.querySelector('summary') || d).textContent; d._k = k; if (SEEN.has(k)) d.open = SEEN.get(k); });
-      main.replaceChildren(box); main.removeAttribute('aria-busy'); unNull(main); main.querySelectorAll('textarea').forEach(grow); pend(); learn(pg.id); bookMark(pg.id); pathLinks(document, main); if (pg.id === 'overview') quick2(); scrollTo(0, y); findMark();
+      [...out, ...rare].forEach(([n]) => loadLate(n)); main.replaceChildren(box); main.removeAttribute('aria-busy'); unNull(main); main.querySelectorAll('textarea').forEach(grow); pend(); learn(pg.id); bookMark(pg.id); pathLinks(document, main); if (pg.id === 'overview') quick2(); scrollTo(0, y); findMark();
     } catch (e) { if (me !== DRAWING) return; SHARE = null; main.removeAttribute('aria-busy'); if (e.message !== 'locked') { console.error(e); if (same) tell('No answer. Try again.', true); else main.replaceChildren(el('p', { class: 'empty', text: 'No answer. Try again.' })); } }
   }
 
@@ -1307,7 +1309,7 @@
       dkSay,
       el('h3', { text: 'TEST LOG' }),
       hint('Tests from the last week, newest first. Each has its number at the top of the paper.'),
-      logBox); logDraw();
+      logBox); late(logBox, logDraw);
     /* styles: the house's, and artists' mod packs added here; each style shown to visitors or not. A pack is one JSON file (a style alone,
        or { name, by, styles }), its fonts and pictures inside it; thermal.js checks every field before it is kept */
     let sty = { packs: [] }; try { sty = st.styles ? JSON.parse(st.styles) : { packs: [] }; } catch (e) { sty = { packs: [] }; } sty.packs = (sty.packs || []).filter(p => THERMAL.pack(p));
@@ -1383,11 +1385,11 @@
       hint('This browser’s code: ' + (myWho || 'none yet, open novel.global here first') + '. The key below lets you put cards up from this browser without printing.'),
       el('div', { class: 'acts' }, el('button', { type: 'button', text: 'LET THIS BROWSER PUT UP CARDS', disabled: !myWho, onclick: async () => { try { await api('makers', { method: 'POST', body: JSON.stringify({ who: myWho }) }); mkSay.textContent = myWho + ' can put cards up.'; } catch (e) { mkSay.textContent = 'Not done. Try again.'; } } })), mkSay);
     const linked = el('section', { class: 'ed' }, el('h3', { text: 'LINKED' }), hint('Mesh, email, mobile or Steam, left by people with their code. Seen only here.'), lkList);
-    lkLoad();
+    late(lkList, lkLoad);
     /* NOTES: what was sent from inside a card (its FEEDBACK), newest first; seen only here */
     const ntList = el('ol', { class: 'list' });
     const ntLoad = async () => { try { const j = await (await api('notes')).json(); ntList.replaceChildren(...(j.notes || []).map(n => el('li', {}, el('span', { text: n.card.toUpperCase() + ' · ' + when(n.at) + ' · ' + n.t }), el('button', { type: 'button', text: 'REMOVE', onclick: async () => { await api('notes/' + encodeURIComponent(n.id), { method: 'DELETE' }); ntLoad(); } })))); if (!(j.notes || []).length) ntList.replaceChildren(el('li', { text: 'None yet.' })); } catch (e) { /* locked */ } };
-    const notesSec = el('section', { class: 'ed' }, el('h3', { text: 'NOTES' }), hint('Sent with the FEEDBACK button inside a card. Seen only here.'), ntList); ntLoad();
+    const notesSec = el('section', { class: 'ed' }, el('h3', { text: 'NOTES' }), hint('Sent with the FEEDBACK button inside a card. Seen only here.'), ntList); late(ntList, ntLoad);
     const evx = el('textarea', { rows: 6, maxlength: 3000, placeholder: 'SAT 10AM | MARKET | ROYAL PARK' }); evx.value = st.events || '';
     const events = el('section', { class: 'ed' }, el('h3', { text: 'LAN PARTIES' }), hint('One a line: when | what | where. They show on the LAN PARTIES card and its print.'), evx,
       el('div', { class: 'acts' }, el('button', { type: 'button', class: 'on', text: 'SAVE', onclick: () => save({ events: evx.value.trim() }) })));
@@ -1396,10 +1398,10 @@
     const lnTabs = el('div', { class: 'acts' }), lnBody = el('div', {}), lnSay = el('p', { class: 'note' }), lnIn = [];
     const lines = el('section', { class: 'ed' }, el('h3', { text: 'EVERY LINE' }), hint('Choose a tab and type over a grey line to change it. Clear it to go back.'), lnTabs, lnBody,
       el('div', { class: 'acts' }, el('button', { type: 'button', class: 'on', text: 'SAVE', onclick: async () => { const o = {}; for (const [d, i] of lnIn) { const v = i.value.trim(); if (v && v !== d) o[d] = v; } await api('settings', { method: 'POST', body: JSON.stringify({ say: JSON.stringify(o) }) }); lnSay.textContent = 'Saved. ' + Object.keys(o).length + ' changed.'; } })), lnSay);
-    fetch('/lines.json', { cache: 'no-store' }).then(r => r.json()).then(L => { const tabs = Object.keys(L), pick = t => { [...lnTabs.children].forEach(b => b.classList.toggle('on', b.dataset.t === t)); [...lnBody.children].forEach(g => { g.hidden = g.dataset.t !== t; }); };
+    late(lnBody, () => fetch('/lines.json', { cache: 'no-store' }).then(r => r.json()).then(L => { const tabs = Object.keys(L), pick = t => { [...lnTabs.children].forEach(b => b.classList.toggle('on', b.dataset.t === t)); [...lnBody.children].forEach(g => { g.hidden = g.dataset.t !== t; }); };
       tabs.forEach(t => { lnTabs.append(el('button', { type: 'button', text: t, 'data-t': t, onclick: () => pick(t) }));
         lnBody.append(el('div', { 'data-t': t }, ...L[t].map(d => { const i = el('input', { type: 'text', maxlength: 300, placeholder: d }); i.value = sy[d] || ''; lnIn.push([d, i]); return el('label', {}, el('span', { class: 'note was' + (d.length <= 32 ? ' s1' : d.length <= 80 ? ' s2' : ''), text: d }), i); }))); });
-      pick(tabs[0]); }).catch(() => { lnSay.textContent = 'The lines did not load. Reload to try again.'; });
+      pick(tabs[0]); }).catch(() => { lnSay.textContent = 'The lines did not load. Reload to try again.'; }));
     /* the book club's lists (another island's card, /bookclub): "# NAME", then a book a line: title | author | a note */
     const bcx = el('textarea', { rows: 10, maxlength: 12000, placeholder: '# SUMMER GUIDE\nTitle | Author | a line about it' }); bcx.value = st.bookclub || ''; const bcSay = el('p', { class: 'note' });
     const bclub = el('section', { class: 'ed' }, el('h3', { text: 'BOOK CLUB LISTS' }), hint('Start a list with # and its name. Then one book a line: title | author | note.'), bcx,
