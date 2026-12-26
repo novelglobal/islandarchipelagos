@@ -10,7 +10,8 @@ Ground of `/farm` and `/pinetum`, from open surveys (LINZ, CC BY 4.0). Python: r
 | `python creeks.py` | `stream` in `farm-map.json` |
 | `python trees.py` | `farm-trees.bin` |
 | `python ground.py wide`, `python ground.py all` | drawing, 128 m squares in `tmp/` |
-| `python tiles.py --put` | `farm-t/`, `tiles` and `has` in `farm-map.json` |
+| `python tiles.py --put` | `farm-t/`; `tiles`, `has`, `tv` in `farm-map.json` |
+| `python plate.py` | `pinetum-art.webp` |
 
 - One square again: delete its `tmp/bX_Y.npy`, run `ground.py all`, then `tiles.py --put`.
 - `masks.npz`: river bed, running water, farm, roofs, river line; 1 m grid of the farm frame.

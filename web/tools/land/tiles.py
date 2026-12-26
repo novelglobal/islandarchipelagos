@@ -43,4 +43,4 @@ if __name__=='__main__':
     l=[q for q in r if q[0]==z]; xs=[q[1] for q in l]; ys=[q[2] for q in l]; b=[min(xs),min(ys),max(xs),max(ys)]; s={(q[1],q[2]) for q in l}; tl[str(z)]=b; has[str(z)]=[''.join('1' if (x,y) in s else '0' for x in range(b[0],b[2]+1)) for y in range(b[1],b[3]+1)]; print(z,b,len(l),sum(q[3] for q in l)//1024,'KB')
   print(time.time()-t)
   if '--put' in sys.argv:
-    d=SITE+'farm-t/'; [os.remove(d+f) for f in os.listdir(d) if f.endswith('.webp')]; [shutil.copy(OUT+'/'+f,d+f) for f in os.listdir(OUT)]; m['tiles']=tl; m['has']=has; json.dump(m,open(SITE+'farm-map.json','w'),separators=(',',':'),ensure_ascii=False)
+    d=SITE+'farm-t/'; [os.remove(d+f) for f in os.listdir(d) if f.endswith('.webp')]; [shutil.copy(OUT+'/'+f,d+f) for f in os.listdir(OUT)]; m['tiles']=tl; m['has']=has; m['tv']=m.get('tv',1)+1; json.dump(m,open(SITE+'farm-map.json','w'),separators=(',',':'),ensure_ascii=False)

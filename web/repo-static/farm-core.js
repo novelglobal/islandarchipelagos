@@ -39,6 +39,14 @@
   const coat = m => (BREEDS[m.kind] || {})[m.br] || COAT[m.kind] || [Y, Y];
   /* a crop is one of three things to look at: a leaf, a root or an ear */
   const CROPS = { SWEDES: 'root', TURNIPS: 'root', POTATOES: 'root', 'FODDER BEET': 'root', OATS: 'ear', BARLEY: 'ear', WHEAT: 'ear', MAIZE: 'ear' }, crop = c => CROPS[c] || 'leaf';
+  /* what a paddock's ground is, its colour to begin with (the keeper can change each), and what is drawn on it. p: what grows in patches over it, as many as there are */
+  const GROUND = { GRASS: ['#7FA04F', 'grass'], 'HILL PASTURE': ['#A8A25F', 'tuft'], 'LONG GRASS': ['#A9B05C', 'long'], 'DRY GRASS': ['#CDB473', 'tuft'], 'WET GROUND': ['#6E8F68', 'wet'], STUBBLE: ['#D3B878', 'stub'], 'TILLED SOIL': ['#8B6A4C', 'soil'], 'BARE GROUND': ['#AE9472', 'bare'],
+    THISTLES: ['#8A7199', 'thistle', 1], WEEDS: ['#5F7F3E', 'weed', 1], RUSHES: ['#5B7048', 'rush', 1], GORSE: ['#D2B02F', 'gorse', 1], RAGWORT: ['#D9BE3C', 'rag', 1], BRACKEN: ['#8C7A45', 'fern', 1], BLACKBERRY: ['#5A4A5C', 'weed', 1] };
+  const CROPC = { KALE: '#5E8463', SWEDES: '#6F9468', TURNIPS: '#7C9F5E', OATS: '#C2B36A', PLANTAIN: '#749A55', CHICORY: '#6C9A5A', LUCERNE: '#5F8E50', MAIZE: '#5C8A3F', BARLEY: '#D2BC74', WHEAT: '#D6B665', POTATOES: '#64854A', 'FODDER BEET': '#5F8B4A', RAPE: '#88A860', CLOVER: '#6E9A52' };
+  const groundC = (k, own) => (own && /^#[0-9a-f]{6}$/i.test(own[k] || '') && own[k]) || (GROUND[k] || [])[0] || CROPC[k] || '#93A262';
+  /* what is on a paddock: one ground, and what grows in patches over it */
+  const grounds = v => { const L = String(v || '').split(',').filter(Boolean); return { base: L.find(k => !(GROUND[k] || [])[2]) || '', over: L.filter(k => (GROUND[k] || [])[2]) }; };
+  const groundSet = (v, k) => { const g = grounds(v); if ((GROUND[k] || [])[2]) g.over = g.over.includes(k) ? g.over.filter(q => q !== k) : g.over.concat(k); else g.base = g.base === k ? '' : k; return [g.base].concat(g.over).filter(Boolean).join(','); };
   const GRAZE = ['sheep', 'beef', 'dairy', 'deer', 'goats', 'horses', 'alpacas'], WARM = GRAZE.concat(['pigs']);
   /* what can be recorded: w its word, g its group, f its fields, c its causes, d what it does to a count, j a job (0 now, 1 today, 2 soon), k only for these kinds */
   const EV = {
@@ -235,6 +243,6 @@
     const E = un(a.e, b.e); for (const id in E) { const x = (a.e || {})[id], y = (b.e || {})[id]; if (!x || !y) continue; const d = (+y.doneT || 0) > (+x.doneT || 0) ? y : x; if (+d.doneT && (E[id].doneT !== d.doneT)) E[id] = { ...E[id], done: d.done || 0, dby: d.dby, doneT: d.doneT }; }
     const nm = (+(b.set || {}).ed || 0) > (+(a.set || {}).ed || 0) ? b.set : a.set; return { v: 1, set: nm || {}, o: un(a.o, b.o), e: E }; }
 
-  const api = { DAY, KINDS, BREEDS, CROPS, kind, coat, crop, fits, route, EV, GROUPS, YEAR, causes, live, midnight, daysBetween, suOf, fold, urgency, jobs, ahead, holder, order, nextPads, season, area, inside, segD, edgeD, middle, split, join, merge, WATER, band, painted, simple, TREES };
+  const api = { DAY, KINDS, BREEDS, CROPS, CROPC, GROUND, groundC, grounds, groundSet, kind, coat, crop, fits, route, EV, GROUPS, YEAR, causes, live, midnight, daysBetween, suOf, fold, urgency, jobs, ahead, holder, order, nextPads, season, area, inside, segD, edgeD, middle, split, join, merge, WATER, band, painted, simple, TREES };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.FARM = api;
 })(typeof window !== 'undefined' ? window : globalThis);
