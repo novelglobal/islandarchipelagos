@@ -2317,7 +2317,7 @@ async function passMake(db, env, island, n) { const day = melDay(), out = [], le
   if (len === 3) { await passNTable(db); const [a0, a1] = PASS_SLOTS.site, key = await isleKey(env, island);
     const r = await db.prepare('INSERT INTO passn (island, day, n) VALUES (?, ?, ?) ON CONFLICT(island, day) DO UPDATE SET n = n + ? RETURNING n').bind(island, day, n, n).first(), top = a0 + ((r && r.n) || n);
     for (let s = top - n; s < top && s < a1; s++) out.push(await pass3(key, day, s)); }
-  while (out.length < n) { const a = crypto.getRandomValues(new Uint8Array(3)), nn = letters(a, 3); out.push(nn + '-' + await passMac(env, island, day, nn)); }
+  while (out.length < n) { const a = crypto.getRandomValues(new Uint8Array(3)), nn = letters(a, 3); if (/^(DA|PL)/.test(nn)) continue; /* those open a wish's code or a play's */ out.push(nn + '-' + await passMac(env, island, day, nn)); }
   return { day, mark: await markOf(env, island, day), passes: out }; }
 /* the pop-up (a card for one place and one weekend): open only by its private link on the poster there, or a pass that place's printer printed */
 /* every pop-up lives in the pops text: {pops:[{id, name, on, key, to, logos, donate, tips, animals}], tpl:[...]}; the first one, Milk Bar, may still be the old popOn/popKey pair */
@@ -2426,11 +2426,13 @@ async function passAsk(db, env, req) {
 async function codeRead(db, env, req, raw) {
   if (await tooMany(db, env, req, 'code', 40, 10 * 60e3)) return fail(429, 'too many');
   const c = String(raw || '').toUpperCase().replace(/\s+/g, '').slice(0, 12), at = isleHint(new URL(req.url).searchParams.get('at'));
+  /* six letters with no dash can be a pass that happens to begin like a wish or a play: looked for as one before it is refused */
+  const six = PASS.test(passNorm(c)) && !!codeKey(env);
   if (/^DA-?[0-9A-HJKMNP-TV-Z]{4}$/.test(c)) { const code = 'DA-' + c.replace(/^DA-?/, ''); const r = await db.prepare("SELECT 1 FROM stories WHERE code = ? AND status = 'shown' AND gone IS NULL").bind(code).first();
-    return r ? json({ kind: 'wish', code, go: '/#n=' + code }) : fail(404, 'not found'); }
+    if (r) return json({ kind: 'wish', code, go: '/#n=' + code }); if (!six) return fail(404, 'not found'); }
   if (/^PL-?[A-Z2-9]{4}$/.test(c)) { const code = 'PL-' + c.replace(/^PL-?/, ''); const r = await db.prepare("SELECT 1 FROM stories WHERE kind = 'play' AND status = 'shown' AND gone IS NULL AND code = ?").bind(code).first();
-    return r || code === FIRST_PLAY.code ? json({ kind: 'play', code, go: '/play.html?c=' + code }) : fail(404, 'not found'); }
-  if (PASS.test(passNorm(c)) && codeKey(env)) { const f = await passFind(db, env, c, at); if (!f) return fail(404, 'not found'); if (f.amb) return passWhich(f); await passTable(db);
+    if (r || code === FIRST_PLAY.code) return json({ kind: 'play', code, go: '/play.html?c=' + code }); if (!six) return fail(404, 'not found'); }
+  if (six) { const f = await passFind(db, env, c, at); if (!f) return fail(404, 'not found'); if (f.amb) return passWhich(f); await passTable(db);
     const u = await db.prepare('SELECT used FROM passes WHERE code = ? AND day = ?').bind(f.p.id + ':' + f.code, f.day).first();
     return json({ kind: 'pass', code: f.code, island: f.p.id, name: f.p.name || f.p.id, number: f.p.number || null, used: !!u, mark: await markOf(env, f.p.id, f.day) }); }
   if (/^[A-HJKMNP-TV-Z]{3}$/.test(c) && codeKey(env)) { const q = quarterOf();
