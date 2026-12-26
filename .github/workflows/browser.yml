@@ -22,8 +22,8 @@ jobs:
       fail-fast: false
       matrix:
         ref: ['4cacf5891a591aa64b58e96d03120a112eb56270', '82aa760af079d877fffb5e05d3d23c4ec84610e7']
-        rep: [1, 2, 3]
-        only: ['courses', 'smoke', 'offline,oneboard']
+        rep: [1, 2, 3, 4, 5, 6]
+        only: ['smoke']
     defaults:
       run:
         working-directory: web
