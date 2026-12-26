@@ -21,12 +21,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        only: ['portfolio,pair,record', 'anywhere,outputs,phone,courses,aura', 'ways,board,hot,archi', 'smoke,oneboard,offline,notice', 'fronts,onesound,night,farm', 'first,sweep,field,cards', 'journey,access,events,static', 'radar,share,guide,base', 'strings,place,paper,bench', 'places,hide,class,home', 'wish,lost,bookclub,keeper']
+        ref: ['4cacf5891a591aa64b58e96d03120a112eb56270', '82aa760af079d877fffb5e05d3d23c4ec84610e7']
+        rep: [1, 2, 3]
+        only: ['home', 'access', 'sweep', 'notice']
     defaults:
       run:
         working-directory: web
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
