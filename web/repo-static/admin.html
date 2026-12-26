@@ -158,7 +158,7 @@
     table.makers tr { display: block; padding: 10px 12px; background: var(--sheet); border: 1px solid var(--line); border-radius: 8px; }
     table.makers td { display: inline-block; padding: 2px 10px 2px 0; border: 0; vertical-align: middle; } table.makers td:empty { display: none; } table.makers td[data-h]:not(:first-child)::before { content: attr(data-h) ' '; font: 600 9px var(--mono); letter-spacing: .1em; color: var(--grey); }
     .shell { align-content: start; } main > h2 { margin-top: 4px; }
-    .tools .q, .tools select { padding: 8px 10px; border: 1px solid #A7B1BF; border-radius: 6px; background: #fff; font-family: var(--mono) !important; } .tools .q { flex-basis: 100%; } table.makers td:has(.bar) { display: block; padding-right: 0; }
+    .tools .q, .tools select { padding: 8px 10px; border: 1px solid #A7B1BF; border-radius: 6px; background: #fff; font-family: var(--sans); } .tools .q { flex-basis: 100%; } table.makers td:has(.bar) { display: block; padding-right: 0; }
     /* held to the screen: the one column never wider than the phone (a long line, a link or a file picker once pushed it out), and every
        field at 16px so the phone never zooms in on a tap and leaves the page off to one side */
     html, body { max-width: 100%; overflow-x: clip; }
@@ -367,7 +367,7 @@
   /* the parts of a section needed less often */
   .more-in { border: 1px solid var(--line); border-radius: 8px; margin: 10px 0 0; padding: 0 12px; } .more-in > summary { padding: 11px 0; } .more-in > summary h3 { display: inline; margin: 0 !important; padding: 0 !important; border: 0 !important; font: 600 11px var(--mono); letter-spacing: .12em; }
   .more-in > summary::before { content: '▸ '; color: var(--grey); } .more-in[open] > summary::before { content: '▾ '; } .more-in[open] { padding-bottom: 12px; } .more-in > .acts { margin-top: 0 !important; }
-  .ed .more-in[open] { display: grid; gap: 10px; }
+  .ed .more-in[open] { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
   /* a long page as a list of its parts */
   .fold { position: relative; margin: 0 0 6px !important; } .fold > h3:first-of-type { padding-right: 36px; cursor: pointer; }
   .fold .fk { position: absolute; right: 10px; top: 8px; width: 34px; height: 34px; padding: 0; border: 0; background: none; } .fold .fk::after { content: ''; position: absolute; left: 12px; top: 10px; width: 8px; height: 8px; border: solid var(--navy); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .15s; } .fold.open .fk::after { transform: translateY(4px) rotate(225deg); }
@@ -510,7 +510,7 @@
   #told.on.undo { pointer-events: auto; padding-right: 6px; } #told button { flex: none; min-height: 34px; border-color: #fff; border-radius: 999px; background: #fff; color: var(--green); padding: 5px 14px; }
   #pend:not([hidden]) ~ #told { bottom: 76px; }
   /* one choice of a few, as cards */
-  .pick { display: grid; gap: 8px; } .pick .opt { position: relative; display: grid; grid-template-columns: 22px minmax(0, 1fr); column-gap: 12px; align-items: start; padding: 13px 14px; border: 1px solid var(--edge); border-radius: 10px; background: #fff; color: var(--ink); cursor: pointer; }
+  .pick { display: grid; gap: 8px; } .pick .opt { position: relative; display: grid; grid-template-columns: 22px minmax(0, 1fr); column-gap: 12px; align-items: start; align-content: start; padding: 13px 14px; border: 1px solid var(--edge); border-radius: 10px; background: #fff; color: var(--ink); cursor: pointer; }
   .pick .opt input { grid-row: 1 / span 2; width: 20px; height: 20px; margin: 1px 0 0; padding: 0; accent-color: var(--navy); } .pick .opt b { font: 600 15px/1.4 var(--sans); color: var(--navy); } .pick .opt span { grid-column: 2; font: 400 var(--t-help)/1.5 var(--sans); color: var(--grey); }
   .pick .opt:hover { border-color: var(--navy); } .pick .opt:has(input:checked) { border-color: var(--navy); background: var(--teal-wash); box-shadow: inset 0 0 0 1px var(--navy); }
   .pick .opt.mix { border-style: dashed; cursor: default; }
@@ -600,6 +600,17 @@
   main .tools input:not([type=file]), main .tools select, main .q { font-family: var(--sans); letter-spacing: 0; }
   main .check.end { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); color: #A3160E; }
   main select { font-family: var(--sans) !important; letter-spacing: 0; }
+  /* room between neighbours, and one look for headings, links and commands */
+  main > ol:has(+ section), main > table:has(+ section) { margin-bottom: 14px !important; }
+  main > .acts { display: flex; flex-wrap: wrap; align-items: center; } main > .acts:has(+ table) { margin-bottom: 12px; } td > a + button { margin-left: 8px; }
+  main > h3 { margin: 22px 0 10px; font: 600 var(--t-head)/1.35 var(--mono); letter-spacing: .06em; color: var(--navy); }
+  .insights { border: 1px solid var(--line); border-radius: 12px; } main :not(.filters) > a:not([class]) { color: #0B62B0; }
+  main .ed label > small { font-size: var(--t-help); }
+  /* a line of the site already shows in grey in its own box: its words above only once it is changed, or when the box is too short for them */
+  label:has(> .was) { position: relative; display: block; margin-bottom: 8px; } label:has(> input:placeholder-shown) > .was.s1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  @media (min-width: 900px) { label:has(> input:placeholder-shown) > .was.s2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
+  .cmd { display: block; margin: 6px 0 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); font: 400 12.5px/1.5 var(--mono); overflow-wrap: anywhere; }
+  @media (min-width: 900px) { .wants { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); } }
 </style>
 </head>
 <body>
