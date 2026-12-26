@@ -381,7 +381,10 @@
   .wks .acts { margin: 0 0 8px; } .wk.n { min-width: 36px; padding: 8px 0; } .wk[aria-current] { background: var(--navy); border-color: var(--navy); color: #fff; }
   #told { position: fixed; z-index: 45; left: 50%; bottom: 20px; transform: translate(-50%, 20px); padding: 10px 18px; border-radius: 999px; background: #0B7A5C; color: #fff; font: 600 11px var(--mono); letter-spacing: .14em; opacity: 0; pointer-events: none; transition: opacity .15s, transform .15s; }
   #told.on { opacity: 1; transform: translate(-50%, 0); } #told.bad { background: var(--red); bottom: 70px; }
+  .hud .free { grid-template-columns: 220px minmax(0, 1fr) auto; } .hud .act b { white-space: nowrap; }
+  @media (min-width: 900px) { #quick2 { display: none !important; } }
   @media (max-width: 899px) {
+    .hud .free { grid-template-columns: minmax(0, 1fr) auto; }
     #quick { display: none !important; }
     #told { bottom: calc(80px + env(safe-area-inset-bottom)); } #told.bad { bottom: calc(126px + env(safe-area-inset-bottom)); }
     .jobs { grid-template-columns: 1fr 1fr; gap: 8px; } .jobs button { min-height: 86px; padding: 12px; }
