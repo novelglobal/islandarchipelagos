@@ -1063,7 +1063,7 @@
       const live = await fetch('/api/posts', { cache: 'no-store' }).then(r => r.json()).then(x => (x.posts || []).some(q => q.slug === j.slug)).catch(() => false);
       note.textContent = live ? `Published. Live at /blog.html#${j.slug}` : 'Saved, but not yet listed for everyone. Press PUBLISH again.'; return j;
     };
-    main.replaceChildren(el('form', { class: 'ed', onsubmit: e => e.preventDefault() },
+    main.replaceChildren(el('h2', { text: x.status === 'published' ? 'A published post' : id ? 'A draft' : 'New post' }), el('form', { class: 'ed', onsubmit: e => e.preventDefault() },
       el('label', {}, 'Title', title), el('div', { class: 'two' }, el('label', {}, 'Topic', cat, dl), el('label', {}, 'Date', day)),
       el('label', {}, 'Summary', sum), el('label', {}, 'Words', body), el('label', {}, 'Links', links),
       el('label', {}, 'Cover', cv, pick),
