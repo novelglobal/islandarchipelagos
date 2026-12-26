@@ -104,13 +104,16 @@
     g.restore();
   }
   /* one loop for every spinner on the page: the bell holds its place and breathes, the outer thread grows, holds, fades, again */
-  var SPIN = [], LAST = 0, RUN = 7, HOLD = 2.5, FADE = 1.2;
+  var SPIN = [], LAST = 0, GO = 0, RUN = 7, HOLD = 2.5, FADE = 1.2;
+  /* drawn only while one is on the screen: scrolled away, the loop stops and the phone rests */
+  var inView = 'IntersectionObserver' in window ? new IntersectionObserver(function (es) { es.forEach(function (e) { SPIN.forEach(function (o) { if (o.cv === e.target) o.off = !e.isIntersecting; }); }); go(); }) : null;
+  function go() { if (!GO && SPIN.some(function (o) { return !o.off; })) { LAST = 0; GO = requestAnimationFrame(frame); } }
   function spinner(host) { var cv = D.createElement('canvas'); cv.className = 'spin'; cv.setAttribute('aria-hidden', 'true'); host.appendChild(cv);
-    SPIN.push({ cv: cv, t0: performance.now() / 1000, J: { x: BELL[0], y: BELL[1], a: -Math.PI / 2, ph: Math.random(), p: 0, vx: 0, vy: 0, s: 1.1, tips: TIPS } }); if (SPIN.length === 1) requestAnimationFrame(frame); }
-  function frame(ms) { var now = ms / 1000, dt = Math.min(0.05, LAST ? now - LAST : 0.016); LAST = now;
-    SPIN = SPIN.filter(function (o) { return o.cv.isConnected; }); if (!SPIN.length) { LAST = 0; return; }
+    SPIN.push({ cv: cv, t0: performance.now() / 1000, J: { x: BELL[0], y: BELL[1], a: -Math.PI / 2, ph: Math.random(), p: 0, vx: 0, vy: 0, s: 1.1, tips: TIPS } }); if (inView) inView.observe(cv); go(); }
+  function frame(ms) { GO = 0; var now = ms / 1000, dt = Math.min(0.05, LAST ? now - LAST : 0.016); LAST = now;
+    SPIN = SPIN.filter(function (o) { return o.cv.isConnected; });
     var cs = getComputedStyle(H), inkC = rgb(cs.getPropertyValue('--ink')), acc = cs.getPropertyValue('--acc').trim() || '#E07A57', paper = cs.getPropertyValue('--card').trim() || '#FBFAF7';
-    SPIN.forEach(function (o) { var cv = o.cv, W = cv.clientWidth, Hh = cv.clientHeight; if (!W || !Hh) return; var dpr = Math.min(2, window.devicePixelRatio || 1);
+    SPIN.forEach(function (o) { if (o.off) return; var cv = o.cv, W = cv.clientWidth, Hh = cv.clientHeight; if (!W || !Hh) return; var dpr = Math.min(2, window.devicePixelRatio || 1);
       if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(Hh * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(Hh * dpr); }
       var k = Math.min(W / 200, Hh / 150), ox = (W - 200 * k) / 2, oy = (Hh - 150 * k) / 2, g = cv.getContext('2d');
       g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, Hh); g.setTransform(dpr * k, 0, 0, dpr * k, dpr * ox, dpr * oy);
@@ -118,7 +121,7 @@
       g.globalAlpha = Math.max(0, al); g.strokeStyle = acc; g.lineWidth = .8; g.lineCap = 'round'; g.lineJoin = 'round'; trace(g, GROW.slice(0, n + 1)); g.stroke(); g.globalAlpha = 1;
       var J = o.J; J.ph += dt / 3.2; var c = J.ph % 1; J.p = c < 0.28 ? Math.sin(c / 0.28 * Math.PI / 2) : Math.cos((c - 0.28) / 0.72 * Math.PI / 2);
       drawJelly(g, J, now, inkC, paper); });
-    requestAnimationFrame(frame); }
+    GO = SPIN.some(function (o) { return !o.off; }) ? requestAnimationFrame(frame) : 0; }
 
   var SKETCH = { basket: one, rope: two, web: three };
 
@@ -237,7 +240,7 @@
       if (t === 'power') { var a = Array.isArray(GB.power) ? GB.power.slice() : [], i = a.indexOf(n); if (i >= 0) a.splice(i, 1); else a.push(n); GB.power = a.slice(0, 6); }
       else GB[t] = GB[t] === n ? null : n;
       gs.set('da.ghost.build', GB); p.classList.toggle('took', took(t, n)); p.setAttribute('aria-pressed', String(took(t, n))); tray(); return; }
-    if (e.target.closest('[data-gup]')) { $('.ghost').scrollIntoView({ behavior: 'smooth', block: 'center' }); var i0 = $('[data-gkey] input'); if (i0) i0.focus({ preventScroll: true }); return; }
+    if (e.target.closest('[data-gup]')) { $('div.ghost').scrollIntoView({ behavior: 'smooth', block: 'center' }); var i0 = $('[data-gkey] input'); if (i0) i0.focus({ preventScroll: true }); return; }
     if (e.target.closest('[data-gopen]')) { twinGo(); return; }
     var st = e.target.closest('[data-gstart]'); if (st) { var box = st.closest('[data-gkey]'), nm = ($('input', box).value || '').trim(), sy = $('[data-gsay]', box);
       st.disabled = true; sy.textContent = '· · ·';

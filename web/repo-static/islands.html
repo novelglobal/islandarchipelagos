@@ -61,6 +61,7 @@
   .n { grid-row: 1 / 3; align-self: start; padding-top: 2px; font: 600 11px/1 var(--mono); color: var(--dim); font-variant-numeric: tabular-nums; }
   .nm { min-width: 0; } .nm b { display: block; font: 700 15px/1.15 'Helvetica Neue', Helvetica, Arial, sans-serif; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .nm span { display: block; margin-top: 3px; font: 500 10px/1.2 var(--mono); letter-spacing: .08em; color: var(--dim); text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  li.pick .nm b, li.pick .nm .ln { white-space: normal; overflow-wrap: anywhere; }   /* picked, a long name is read whole */
   .nm span em { font-style: normal; color: var(--on); } li.shut .nm span em { color: var(--dim); } li.shut .nm b, li.shut .n { opacity: .55; }
   .d { font: 600 12px/1 var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; display: flex; align-items: center; gap: 4px; justify-self: end; }
   .d svg { width: 13px; height: 13px; fill: none; stroke: var(--sun); stroke-width: 2.6; stroke-linecap: square; transition: transform .3s; } .d i { font-style: normal; color: var(--faint); }
@@ -92,11 +93,12 @@
   .none { margin: 30px 2px; text-align: center; font: 600 11px/1.4 var(--mono); letter-spacing: .1em; color: var(--dim); }
   .none a { display: block; width: max-content; margin: 16px auto 0; padding: 10px 16px; border: 1.5px dashed var(--ink); color: var(--ink); text-decoration: none; letter-spacing: .16em; } .none a:active { transform: translate(2px, 2px); }
   @media (prefers-reduced-motion: reduce) { .live .dot, li.flash, .scope .sw, .scope .isl.pick .ring, .scope.here .me { animation: none; } }
+  /* easier to press: the touch, not the look */ .loc::before { content: ''; position: absolute; inset: -8px -4px; }
 </style></head>
 <body><main>
   <div class="bar">
     <a class="bk" id="bk" href="/" title="Back" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
-    <h1><svg viewBox="0 0 237 112" aria-hidden="true"><rect class="s" x="10" y="10" width="92" height="92"/><circle class="c" cx="178" cy="56" r="46"/></svg>ISLANDS</h1>
+    <h1><svg viewBox="0 0 237 112" aria-hidden="true"><rect class="s" x="10" y="10" width="92" height="92"/><circle class="c" cx="178" cy="56" r="46"/></svg><span data-t="ISLANDS">ISLANDS</span></h1>
     <p class="live stale" id="live" aria-live="polite"><i class="dot" aria-hidden="true"></i><span id="tally"></span></p>
   </div>
   <div class="scope lost" id="scope">
@@ -111,13 +113,13 @@
       </g>
       <circle class="me" cx="150" cy="150" r="4"/>
     </svg>
-    <button type="button" class="loc" id="loc" title="Where you stand, to point the way: it never leaves this phone">LOCATE</button>
+    <button type="button" class="loc" id="loc" title="Where you stand, to point the way: it never leaves this phone" data-t="LOCATE">LOCATE</button>
   </div>
   <p class="why" id="why" hidden></p>
   <p class="read" id="read" aria-live="polite"></p>
   <ol id="list"></ol>
-  <button type="button" class="all" id="all" hidden>ALL</button>
-  <p class="none" id="none" hidden>NONE YET<a href="archipelagos?ghost=1#hardware" title="No island near you yet: build a ghost one, pick its parts, print on its twin">GHOST</a></p>
+  <button type="button" class="all" id="all" data-t="ALL" hidden>ALL</button>
+  <p class="none" id="none" hidden><span data-t="NONE YET">NONE YET</span><a href="archipelagos?ghost=1#hardware" title="No island near you yet: build a ghost one, pick its parts, print on its twin" data-t="GHOST">GHOST</a></p>
 </main>
 <script src="islands.js"></script>
 </body></html>

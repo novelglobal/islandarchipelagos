@@ -458,7 +458,7 @@ function pdfOf(jpeg, w, h) {
 async function boardOut(kind) {
   const pic = await boardPicture(); if (!pic) { tick(600); return null; } const b = BOARDS.find(x => x.id === boardId) || { n: 'board' }; const name = `${b.n.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${isoDay(new Date())}`;
   if (kind === 'pdf') { const url = pic.toDataURL('image/jpeg', 0.9); const bin = atob(url.split(',')[1]); const jpeg = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) jpeg[i] = bin.charCodeAt(i); const blob = pdfOf(jpeg, pic.width, pic.height); download(`${name}.pdf`, blob); tick(1800); return blob; }
-  const a = document.createElement('a'); a.href = pic.toDataURL('image/png'); a.download = `${name}.png`; a.click(); tick(1800); return pic;
+  const a = document.createElement('a'); a.href = pic.toDataURL('image/png'); a.download = `${name}.png`; a.target = '_blank'; a.rel = 'noopener'; a.click(); tick(1800); return pic;
 }
 /* an image from this device, made smaller first: chosen, pasted (a screenshot, a picture copied anywhere) or dropped on */
 $('#board').addEventListener('change', e => { const fl = e.target.files && e.target.files[0]; if (!fl || e.target.id !== 'board-file') return; boardImageIn(fl); e.target.value = ''; });

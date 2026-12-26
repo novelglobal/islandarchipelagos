@@ -1,6 +1,16 @@
 /* a link that leaves novel.global asks first, then opens in a tab of its own */
 (function () {
   if (window.__leave) return; window.__leave = 1;
+  /* a print sent from any page. The number it goes under is kept until an answer comes (an hour, a reload included): the same print sent again
+     after its answer was lost goes under the same number, and the site prints it once */
+  window.NGSEND = function (body, opt) {
+    var t = body.dest + '|' + body.escpos, h = t.length, g = 5381, was = null, i; for (i = 0; i < t.length; i++) { h = (h * 31 + t.charCodeAt(i)) | 0; g = (g * 33 ^ t.charCodeAt(i)) | 0; } h = (h >>> 0).toString(36) + (g >>> 0).toString(36);
+    var get = function () { try { var l = JSON.parse(localStorage.getItem('da.sent.lost') || '[]'); return Array.isArray(l) ? l.filter(function (x) { return x && Date.now() - x.at < 36e5; }) : []; } catch (e) { return []; } };
+    var put = function (l) { try { localStorage.setItem('da.sent.lost', JSON.stringify(l.slice(-12))); } catch (e) { /* this try only */ } }, rest = function () { return get().filter(function (x) { return x.h !== h; }); };
+    was = get().filter(function (x) { return x.h === h; })[0]; body.once = was ? was.n : Array.from(crypto.getRandomValues(new Uint8Array(12)), function (n) { return (n + 256).toString(16).slice(1); }).join('');
+    put(rest().concat([{ h: h, n: body.once, at: Date.now() }]));
+    return fetch('/api/stories', Object.assign({ method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }, opt || {})).then(function (r) { if (r.status < 500) put(rest()); return r; });
+  };
   var D = document, OWN = /(^|\.)novel\.global$|^localhost$|^127\.0\.0\.1$|\.workers\.dev$|\.pages\.dev$/;
   var css = '#lv-ask{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;background:rgba(8,10,12,.42);padding:16px}' +
     '#lv-ask>div{width:min(320px,100%);padding:18px 18px 14px;border-radius:12px;background:#F4F1E8;color:#0B0B0B;box-shadow:0 22px 48px -18px rgba(0,0,0,.6);font:500 12px/1.4 "IBM Plex Mono",ui-monospace,Menlo,monospace;letter-spacing:.06em}' +

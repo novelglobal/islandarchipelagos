@@ -23,7 +23,9 @@
     k.fit = function (s, x, y, wt, px, max, fam, al) { g.font = wt + ' ' + px + 'px ' + fam; while (px > 12 && g.measureText(s).width > max) { px--; g.font = wt + ' ' + px + 'px ' + fam; } return k.txt(s, x, y, g.font, al); };
     k.box = function (x, y, w, h) { g.fillStyle = '#000'; g.fillRect(x, y, w, h); };
     k.wrap = function (s, x, y, font, max, lh) { g.font = font; var words = String(s).split(/\s+/), line = '', n = 0;
-      words.forEach(function (w) { var t = line ? line + ' ' + w : w; if (g.measureText(t).width > max && line) { k.txt(line, x, y + n * lh, font); n++; line = w; } else line = t; });
+      words.forEach(function (w) { var t = line ? line + ' ' + w : w; if (g.measureText(t).width > max && line) { k.txt(line, x, y + n * lh, font); n++; line = w; } else line = t;
+        /* a word longer than the line (writing with no spaces, a long link) goes on under itself, never off the paper */
+        while (line === w && w.length > 10 && g.measureText(w).width > max) { var c = Math.max(1, Math.floor(w.length * max / g.measureText(w).width)); while (c > 1 && g.measureText(w.slice(0, c)).width > max) c--; k.txt(w.slice(0, c), x, y + n * lh, font); n++; line = w = w.slice(c); } });
       if (line) { k.txt(line, x, y + n * lh, font); n++; } return n * lh; };
     k.chip = function (s, xr, y) { g.font = '600 19px ' + MONO; var w = g.measureText(s).width + 14; k.box(xr - w, y - 19, w, 26); g.fillStyle = '#fff'; g.textAlign = 'left'; g.fillText(s, xr - w + 7, y); return w; };
     k.dots = function (x, y, w, h) { g.fillStyle = '#000'; for (var py = y; py < y + h; py++) for (var px = x; px < x + w; px++) if ((px + py) % 2 === 0) g.fillRect(px, py, 1, 1); };
@@ -179,7 +181,10 @@
       y += 4; k.box(M, y, W - 2 * M, 3);
       return k.foot(y, 'https://novel.global/x#' + s.id, '', d.own ? 'ADDED BY A READER' : 'PROJECT GUTENBERG · PUBLIC DOMAIN');
     },
-    tall: 6400
+    /* room for every line: a page of verse or talk is many short lines */
+    tall: function (d, o) { var z = BOOK_SZ[o.sz == null ? 1 : o.sz]; return Math.max(6400, String(d.text || '').split(/\n\n+/).reduce(function (a, p) { return a + Math.ceil(p.length * z[0] / 500 + 1) * z[1] + 10; }, 1200)); },
+    /* no answer and nothing of the shelf's kept here: the reader's own books still open */
+    away: function (s, o, e) { if (o.srv) throw e; return MINE.all(s.shelf || 'all').then(function (l) { if (!l.length) throw e; o.srv = { n: 0, all: [] }; o.b = l.length; o.p = 0; return ownPage(s, o); }); }
   };
 
   /* ───────── books a reader adds: read in the phone, kept on it (IndexedDB), paged and printed like the shelf's.
@@ -192,9 +197,11 @@
     db: null,
     open: function () { if (!MINE.db) MINE.db = new Promise(function (ok, no) { try { var q = indexedDB.open('da-books', 1); q.onupgradeneeded = function () { q.result.createObjectStore('b', { keyPath: 'id' }); }; q.onsuccess = function () { ok(q.result); }; q.onerror = function () { no(q.error); }; } catch (e) { no(e); } }); return MINE.db; },
     tx: function (mode, fn) { return MINE.open().then(function (db) { return new Promise(function (ok, no) { var t = db.transaction('b', mode), r = fn(t.objectStore('b')); t.oncomplete = function () { ok(r && r.result); }; t.onerror = function () { no(t.error); }; }); }); },
-    all: function (sh) { return MINE.tx('readonly', function (st) { return st.getAll(); }).then(function (l) { return (l || []).filter(function (b) { return b.shelf === sh; }).sort(function (a, b) { return a.when - b.when; }); }, function () { return []; }); },
-    put: function (b) { return MINE.tx('readwrite', function (st) { return st.put(b); }).catch(function () { /* none */ }); },
-    drop: function (id) { return MINE.tx('readwrite', function (st) { return st.delete(id); }); }
+    /* read once a visit: a whole book is large, and a page turned should not wait for it */
+    l: null,
+    all: function (sh) { return (MINE.l ? Promise.resolve(MINE.l) : MINE.tx('readonly', function (st) { return st.getAll(); }).then(function (l) { return (MINE.l = l || []); })).then(function (l) { return l.filter(function (b) { return b.shelf === sh; }).sort(function (a, b) { return a.when - b.when; }); }, function () { return []; }); },
+    put: function (b) { MINE.l = null; return MINE.tx('readwrite', function (st) { return st.put(b); }).catch(function () { /* none */ }); },
+    drop: function (id) { MINE.l = null; return MINE.tx('readwrite', function (st) { return st.delete(id); }); }
   };
   /* a zip read in place: the central directory, each file inflated by the browser itself */
   function unzip(buf) {
@@ -205,14 +212,24 @@
       var nl = dv.getUint16(p + 28, true); F[td.decode(u8.subarray(p + 46, p + 46 + nl))] = { m: dv.getUint16(p + 10, true), cs: dv.getUint32(p + 20, true), lo: dv.getUint32(p + 42, true) };
       p += 46 + nl + dv.getUint16(p + 30, true) + dv.getUint16(p + 32, true); }
     return {
+      has: function (re) { return Object.keys(F).filter(function (n) { return re.test(n); })[0]; },
       path: function (dir, href) { try { return decodeURIComponent(new URL(href.split('#')[0], 'http://z/' + encodeURI(dir)).pathname.slice(1)); } catch (x) { return dir + href; } },
       text: function (name) { var f = F[name]; if (!f) return Promise.resolve(''); var s0 = f.lo + 30 + dv.getUint16(f.lo + 26, true) + dv.getUint16(f.lo + 28, true), d = u8.subarray(s0, s0 + f.cs);
-        if (f.m === 0) return Promise.resolve(td.decode(d)); if (f.m !== 8 || !window.DecompressionStream) return Promise.reject(new Error('zip'));
-        return new Response(new Blob([d]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text(); }
+        if (f.m === 0) return Promise.resolve(lettersOf(d)); if (f.m !== 8 || !window.DecompressionStream) return Promise.reject(new Error('zip'));
+        return new Response(new Blob([d]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer().then(function (b) { return lettersOf(new Uint8Array(b)); }); }
     };
   }
+  /* a file's words as it was saved: UTF-8, UTF-16 by its mark, else the page its own first line names, else the old Windows one. A picture,
+     a PDF or an old Word file holds no words here, and is said to be UNREAD */
+  function lettersOf(u) { var dec = function (e, f) { return new TextDecoder(e, { fatal: !!f }).decode(u); }, top = '', i;
+    if (u[0] === 0xFF && u[1] === 0xFE) return dec('utf-16le'); if (u[0] === 0xFE && u[1] === 0xFF) return dec('utf-16be');
+    for (i = 0; i < Math.min(u.length, 1500); i++) top += String.fromCharCode(u[i]); if (/\0/.test(top) || /^(%PDF|\{\\rtf)/.test(top)) throw new Error('unread');
+    try { return dec('utf-8', true); } catch (e) { var m = /(?:encoding|charset)\s*=\s*["']?\s*([\w-]+)/i.exec(top); try { return dec(m ? m[1] : 'windows-1252'); } catch (e2) { return dec('windows-1252'); } } }
   var xmlOf = function (t) { return new DOMParser().parseFromString(t || '<x/>', 'application/xml'); };
   var tagsOf = function (d, n) { return d.getElementsByTagNameNS('*', n); };
+  /* a paragraph's words in order, a line break or a tab between two of them a space */
+  var flat = function (n, only) { var o = ''; [].forEach.call(n.childNodes, function (c) { if (c.nodeType === 3 || c.nodeType === 4) { if (!only || only === n.localName) o += c.data; } else if (/^(br|cr|tab|s|line-break)$/.test(c.localName || '')) o += ' '; else if (c.nodeType === 1) o += flat(c, only); }); return o; };
+  var tidy = function (t) { return t.replace(/\s+/g, ' ').trim(); };
   var one = function (d, n) { var x = tagsOf(d, n)[0]; return x ? x.textContent.replace(/\s+/g, ' ').trim() : ''; };
   var paraSplit = function (t) { return String(t).replace(/\r/g, '').split(/\n\s*\n/).map(function (p) { return p.replace(/\s+/g, ' ').replace(/--/g, '\u2014').trim(); }).filter(Boolean); };
   /* any page of html: one paragraph a block */
@@ -224,30 +241,36 @@
   function readBook(f) {
     var ext = ((f.name || '').toLowerCase().match(/\.([a-z0-9]+)$/) || [])[1] || '', base = String(f.name || 'BOOK').replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ');
     var out = function (t, a, P) { return { title: String(t || base).slice(0, 80), author: String(a || '').slice(0, 60), paras: P || [] }; };
-    if (ext === 'epub' || ext === 'docx' || ext === 'odt') return f.arrayBuffer().then(function (buf) { var z = unzip(buf);
+    return f.arrayBuffer().then(function (buf) { var u8 = new Uint8Array(buf), z;
+      if (u8[0] !== 0x50 || u8[1] !== 0x4B) { if (/^(epub|docx|odt)$/.test(ext)) throw new Error('zip'); return page(lettersOf(u8)); }
+      /* what it is by what is in it, whatever its name says */
+      z = unzip(buf); ext = z.has(/^word\/document\.xml$/) ? 'docx' : z.has(/^META-INF\/container\.xml$/) ? 'epub' : z.has(/^content\.xml$/) ? 'odt' : z.has(/\.fb2$/i) ? 'fb2' : ''; if (!ext) throw new Error('zip'); if (ext === 'fb2') return z.text(z.has(/\.fb2$/i)).then(page);
       if (ext === 'docx') return Promise.all([z.text('word/document.xml'), z.text('docProps/core.xml')]).then(function (r) { var d = xmlOf(r[0]), c = xmlOf(r[1]);
-        return out(one(c, 'title'), one(c, 'creator'), [].map.call(tagsOf(d, 'p'), function (p) { return [].map.call(tagsOf(p, 't'), function (x) { return x.textContent; }).join('').replace(/\s+/g, ' ').trim(); }).filter(Boolean)); });
+        return out(one(c, 'title'), one(c, 'creator'), [].map.call(tagsOf(d, 'p'), function (p) { return tidy(flat(p, 't')); }).filter(Boolean)); });
       if (ext === 'odt') return Promise.all([z.text('content.xml'), z.text('meta.xml')]).then(function (r) { var d = xmlOf(r[0]), m = xmlOf(r[1]);
-        return out(one(m, 'title'), one(m, 'initial-creator') || one(m, 'creator'), [].filter.call(tagsOf(d, '*'), function (x) { return (x.localName === 'p' || x.localName === 'h') && /opendocument/.test(x.namespaceURI || ''); }).map(function (x) { return x.textContent.replace(/\s+/g, ' ').trim(); }).filter(Boolean)); });
+        return out(one(m, 'title'), one(m, 'initial-creator') || one(m, 'creator'), [].filter.call(tagsOf(d, '*'), function (x) { return (x.localName === 'p' || x.localName === 'h') && /opendocument/.test(x.namespaceURI || ''); }).map(function (x) { return tidy(flat(x)); }).filter(Boolean)); });
       return z.text('META-INF/container.xml').then(function (c) { var rf = tagsOf(xmlOf(c), 'rootfile')[0], op = rf && rf.getAttribute('full-path'); if (!op) throw new Error('epub');
         return z.text(op).then(function (o) { var od = xmlOf(o), man = {}, dir = op.lastIndexOf('/') >= 0 ? op.slice(0, op.lastIndexOf('/') + 1) : '';
           [].forEach.call(tagsOf(od, 'item'), function (it) { man[it.getAttribute('id')] = it.getAttribute('href'); });
           var sp = [].map.call(tagsOf(od, 'itemref'), function (r) { return man[r.getAttribute('idref')]; }).filter(Boolean).map(function (h) { return z.path(dir, h); });
-          var body = sp.filter(function (q) { return !/(cover|toc|nav|copyright|colophon|titlepage|halftitle|dedication|contents|imprint)/i.test(q.split('/').pop()); });
+          var body = sp.filter(function (q) { return !/(^|[^a-z])((book|front|back)?cover|toc|nav|copyright|colophon|half[-_ ]?title|title(?=[-_ ]?page)|dedication|contents|imprint)([-_ ]?page)?([^a-z]|$)/i.test(q.split('/').pop()); });
           return Promise.all((body.length ? body : sp).map(z.text)).then(function (hs) { var P = []; hs.forEach(function (h) { P = P.concat(htmlParas(h)); }); return out(one(od, 'title'), one(od, 'creator'), P); }); }); }); });
-    return f.text().then(function (t) {
-      if (ext === 'fb2') { var d = xmlOf(t), ti = tagsOf(d, 'title-info')[0] || d; return out(one(ti, 'book-title'), [one(ti, 'first-name'), one(ti, 'last-name')].filter(Boolean).join(' '), [].map.call(tagsOf(d, 'p'), function (p) { return p.textContent.replace(/\s+/g, ' ').trim(); }).filter(Boolean)); }
+    function page(t) {
+      if (ext === 'fb2' || /<FictionBook[\s>]/.test(t.slice(0, 1500))) { var d = xmlOf(t), ti = tagsOf(d, 'title-info')[0] || d; return out(one(ti, 'book-title'), [one(ti, 'first-name'), one(ti, 'last-name')].filter(Boolean).join(' '), [].filter.call(tagsOf(d, '*'), function (x) { return /^(p|v|subtitle|text-author)$/.test(x.localName); }).map(function (p) { return tidy(p.textContent); }).filter(Boolean)); }
       if (/^(html?|xhtml)$/.test(ext) || /^\s*<(!doctype|html)/i.test(t)) { var h = new DOMParser().parseFromString(t, 'text/html'); return out(h.title, '', htmlParas(t)); }
       var a = t.indexOf('*** START'), b = t.indexOf('*** END'); if (a >= 0 && b > a) t = t.slice(t.indexOf('\n', a) + 1, b);
       if (ext === 'md' || ext === 'markdown') t = t.replace(/^\s{0,3}(#{1,6}|>|[-*+]|\d+\.)\s+/gm, '').replace(/[*_`]{1,3}([^*_`]+)[*_`]{1,3}/g, '$1').replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1');
-      return out('', '', paraSplit(t)); });
+      return out('', '', paraSplit(t)); }
   }
   /* where the story starts: the first long paragraph, with a short heading or two before it */
   function startAt(P) { var s = P.findIndex(function (p) { return p.length >= 300; }); if (s < 0) return 0; for (var k = 0; s > 0 && k < 2 && P[s - 1].length < 70; k++) s--; return s; }
   function pagesOf(P, max) { var pg = [], cur = '', from = 0, push = function () { if (cur) pg.push({ t: cur, from: from }); cur = ''; };
-    P.forEach(function (p, i) { var bits = p.length <= max ? [p] : p.split(/(?<=[.;:!?])\s+/).reduce(function (a, x) { var l = a.length - 1; if (l >= 0 && a[l].length + x.length < max * 0.8) a[l] += ' ' + x; else a.push(x.slice(0, max)); return a; }, []);
+    P.forEach(function (p, i) { var bits = p.length <= max ? [p] : p.split(/(?<=[.;:!?])\s+/).reduce(function (a, x) { var l = a.length - 1; if (l >= 0 && a[l].length + x.length < max * 0.8) a[l] += ' ' + x; else { while (x.length > max) { var c = x.lastIndexOf(' ', max); if (c < max / 2) c = max; a.push(x.slice(0, c)); x = x.slice(c).trim(); } if (x) a.push(x); } return a; }, []);
       bits.forEach(function (x) { if (cur && cur.length + x.length > max) push(); if (!cur) from = i; cur = cur ? cur + '\n\n' + x : x; }); });
     push(); return pg; }
+  /* a book cut into pages once, not at each turn; where its reader is kept apart from it, in a line */
+  var CUTS = {}, cutsOf = function (b, max) { if (CUTS.id !== b.id || CUTS.max !== max) CUTS = { id: b.id, max: max, pg: pagesOf(b.paras, max) }; return CUTS.pg; };
+  var ATS = function () { try { return JSON.parse(localStorage.getItem('da.book.at') || '{}') || {}; } catch (e) { return {}; } };
   function bookLists(d, s, o, l) {
     var n = o.srv ? o.srv.n : 0; d.all = (o.srv ? o.srv.all : []).concat(l.map(function (b) { return 'ADDED · ' + b.title; })).concat(['+ ADD A BOOK']).concat(d.own ? ['× TAKE IT OFF'] : []);
     d.books = n + l.length; o.addAt = n + l.length + 1; o.dropAt = d.own ? o.addAt + 1 : 0; o.p = d.p;
@@ -268,9 +291,9 @@
     want.slice(0, 3).forEach(function (w, i) { setTimeout(function () { api(book.feed(s, { b: w[0], p: w[1], len: n })).then(function (x) { x.len = n; pageKeep(s, x); }, function () {}); }, 600 + i * 900); }); }
   function ownPage(s, o) { var sh = s.shelf || 'all'; if (!o.srv || (o.b || 1) <= o.srv.n) return null;
     return MINE.all(sh).then(function (l) { var bk = l[(o.b || 1) - o.srv.n - 1]; if (!bk) { o.b = 1; o.p = 1; return api(book.feed(s, o)).then(function (d) { return bookLists(d, s, o, l); }); }
-      var pg = pagesOf(bk.paras, Math.min(BOOK_SZ[o.sz == null ? 1 : o.sz][3], BOOK_LEN[o.len == null ? 2 : o.len][1])), n = pg.length || 1, at = bk.at != null ? bk.at : bk.at0 || 0, p = o.p ? Math.max(1, Math.min(n, o.p)) : 1;
+      var pg = cutsOf(bk, Math.min(BOOK_SZ[o.sz == null ? 1 : o.sz][3], BOOK_LEN[o.len == null ? 2 : o.len][1])), n = pg.length || 1, ats = ATS(), at = ats[bk.id] != null ? ats[bk.id] : bk.at != null ? bk.at : bk.at0 || 0, p = o.p ? Math.max(1, Math.min(n, o.p)) : 1;
       if (!o.p) for (var i = 0; i < pg.length; i++) if (pg[i].from <= at) p = i + 1;
-      var cur = pg[p - 1] || { t: '', from: 0 }; if (bk.at !== cur.from) { bk.at = cur.from; MINE.put(bk); }
+      var cur = pg[p - 1] || { t: '', from: 0 }; if (ats[bk.id] !== cur.from) { ats[bk.id] = cur.from; try { localStorage.setItem('da.book.at', JSON.stringify(ats)); } catch (e) { /* this visit */ } }
       return bookLists({ own: 1, b: o.b, title: bk.title, author: bk.author, year: '', p: p, of: n, text: cur.t, plist: pg.map(function (x, k) { return 'PAGE ' + (k + 1) + ' · ' + x.t.slice(0, 44); }) }, s, o, l); }); }
   var BFI = null;
   function addBook(s, o) { var st = document.querySelector('#st');
@@ -278,8 +301,8 @@
       BFI.addEventListener('change', function () { var f = BFI.files && BFI.files[0], c = BFI._cb; BFI.value = ''; if (f && c) c(f); }); }
     BFI._cb = function (f) { if (f.size > 40e6) { st.textContent = 'TOO BIG'; return; } st.textContent = '· · ·';
       readBook(f).then(function (b) { if (!b.paras.length) throw new Error('empty'); b.paras = b.paras.slice(0, 30000); b.id = 'b' + Date.now().toString(36); b.shelf = s.shelf || 'all'; b.at0 = startAt(b.paras); b.when = Date.now();
-        return MINE.put(b).then(function () { return MINE.all(b.shelf); }).then(function (l) { if (!l.some(function (x) { return x.id === b.id; })) throw new Error('kept'); o.b = (o.srv ? o.srv.n : 0) + l.map(function (x) { return x.id; }).indexOf(b.id) + 1; o.p = 0; load(); }); })
-        .catch(function (e) { st.textContent = /kept/.test(e.message) ? 'FULL' : /zip|epub/.test(e.message) ? 'UNREAD' : 'EMPTY'; st.title = 'EPUB, Word, OpenDocument, FB2, HTML, text or Markdown'; picks(); }); };
+        return MINE.put(b).then(function () { return MINE.all(b.shelf); }).then(function (l) { if (!l.some(function (x) { return x.id === b.id; })) throw new Error('kept'); if (!o.srv) o.srv = { n: 0, all: [] }; o.b = (o.srv ? o.srv.n : 0) + l.map(function (x) { return x.id; }).indexOf(b.id) + 1; o.p = 0; load(); }); })
+        .catch(function (e) { st.textContent = /kept/.test(e.message) ? 'FULL' : /empty/.test(e.message) ? 'EMPTY' : 'UNREAD'; st.title = 'EPUB, Word, OpenDocument, FB2, HTML, text or Markdown'; picks(); }); };
     BFI.click(); picks(); }
   function dropBook(s, o) { if (!confirm('Take this book off this phone?')) { picks(); return; } MINE.all(s.shelf || 'all').then(function (l) { var bk = l[(o.b || 1) - (o.srv ? o.srv.n : 0) - 1]; return bk ? MINE.drop(bk.id) : null; }).then(function () { o.b = 1; o.p = 1; load(); }, function () { picks(); }); }
 
@@ -713,7 +736,7 @@
     /* art at the head only when a picture is there: it pushes the paper down, and the sheet grows by as much, so nothing at the foot is lost.
        With ART on and no picture, nothing is drawn; the head is only a place to tap */
     var K = KINDS[kind], hw = W - 48, hh = Math.round(hw * 0.56), top = K.head && ART.head ? 20 + hh + 18 : 0;
-    cv.width = W; cv.height = (K.tall || 4200) + top; var k = kit(cv); k.code = o && o.code; k.hits = HITS = []; PICS = []; k.g.fillStyle = '#fff'; k.g.fillRect(0, 0, W, cv.height);
+    cv.width = W; cv.height = ((typeof K.tall === 'function' ? K.tall(data || {}, o || {}) : K.tall) || 4200) + top; var k = kit(cv); k.code = o && o.code; k.hits = HITS = []; PICS = []; k.g.fillStyle = '#fff'; k.g.fillRect(0, 0, W, cv.height);
     if (top) { panel(k, 'head', 'spots', 24, 20, hw, hh, 5); k.g.save(); k.g.translate(0, top); k.dy = top; } else if (K.head && o && o.art) k.hits.push({ key: 'head', x: 24, y: 0, w: hw, h: 90 });
     var hgt = K.draw(k, data || {}, stack, o || {}); if (top) k.g.restore();
     return oneBit(cv, Math.min(cv.height, hgt + top));
@@ -761,6 +784,7 @@
     var st = $('#st'); S.ready = false; keys(); st.textContent = '· · ·';
     var loc = S.K.local ? S.K.local(S.stack, S.o) : null, got = loc || (S.K.get ? S.K.get(S.stack, S.o) : S.K.feed ? api(S.K.feed(S.stack, S.o)) : Promise.resolve({}));
     if (!loc && S.K.mix) got = got.then(function (d) { return S.K.mix(d, S.stack, S.o); });
+    if (!loc && S.K.away) got = got.catch(function (e) { return S.K.away(S.stack, S.o, e); });
     if (!S.K.get && !S.code) api('/c?for=' + S.stack.id).then(function (j) { S.code = j.code || ''; if (S.ready) paint(); }, function () {});
     var fonts = document.fonts && document.fonts.load ? Promise.all(FONTS.map(function (f) { return document.fonts.load(f); })) : Promise.resolve();
     Promise.all([got, fonts.catch(function () {})]).then(function (r) { S.data = r[0]; if (S.K.get) own(r[0]); paint(); }, function (e) { if (S.K.get) { S.data = {}; paint(); S.ready = false; keys(); } st.textContent = S.K.get && /key|401/.test(e.message) ? 'KEEPERS' : 'OFFLINE'; st.title = S.K.get ? 'For island keepers' : ''; });

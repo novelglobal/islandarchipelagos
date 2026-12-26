@@ -3,10 +3,13 @@
 package main
 
 import (
+	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"fmt"
 	"log"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -125,10 +128,11 @@ func (a *App) pullStep(i int) (time.Duration, string) {
 	if ip := localIP(); ip != "" {
 		q.Set("ip", ip)
 	}
+	base := l.Server + "/api/printers/" + url.PathEscape(l.Printer)
+	a.sayPrinted(i, base, l.Token)
 	if a.paused() {
 		return 30 * time.Second, "" // the site keeps the island's prints waiting until the keeper starts it again
 	}
-	base := l.Server + "/api/printers/" + url.PathEscape(l.Printer)
 	r, err := call("GET", base+"/next?"+q.Encode(), l.Token, nil)
 	if err != nil {
 		log.Printf("no signal: %v", err)
@@ -139,6 +143,10 @@ func (a *App) pullStep(i int) (time.Duration, string) {
 		a.update(func(c *Config) { c.PassKey = pk })
 	}
 	if i == 0 && (r.Status == 200 || r.Status == 204) {
+		a.hearSite(r)
+		if open := r.Open == "1"; r.Open != "" && open != c.Open {
+			a.update(func(c *Config) { c.Open = open })
+		}
 		a.sendUsed(l)
 		a.sendOutbox(l)
 	}
@@ -151,7 +159,11 @@ func (a *App) pullStep(i int) (time.Duration, string) {
 		a.refused[i]++
 		log.Printf("the token was refused by %s for %s (%d)", l.Server, l.Printer, a.refused[i])
 		if a.refused[i] >= 3 {
-			a.update(func(c *Config) { c.setLink(i, Link{Server: l.Server}) })
+			a.update(func(c *Config) {
+				c.setLink(i, Link{Server: l.Server})
+				c.Open = c.Open && i != 0
+			})
+			a.unsaid[i] = nil
 			a.refused[i] = 0
 			a.print(textSlip(c.Name, "NOT PAIRED ANY MORE", strings.ToUpper(hostOf(l.Server)), "A NEW CODE FOLLOWS"))
 		}
@@ -182,6 +194,14 @@ func (a *App) pullStep(i int) (time.Duration, string) {
 		return wait, ""
 	}
 	code := str(r.Body, "code")
+	mark := jobMark(i, job, code, str(r.Body, "escpos"))
+	if slices.Contains(c.Done, mark) {
+		// it came out before, and the word that it did was lost on the way
+		log.Printf("%s printed already", code)
+		a.unsaid[i] = append(a.unsaid[i], job)
+		a.sayPrinted(i, base, l.Token)
+		return time.Second, ""
+	}
 	var perr error
 	if b64 := str(r.Body, "escpos"); b64 != "" {
 		var b []byte
@@ -197,11 +217,41 @@ func (a *App) pullStep(i int) (time.Duration, string) {
 		status, why = "failed", perr.Error()
 		log.Printf("%s not printed: %v", code, perr)
 	} else {
-		a.update(func(c *Config) { c.Printed++ })
+		a.update(func(c *Config) {
+			c.Printed++
+			c.Done = append(c.Done, mark)
+			c.Done = slices.Clone(c.Done[max(0, len(c.Done)-40):])
+		})
 		log.Printf("%s printed", code)
 	}
-	if _, err := call("POST", base+"/jobs/"+url.PathEscape(job), l.Token, map[string]string{"status": status, "error": why}); err != nil {
-		log.Printf("%s: could not say how it went: %v", code, err)
+	if !a.tell(base, l.Token, job, status, why) && status == "printed" {
+		a.unsaid[i] = append(a.unsaid[i], job)
 	}
 	return time.Second, ""
+}
+
+// jobMark: a print as the island remembers it: whose, which, and what is on it, so a site that counts its prints from one again is still printed for
+func jobMark(i int, job, code, escpos string) string {
+	h := sha256.Sum256([]byte(job + "\n" + code + "\n" + escpos))
+	return strconv.Itoa(i) + hex.EncodeToString(h[:8])
+}
+
+// tell says how a print went; false when the site did not take the word (no answer, or an answer that it is in trouble itself)
+func (a *App) tell(base, token, job, status, why string) bool {
+	r, err := call("POST", base+"/jobs/"+url.PathEscape(job), token, map[string]string{"status": status, "error": why})
+	if err != nil {
+		log.Printf("could not say how a print went: %v", err)
+		return false
+	}
+	return r.Status < 500 && r.Status != 429
+}
+
+// sayPrinted: what came out and could not be said is said again, before anything new is asked for
+func (a *App) sayPrinted(i int, base, token string) {
+	for k := 0; k < 10 && len(a.unsaid[i]) > 0; k++ {
+		if !a.tell(base, token, a.unsaid[i][0], "printed", "") {
+			break
+		}
+		a.unsaid[i] = a.unsaid[i][1:]
+	}
 }

@@ -8,12 +8,12 @@ import { fileURLToPath } from 'url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), KEY = 'test-admin-key-not-a-real-one', TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'apart-'));
 const results = []; const check = (name, cond, info = '') => results.push(`${cond ? 'PASS' : 'FAIL'}  ${name}${cond || !info ? '' : ' — ' + info}`);
-for (const [w, pre] of [['live', false], ['stage', true]]) {
+for (const [w, pre] of [['live', false], ['stage', true], ['old', false]]) {
   const d = path.join(TMP, w); fs.mkdirSync(path.join(d, 'dist'), { recursive: true }); fs.writeFileSync(path.join(d, 'dist', 'index.html'), '<!doctype html><title>x</title>');
   fs.cpSync(path.join(ROOT, 'src', 'worker'), path.join(d, 'src', 'worker'), { recursive: true }); fs.mkdirSync(path.join(d, 'repo-static')); fs.copyFileSync(path.join(ROOT, 'repo-static', 'farm-core.js'), path.join(d, 'repo-static', 'farm-core.js'));
   const st = path.join(d, 'src', 'worker', 'stamp.js'); fs.writeFileSync(st, fs.readFileSync(st, 'utf8').replace(/export const PREVIEW = \w+;/, `export const PREVIEW = ${pre};`));
-  fs.writeFileSync(path.join(d, 'wrangler.jsonc'), fs.readFileSync(path.join(ROOT, 'wrangler.jsonc'), 'utf8').replace('"name": "front"', `"name": "${w}"`)); }
-const server = createTestHarness({ root: TMP, workers: ['live', 'stage'].map(w => ({ configPath: `./${w}/wrangler.jsonc`, secrets: { ADMIN_KEY: KEY, PASS_KEY: 'pk-test', NO_NET: '1' } })) });
+  fs.writeFileSync(path.join(d, 'wrangler.jsonc'), fs.readFileSync(path.join(ROOT, 'wrangler.jsonc'), 'utf8').replace('"name": "front"', `"name": "${w}"`).replaceAll('228fc077', w === 'old' ? '00000001' : '228fc077')); }
+const server = createTestHarness({ root: TMP, workers: ['live', 'stage', 'old'].map(w => ({ configPath: `./${w}/wrangler.jsonc`, secrets: { ADMIN_KEY: KEY, PASS_KEY: 'pk-test', NO_NET: '1' } })) });
 try {
   const O = (await server.listen()).url.origin;
   const on = w => async (p, { method = 'GET', body, key, raw, ip = '10.1.1.1', cookie } = {}) => { const h = { origin: O, 'cf-connecting-ip': ip }; if (key) h.authorization = 'Bearer ' + key; if (cookie) h.cookie = cookie; if (body !== undefined) h['content-type'] = 'application/json';
@@ -47,6 +47,12 @@ try {
   /* the newest number, deleted with its island, is never given again */
   await DB.batch([DB.prepare('UPDATE printers SET seen = NULL, created = ? WHERE id = ?').bind(t - 90 * 864e5, j1.json.printer), DB.prepare("UPDATE printers SET seen = ? WHERE id LIKE 'busy-%'").bind(t - 60 * 864e5)]); const d5 = await drop(j1.json.printer), j3 = await join('New Three', '10.8.0.3'), num3 = (await DB.prepare('SELECT number FROM printers WHERE id = ?').bind(j3.json.printer).first()).number;
   check('DELETE lets go of an island not in use, never one in use, novel.global\'s or a starting place; its number is never given again', d1.status === 200 && d2.status === 409 && d3.status === 409 && d4.status === 409 && still.n === 3 && d5.status === 200 && num3 > num, JSON.stringify([d1.status, d2.status, d3.status, d4.status, still, d5.status, num, num3]));
+  /* a database from the version before: the one island a trial run paired by mistake goes, once; the same name made another day, or printed to, stays */
+  { const O1 = (await server.getWorker('old').getEnv()).DB, at = 1798284500000; await O1.batch([O1.prepare('CREATE TABLE settings (k TEXT PRIMARY KEY, v TEXT)'), O1.prepare("INSERT INTO settings (k, v) VALUES ('~schema', '27')"),
+      O1.prepare('CREATE TABLE printers (id TEXT PRIMARY KEY, name TEXT, paper TEXT, mesh INTEGER DEFAULT 0, auto INTEGER DEFAULT 0, token TEXT, seen INTEGER, created INTEGER, number INTEGER, self INTEGER DEFAULT 0)'),
+      ...[['kines-2', 4, at], ['kines-3', 5, at], ['real-one', 6, at + 9e6]].map(([id, n, c]) => O1.prepare('INSERT INTO printers (id, name, paper, token, created, number, self) VALUES (?, ?, ?, ?, ?, ?, 1)').bind(id, 'KINES', '80', 'z' + id, c, n))]);
+    const up = await on('old')('/api/islands'), left = (await O1.prepare("SELECT id FROM printers WHERE self = 1 ORDER BY id").all()).results.map(x => x.id).join(), v = (await O1.prepare("SELECT v FROM settings WHERE k = '~schema'").first()).v;
+    check('the island a trial run paired by mistake is let go of, and no other', left === 'kines-3,real-one' && +v >= 28, JSON.stringify([up.status, left, v])); }
 } catch (e) { results.push(`FAIL  apart: ${e.stack || e.message}`); }
 await server.close(); fs.rmSync(TMP, { recursive: true, force: true });
 console.log(results.join('\n')); const failed = results.filter(r => r.startsWith('FAIL')).length; console.log(`\n${results.length - failed}/${results.length} passed`); process.exitCode = failed ? 1 : 0;

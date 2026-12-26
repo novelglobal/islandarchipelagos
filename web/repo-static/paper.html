@@ -48,7 +48,7 @@ body[data-at="1"] #floors { transform: translateY(-100%); } body[data-at="2"] #f
 #wipe.armed { color: #E2563F; opacity: 1; }
 #nib.on { opacity: 1; } #nib.on::after { content: ""; position: absolute; inset: 9px; border-radius: 50%; border: 1.5px solid currentColor; }
 /* back to the cards: small, top left */
-#home { position: absolute; z-index: 3; top: calc(env(safe-area-inset-top) + 4px); left: max(4px, env(safe-area-inset-left)); width: 44px; height: 44px; display: grid; place-items: center; color: var(--ink); opacity: .45; }
+#home { position: absolute; z-index: 3; top: calc(env(safe-area-inset-top) + 4px); left: max(4px, env(safe-area-inset-left)); width: 44px; height: 44px; display: grid; place-items: center; color: var(--ink); opacity: .6; }
 #home:hover, #home:active { opacity: .9; } #home svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 #tick { width: 50px; height: 50px; opacity: .85; }
 #tick svg { width: 26px; height: 26px; stroke-width: 2.2; }
@@ -61,8 +61,10 @@ body.out #to, body.out #keep { opacity: .85; pointer-events: auto; transform: no
 #to i { width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid currentColor; flex: none; }
 #to.on i { background: var(--lit); border-color: var(--lit); box-shadow: 0 0 8px var(--lit); }
 #to b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#say { position: absolute; z-index: 3; left: 50%; top: calc(env(safe-area-inset-top) + 12px); transform: translateX(-50%); letter-spacing: .12em; text-transform: uppercase; opacity: 0; transition: opacity .3s; pointer-events: none; white-space: nowrap; }
-#say.on { opacity: .75; }
+#say { position: absolute; z-index: 3; left: 50%; top: calc(env(safe-area-inset-top) + 12px); transform: translateX(-50%); letter-spacing: .12em; text-transform: uppercase; opacity: 0; transition: opacity .3s; pointer-events: none; white-space: nowrap; padding: 2px 8px; border-radius: 4px; background: var(--paper); }
+#say.on { opacity: .9; }
+/* over a photograph the marks keep a thin edge of paper, so they can still be seen */
+#home svg, .mk svg { filter: drop-shadow(0 0 1px var(--paper)) drop-shadow(0 0 1px var(--paper)); }
 .pull { position: absolute; z-index: 3; left: 50%; bottom: 0; width: 96px; height: calc(env(safe-area-inset-bottom) + 22px); margin-left: -48px; display: grid; place-items: center; cursor: ns-resize; }
 .pull::after { content: ""; width: 34px; height: 4px; border-radius: 2px; background: currentColor; opacity: .22; }
 

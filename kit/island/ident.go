@@ -132,7 +132,7 @@ func verifyEntry(s Signed, now time.Time) (Entry, error) {
 // the island's entry as it is now
 func (a *App) entry() (Signed, error) {
 	c := a.conf()
-	e := Entry{Name: c.Name, Paper: paper, Open: c.Open, At: time.Now().Unix()}
+	e := Entry{Name: c.Name, Paper: paper, Open: c.Open, At: clock.now().Unix()}
 	e.Until = e.At + int64(entryLife/time.Second)
 	if a.pr != nil {
 		e.Printer = a.pr.Model()

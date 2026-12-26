@@ -7,7 +7,7 @@
   'use strict';
   var T = window.THERMAL, D = document, $ = function (s) { return D.querySelector(s); };
   var keep = { get: function (k, d) { try { var v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
-    set: function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* full or private: as it was */ } } };
+    set: function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; /* full or private: as it was */ } } };
   var esc = function (t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   /* English only: a line from another edition, in another language, is left out (the site does the same) */
   var EN_W = ' the and of a to in i was it he she that is my his her with for on had as at there one when we you not this from by were have an all they be but ';
@@ -28,6 +28,7 @@
   var S = { mode: keep.get('da.club.mode', 'genres'), g: keep.get('da.club.g', 'fiction'), books: [], open: null, picked: keep.get('da.club.picked', []), mine: keep.get('da.club.mine', []),
     lists: [], li: 0, kind: 'ESSAY', find: '', Q: T.settle(null, null), to: 'novelglobal', prns: [] };
   if (!MODES.some(function (m) { return m[0] === S.mode; })) S.mode = 'genres';
+  S.kind = (function (k) { return KINDS.indexOf(k) >= 0 ? k : 'ESSAY'; })((keep.get('da.club.draft', null) || {}).kind);
 
   /* ───────── what is asked of the site, kept on the phone: shown at once from what is kept, then made fresh ───────── */
   function ask(q) { var k = 'da.club.' + q, was = keep.get(k, null);
@@ -50,7 +51,7 @@
   $('#keys').addEventListener('click', function (e) { var b = e.target.closest('.k'); if (!b) return;
     if (b.dataset.g) { S.g = b.dataset.g; keep.set('da.club.g', S.g); S.open = null; show(); }
     else if (b.dataset.l) { S.li = +b.dataset.l; S.open = null; show(); }
-    else if (b.dataset.kind) { S.kind = b.dataset.kind; drawKeys(); pubSlip(); } });
+    else if (b.dataset.kind) { S.kind = b.dataset.kind; keep.set('da.club.draft', pubText()); drawKeys(); pubSlip(); } });
 
   /* ───────── the catalogue: a genre, a list, or what is selected ───────── */
   var cat = $('#cat');
@@ -65,7 +66,9 @@
     return '<div class="list">' + parts.map(function (p) { var l = shown.filter(function (x) { return p[1] == null || x[0].full === p[1]; }); if (!l.length) return '';
       return (p[0] ? '<h2 class="part">' + esc(p[0]) + '</h2>' : '') + '<ol>' + l.map(function (x) { return row(x[0], x[1]); }).join('') + '</ol>'; }).join('') + '</div>'; }
   function head(h, sub) { return '<h1>' + esc(h) + '</h1>' + (sub ? '<p class="sub">' + esc(sub) + '</p>' : ''); }
-  function show() { drawKeys();
+  /* on a phone the keys run off to the side: the one chosen is brought into sight */
+  function inSight() { var ks = $('#keys'), k = ks.querySelector('[aria-pressed="true"]'); if (!k) return; var l = k.offsetLeft - ks.offsetLeft; if (l < ks.scrollLeft || l + k.offsetWidth > ks.scrollLeft + ks.clientWidth) ks.scrollLeft = l - 12; }
+  function show() { drawKeys(); inSight();
     if (S.mode === 'genres') return showGenre();
     if (S.mode === 'lists') return showList();
     if (S.mode === 'publish') return showPublish();
@@ -126,14 +129,16 @@
     x.font = '600 ' + f(17) + 'px Plex'; var sx = qh ? M + qh + f(18) : M, code = b.full === 1 ? w('FULL BOOK') : b.full === 0 ? w('SUMMARY') : '';
     if (code) x.fillText(code, sx, y + f(4)); x.font = '500 ' + f(15) + 'px Plex'; if (b.e) x.fillText(b.e + ' ' + w('EDITIONS'), sx, y + (code ? f(30) : f(4)));
     y += Math.max(qh, f(56)) + f(18); return trim(s.c, y); }
-  function pubSlipOf(p, W) { var k = W / 512, M = Math.round(22 * k), s = slipBase(W, 9000), x = s.x, y = Math.round(10 * k), f = function (n) { return Math.round(n * k); };
+  /* laid once to find how long it is, then on a sheet of that length: every word of a long piece is there */
+  function pubSlipOf(p, W) { var y = pubLay(p, W, 8).y; return trim(pubLay(p, W, Math.ceil(y / 8) * 8).c, y); }
+  function pubLay(p, W, H) { var k = W / 512, M = Math.round(22 * k), s = slipBase(W, H), x = s.x, y = Math.round(10 * k), f = function (n) { return Math.round(n * k); };
     x.font = '600 ' + f(17) + 'px Plex'; x.fillText(w(NAME), M, y); var kd = w(p.kind); x.fillText(kd, W - M - x.measureText(kd).width, y); y += f(28); rule(x, y, W, M, f(3)); y += f(26);
     x.font = 'italic 700 ' + f(42) + 'px Play'; y += wrap(x, p.title || w('UNTITLED'), M, y, W - 2 * M, f(48)) + f(6);
     if (p.by) { x.font = '600 ' + f(19) + 'px Plex'; y += wrap(x, (w('BY') + ' ' + p.by).toUpperCase(), M, y, W - 2 * M, f(26)); }
     y += f(12); rule(x, y, W, M, f(1)); y += f(24);
     x.font = (p.kind === 'POEM' ? 'italic ' : '') + '400 ' + f(23) + 'px Play';
-    String(p.body || '').split(/\n/).forEach(function (para) { if (!para.trim()) { y += f(18); return; } if (y < 8800) y += wrap(x, para, M, y, W - 2 * M, f(33)); });
-    y += f(18); rule(x, y, W, M, f(3)); y += f(14); x.font = '500 ' + f(16) + 'px Plex'; x.fillText(today(), M, y); y += f(36); return trim(s.c, y); }
+    String(p.body || '').split(/\n/).forEach(function (para) { if (!para.trim()) { y += f(18); return; } y += wrap(x, para, M, y, W - 2 * M, f(33)); });
+    y += f(18); rule(x, y, W, M, f(3)); y += f(14); x.font = '500 ' + f(16) + 'px Plex'; x.fillText(today(), M, y); y += f(36); return { c: s.c, y: y }; }
 
   /* ───────── PUBLISH: a reader's own, set as a slip; kept on this phone, never sent anywhere but a printer ───────── */
   function pubText() { var t = $('#p-t'), b = $('#p-b'), by = $('#p-by'); return { kind: S.kind, title: t ? t.value.trim() : '', by: by ? by.value.trim() : '', body: b ? b.value.replace(/\s+$/, '') : '' }; }
@@ -143,9 +148,11 @@
       (S.mine.length ? '<p class="sub" style="margin-top:28px">' + esc(w('MY SHELF')) + '</p><ol class="list" id="mine">' + S.mine.map(function (m, i) { return '<li><button class="it" type="button" data-m="' + i + '"><span class="n">' + pad(i + 1) + '</span><span class="t">' + esc(m.title || w('UNTITLED')) + '</span><span class="y">' + esc(w(m.kind)) + '</span><span class="a">' + esc(m.by || '') + '</span></button></li>'; }).join('') + '</ol>' : '');
     $('#p-t').value = d.title || ''; $('#p-by').value = d.by || ''; $('#p-b').value = d.body || '';
     ['#p-t', '#p-by', '#p-b'].forEach(function (s) { $(s).addEventListener('input', function () { keep.set('da.club.draft', pubText()); clearTimeout(showPublish.t); showPublish.t = setTimeout(pubSlip, 160); drawKeys(); }); });
-    $('#p-keep').addEventListener('click', function () { var p = pubText(); if (!p.body) return say(w('NOTHING TO KEEP')); p.at = Date.now(); S.mine.unshift(p); S.mine = S.mine.slice(0, 40); keep.set('da.club.mine', S.mine); say(w('KEPT')); showPublish(); });
-    var mine = $('#mine'); if (mine) mine.addEventListener('click', function (e) { var b = e.target.closest('[data-m]'); if (!b) return; var m = S.mine[+b.dataset.m]; S.kind = m.kind || 'ESSAY'; keep.set('da.club.draft', m); showPublish(); scrollTo(0, 0); });
+    $('#p-keep').addEventListener('click', function () { var p = pubText(); if (!p.body) return say(w('NOTHING TO KEEP')); shelve(p); say(keep.set('da.club.mine', S.mine) ? w('KEPT') : w('FULL')); showPublish(); });
+    var mine = $('#mine'); if (mine) mine.addEventListener('click', function (e) { var b = e.target.closest('[data-m]'); if (!b) return; var m = S.mine[+b.dataset.m], now = pubText(); if ((now.body || now.title) && shelve(now) && !keep.set('da.club.mine', S.mine)) { S.mine.shift(); return say(w('FULL')); } S.kind = m.kind || 'ESSAY'; keep.set('da.club.draft', m); showPublish(); scrollTo(0, 0); });
     pubSlip(); }
+  /* put on the shelf, unless it is there already as it is */
+  function shelve(p) { if (S.mine.some(function (m) { return m.kind === p.kind && m.title === p.title && m.by === p.by && m.body === p.body; })) return false; p.at = Date.now(); S.mine.unshift(p); return true; }
   function pubSlip() { var c = $('#p-c'); if (!c) return; fontsReady.then(function () { var s = pubSlipOf(pubText(), 512); c.width = s.width; c.height = s.height; c.getContext('2d').drawImage(s, 0, 0); }); }
 
   /* ───────── printing: to the island chosen at the top; a stack goes as few jobs as it can, a cut between each slip ───────── */
@@ -159,11 +166,17 @@
   function who() { var c = keep.get('da.who', ''); return typeof c === 'string' && /^(?:[A-HJ-NP-Z2-9]{3}|[A-HJ-NP-Z2-9]{6})$/.test(c) ? c : undefined; }
   function code() { var CR = '0123456789ABCDEFGHJKMNPQRSTVWXYZ', r = new Uint8Array(4), s = 'DA-'; crypto.getRandomValues(r); for (var i = 0; i < 4; i++) s += CR[r[i] % 32]; return s; }
   function dots() { var p = S.prns.filter(function (q) { return q.id === S.to; })[0]; return p && +p.paper === 58 ? 384 : 512; }
-  function sendSlips(slips, kind) { var opts = Object.assign(T.opts(S.Q), { grey: false }), jobs = [], i;
-    for (i = 0; i < slips.length; i += 12) jobs.push(slips.slice(i, i + 12));
+  /* the site takes a job of up to 900 kB: a stack is shared out by its weight, and a piece longer than one job goes as two slips, parted
+     on a bare row */
+  var JOB = 66e4;
+  function parted(c) { var most = Math.floor((JOB - 4096) / (c.width >> 3)) & ~7, out = [], a = 0; if (c.height <= most) return [c];
+    while (a < c.height) { var b = Math.min(c.height, a + most); if (b < c.height) { var d = c.getContext('2d').getImageData(0, b - 200, c.width, 200).data; for (var r = 199; r > 0; r--) { var ink = false; for (var i = r * c.width * 4, e = i + c.width * 4; i < e; i += 4) if (d[i] < 200) { ink = true; break; } if (!ink) { b = b - 200 + r; break; } } }
+      var o = D.createElement('canvas'); o.width = c.width; o.height = b - a; o.getContext('2d').drawImage(c, 0, -a); out.push(o); a = b; } return out; }
+  function sendSlips(slips, kind) { var opts = Object.assign(T.opts(S.Q), { grey: false }), jobs = [], full = 0;
+    slips.forEach(function (s) { parted(s).forEach(function (c, i) { var kb = c.height * (c.width >> 3) + 4096, j = jobs[jobs.length - 1]; if (!j || full + kb > JOB || j.length >= 12) { jobs.push(j = []); full = 0; } j.push(c); full += kb; if (i) c.part = 1; }); });
     var sent = 0, one = function (cs) { var bytes = cs.map(function (c) { return atob(T.raster(T.solid(c, 150), opts)); }).join('');
       var body = { kind: 'record', code: code(), body: JSON.stringify({ type: kind, n: cs.length }), lat: -37.8136, lng: 144.9631, dest: S.to, escpos: btoa(bytes), thumb: T.thumb(cs[0]), who: who(), from: 'bookclub', stage: 'bookclub' };
-      return fetch('/api/stories', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(function (r) { if (!r.ok) throw new Error(r.status); sent += cs.length; say(w('PRINTING') + ' · ' + sent + ' / ' + slips.length); }); };
+      return window.NGSEND(body).then(function (r) { if (!r.ok) throw new Error(r.status); sent += cs.filter(function (c) { return !c.part; }).length; say(w('PRINTING') + ' · ' + sent + ' / ' + slips.length); }); };
     return jobs.reduce(function (p, cs) { return p.then(function () { return one(cs); }); }, Promise.resolve()).then(function () { say(w('SENT') + ' · ' + slips.length); }, function () { say(sent ? w('SENT') + ' · ' + sent + ' / ' + slips.length : w('NOT SENT')); }); }
   function printBooks(list, btn) { if (btn) btn.disabled = true; say('· · ·');
     return fontsReady.then(function () { return sendSlips(list.map(function (b) { return slipOf(b, dots(), true); }), 'bookclub'); }).then(function () { if (btn) btn.disabled = false; }); }
@@ -187,7 +200,7 @@
   /* the site's settings: the words as changed, the house print setting, the lists */
   fetch('/api/settings', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : {}; }).then(function (j) { keep.set('da.club.settings', { say: j.say || '', printq: j.printq || '', bookclub: j.bookclub || '' }); return j; }, function () { return keep.get('da.club.settings', {}); })
     .then(function (j) { try { SAY = j.say ? JSON.parse(j.say) || {} : {}; } catch (e) { SAY = {}; } var o = null; try { o = j.printq ? JSON.parse(j.printq) : null; } catch (e) { o = null; } S.Q = T.settle(o, null);
-      S.lists = parseLists(j.bookclub); $('#find').placeholder = w('FIND'); $('#nm').textContent = w(NAME); D.title = w(NAME); show(); });
+      S.lists = parseLists(j.bookclub); $('#find').placeholder = w('FIND'); $('#nm').textContent = w(NAME); D.title = w(NAME); if (S.mode === 'publish' && cat.contains(D.activeElement)) drawKeys(); else show(); });
   $('#find').placeholder = w('FIND'); $('#nm').textContent = w(NAME); show(); printers(); setInterval(printers, 30000);
   window.__club = S;
 })();

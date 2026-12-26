@@ -554,10 +554,13 @@ html.hm-up #hm #hm-tk { display: inline-flex; }
 .hm-card.sk-play { --c-bg: #0B0B0B; --c-ink: #F4F1E8; cursor: pointer; }
 .sk-play.pl-2, .sk-play.pl-3, .sk-play.pl-4, .sk-play.pl-5 { --c-ink: #0B0B0B; }
 .sk-play .hm-in { flex-direction: row; align-items: flex-end; gap: 8px; padding: 5cqw; }
-.sk-play .hm-in > .hm-sp { flex: 0 0 0; }
+.sk-play .hm-in > .hm-sp { display: none; }
 .sk-play .pl-t { flex: 1; margin: 0; font: 700 clamp(14px, 9cqw, 30px)/.95 'Poppins', Arial, sans-serif; letter-spacing: -.03em; color: var(--c-ink); text-wrap: balance; }
 /* the card itself is the button: no mark to press on it. Where the art stands centred, so does its name */
 .sk-play .pl-t.pl-c { text-align: center; }
+/* a made card with no picture: its name stands clear of the black in its pattern */
+.sk-play.pl-2 .hm-art:not(:has(.hm-pic)) ~ .hm-in .pl-t, .sk-play.pl-3 .hm-art:not(:has(.hm-pic)) ~ .hm-in .pl-t { flex: 0 1 auto; padding: .2em .3em; background: #C9C1F7; }
+.sk-play.pl-3 .hm-art:not(:has(.hm-pic)) ~ .hm-in .pl-t { background: #1EA0E0; }
 
 /* ISLAND: its own print, amber letters with a black offset, readable on any ground */
 .sk-kit .hm-t { color: #FFB000; -webkit-text-stroke: .018em #0A0A0A; text-shadow: .035em .035em 0 #0A0A0A; }
@@ -576,6 +579,7 @@ html.hm-up #hm #hm-tk { display: inline-flex; }
 #hm .hm-card .hm-keys:has(.on) .hm-rk { color: #F4F1E8 !important; filter: drop-shadow(0 0 2px rgba(0, 0, 0, .8)); }
 /* one smoked chip, so the keys never sit on the art */
 #hm .hm-card .hm-keys { mix-blend-mode: normal; gap: 0; padding: 2px 4px; border-radius: 17px; background: rgba(14, 16, 22, .46); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+#hm .hm-card .hm-keys:empty { display: none; }
 #hm .hm-card .hm-keys .hm-rk { color: #F4F1E8 !important; filter: none; }
 #hm .hm-card .hm-keys .hm-rk.on { color: #FF5436 !important; }
 /* BACK: one plain pill, top left, wherever the card has turned to */

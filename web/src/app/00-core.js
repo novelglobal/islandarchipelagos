@@ -132,9 +132,11 @@ if (IN_AURA) { document.documentElement.classList.add('in-aura'); const nq = new
 /* iNaturalist through novel.global (stage 4), with a way round: iNaturalist limits the shared addresses Cloudflare asks from, so when
    novel.global is turned away, or slow, the browser asks iNaturalist itself, as it did before. Every call to CONFIG.INAT_API goes this way */
 { const fetch0 = window.fetch.bind(window), DIRECT = 'https://api.inaturalist.org/v1/'; let away = 0;   // once turned away, straight round for ten minutes
+  /* a question cut off because the page is being left is not a refusal: nobody is there for the answer, so it is not asked again */
+  let left = 0; for (const n of ['beforeunload', 'pagehide']) addEventListener(n, () => { left = Date.now(); });
   window.fetch = (u, o) => { const s = typeof u === 'string' ? u : ''; if (!s.startsWith('/api/inat/')) return fetch0(u, o); const direct = () => fetch0(DIRECT + s.slice(10), o);
     if (Date.now() < away) return direct();
-    return fetch0(s, { ...(o || {}), ...(AbortSignal.timeout ? { signal: AbortSignal.timeout(8000) } : {}) }).then(r => { if (r.ok) return r; if (r.status === 429) away = Date.now() + 600e3; return direct(); }).catch(direct); }; }
+    return fetch0(s, { ...(o || {}), ...(AbortSignal.timeout ? { signal: AbortSignal.timeout(8000) } : {}) }).then(r => { if (r.ok) return r; if (r.status === 429) away = Date.now() + 600e3; return direct(); }).catch(e => { if (Date.now() - left < 3000) throw e; return direct(); }); }; }
 /* made: kept in one's own list (shared with the aura, newest first), and said to the aura so its light follows it home */
 const made = (kind, label, lat, lng) => { try { if (IN_AURA) window.parent.postMessage({ ng: 'made', kind, label: String(label || '').slice(0, 48) }, location.origin); } catch (e) { /* alone */ } };
 const toAura = (url, crisp) => { try { window.parent.postMessage({ ng: 'piece', url, crisp: !!crisp }, location.origin); return true; } catch (e) { return false; } };

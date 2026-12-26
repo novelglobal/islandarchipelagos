@@ -7,6 +7,10 @@
   var D = document, $ = function (s) { return D.querySelector(s); }, Q = new URLSearchParams(location.search), EMB = Q.get('in') === '1';
   var LIST = [], ME = null, HEAD = null, PICK = Q.get('i') || null, WAS = {}, LAST = 0, ALL = false, BUZZ = null, WATCH = null, MAXN = 5, HERE_M = 40;
   var mem = { get: function (k, d) { try { var v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set: function (k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* this visit */ } } };
+  /* the owner's own word for any line here, else the word as built (admin, EVERY LINE); the last ones are kept for no signal */
+  var SAY = mem.get('da.isles.say', null) || {};
+  function T(t) { return SAY[t] || t; }
+  function words() { [].forEach.call(D.querySelectorAll('[data-t]'), function (e) { e.textContent = T(e.dataset.t); }); }
   var NS = 'http://www.w3.org/2000/svg';
   function el(tag, cls, txt) { var e = D.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
   function svg(cls, box, inner) { var s = D.createElementNS(NS, 'svg'); s.setAttribute('viewBox', box); s.setAttribute('aria-hidden', 'true'); if (cls) s.setAttribute('class', cls); s.innerHTML = inner; return s; }
@@ -22,14 +26,14 @@
   function spot(p) { return has(p) ? p : rough(p) ? { lat: p.near[0], lng: p.near[1] } : null; }
   function dist(p) { var a = spot(p); return ME && a ? far(ME, a) : null; }
   function bear(p) { return way(ME, spot(p)); }
-  function say(p, m) { return rough(p) ? '~' + metres(Math.max(1000, m)) : m < HERE_M ? 'HERE' : metres(m); }
+  function say(p, m) { return rough(p) ? '~' + metres(Math.max(1000, m)) : m < HERE_M ? T('HERE') : metres(m); }
 
   if (Q.get('night') === '1') D.documentElement.classList.add('night'); else if (Q.get('night') === '0') D.documentElement.classList.add('day');
   if (EMB) $('#bk').hidden = true; else $('#bk').onclick = function (e) { if (history.length > 1 && D.referrer.indexOf(location.origin) === 0) { e.preventDefault(); history.back(); } };
 
   /* the glance strip: on, paper, Wi-Fi, mesh, waiting. Icons on every row; picked, the same strip says its words */
-  function glance(p) { var g = el('span', 'gl'), it = function (cls, icon, word, title) { var s = el('span', cls); s.title = title; s.appendChild(icon); s.appendChild(el('b', '', word)); g.appendChild(s); };
-    it(p.on ? 'y' : 'x', el('i', 'pw'), p.on ? 'ON' : 'ASLEEP', p.on ? 'On now' : 'Asleep: not seen in two minutes');
+  function glance(p) { var g = el('span', 'gl'), it = function (cls, icon, word, title) { var s = el('span', cls); s.title = title; s.appendChild(icon); s.appendChild(el('b', '', T(word))); g.appendChild(s); };
+    it(p.on ? 'y' : 'x', el('i', 'pw'), p.on ? 'ON' : p.on == null ? 'ON ?' : 'ASLEEP', p.on ? 'On now' : p.on == null ? 'On not known' : 'Asleep: not seen in two minutes');
     it(p.paper === 0 ? 'no' : p.paper == null ? 'x' : '', svg('pp', '0 0 14 14', '<rect x="3" y="1.5" width="8" height="11" rx="1"/>' + (p.paper === 1 ? '<rect class="f" x="5" y="4" width="4" height="6"/>' : p.paper === 0 ? '<path d="M3 13L11 1" stroke="currentColor" stroke-width="1.6"/>' : '')), p.paper === 1 ? 'HAS PAPER' : p.paper === 0 ? 'NO PAPER' : 'PAPER ?', p.paper === 1 ? 'Has paper' : p.paper === 0 ? 'Out of paper' : 'Paper not known');
     var bars = '', h = [4, 7.5, 11]; for (var k = 0; k < 3; k++) bars += '<rect' + (p.sig != null && p.sig > k ? ' class="y"' : '') + ' x="' + (1 + k * 4.5) + '" y="' + (13 - h[k]) + '" width="3" height="' + h[k] + '"/>';
     it(p.sig == null ? 'x' : '', svg('wf', '0 0 14 14', bars), 'WI-FI', p.sig == null ? 'Wi-Fi not known' : ['Wi-Fi weak', 'Wi-Fi fair', 'Wi-Fi good', 'Wi-Fi strong'][p.sig]);
@@ -53,14 +57,17 @@
 
   function draw() { var l = sorted(), box = $('#list'); $('#none').hidden = !!LIST.length;
     if (!picked() && l.length) { var hid = homeId(); PICK = (LIST.some(function (p) { return p.id === hid && p.open; }) ? hid : (l.filter(function (p) { return p.open; })[0] || l[0]).id); }
-    var on = LIST.filter(function (p) { return p.on; }).length, op = LIST.filter(function (p) { return p.open; }).length; $('#tally').textContent = on + ' ON · ' + op + ' OPEN';
+    tally();
     var shown = ALL ? l : l.filter(function (p, i) { return i < MAXN || p.id === PICK; }); $('#all').hidden = ALL || shown.length >= l.length;
-    box.replaceChildren(); shown.forEach(function (p) { box.appendChild(item(p)); }); scope(); }
+    /* drawn again, the row or key in hand stays in hand */
+    var f = D.activeElement, fl = f && box.contains(f) && f.closest('li'), fi = fl ? [].indexOf.call(fl.querySelectorAll('a, button'), f) : -1;
+    box.replaceChildren(); shown.forEach(function (p) { box.appendChild(item(p)); }); scope();
+    if (fl) { var nl = [].filter.call(box.children, function (x) { return x.dataset.id === fl.dataset.id; })[0], nf = nl && nl.querySelectorAll('a, button')[fi]; if (nf) nf.focus({ preventScroll: true }); } }
 
   function item(p) { var me = p.id === PICK, li = el('li', (p.open ? '' : 'shut') + (me ? ' pick' : '')), row = el('button', 'row'), nm = el('span', 'nm'), sub = el('span'), d = el('span', 'd'), sig = [p.on, p.open, p.paper, p.sig, p.queue, p.mesh].join(), m = dist(p);
-    if (WAS[p.id] != null && WAS[p.id] !== sig) li.classList.add('flash'); WAS[p.id] = sig; li.dataset.id = p.id;
+    if (WAS[p.id] != null && WAS[p.id] !== sig) li.classList.add('flash'); if (p.on != null) WAS[p.id] = sig; li.dataset.id = p.id;
     row.type = 'button'; row.setAttribute('aria-expanded', String(me)); row.title = me ? '' : 'Point the way to ' + p.name;
-    nm.appendChild(el('b', '', p.name)); sub.appendChild(el('em', '', p.open ? 'OPEN' : 'CLOSED')); var pl = place(p.addr); if (pl) sub.appendChild(D.createTextNode(' · ' + pl)); if (isHome(p)) sub.appendChild(D.createTextNode(' · HOME ISLAND')); nm.appendChild(sub); if (p.line) nm.appendChild(el('span', 'ln', p.line));
+    nm.appendChild(el('b', '', p.name)); sub.appendChild(el('em', '', T(p.open ? 'OPEN' : 'CLOSED'))); var pl = place(p.addr); if (pl) sub.appendChild(D.createTextNode(' · ' + pl)); if (isHome(p)) sub.appendChild(D.createTextNode(' · ' + T('HOME ISLAND'))); nm.appendChild(sub); if (p.line) nm.appendChild(el('span', 'ln', p.line));
     if (m != null) { var bg = bear(p), ar = svg('', '0 0 24 24', '<path d="M12 21V4M6 10l6-6 6 6"/>'); ar.style.transform = 'rotate(' + (bg - (HEAD || 0)).toFixed(0) + 'deg)'; ar.dataset.b = bg; d.append(ar, say(p, m)); }
     row.append(el('span', 'n', pad(p.number)), nm, d, glance(p)); li.appendChild(row);
     row.onclick = function () { if (PICK === p.id) return; PICK = p.id; BUZZ = null; draw(); };
@@ -71,11 +78,11 @@
     if (p.pic && /^data:image\//.test(p.pic)) { var im = el('img', 'pic'); im.alt = ''; im.src = p.pic; mo.appendChild(im); }
     if (p.find) mo.appendChild(el('p', 'fd', p.find)); if (p.words) mo.appendChild(el('p', 'wd', p.words)); if (p.addr) mo.appendChild(el('p', 'ad', p.addr));
     var acts = el('div', 'acts'), mp = el('a', 'go'), hm = el('button');
-    mp.appendChild(svg('', '0 0 24 24', '<path d="M12 21s-6.5-6.2-6.5-11a6.5 6.5 0 0 1 13 0c0 4.8-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>')); mp.appendChild(D.createTextNode('MAP')); mp.target = '_blank'; mp.rel = 'noopener';
+    mp.appendChild(svg('', '0 0 24 24', '<path d="M12 21s-6.5-6.2-6.5-11a6.5 6.5 0 0 1 13 0c0 4.8-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>')); mp.appendChild(D.createTextNode(T('MAP'))); mp.target = '_blank'; mp.rel = 'noopener';
     if (has(p)) { mp.href = 'https://www.openstreetmap.org/directions?engine=fossgis_osrm_foot&route=%3B' + p.lat + '%2C' + p.lng + '#map=17/' + p.lat + '/' + p.lng; mp.title = 'Walking directions, on OpenStreetMap'; }
     else if (p.addr) { mp.href = 'https://www.openstreetmap.org/search?query=' + encodeURIComponent(p.addr); mp.title = 'Its address, on OpenStreetMap'; }
     var can = p.open && (!!p.pop || p.id === 'novelglobal'); hm.type = 'button'; hm.className = 'isl';
-    hm.appendChild(D.createTextNode('ISLAND')); hm.appendChild(svg('', '0 0 24 24', '<path d="M5 12h13M13 6l6 6-6 6"/>'));
+    hm.appendChild(D.createTextNode(T('ISLAND'))); hm.appendChild(svg('', '0 0 24 24', '<path d="M5 12h13M13 6l6 6-6 6"/>'));
     hm.title = !can ? 'Closed' : 'Go to ' + p.name + ' and make it your home island: its card, its order. You can still use every island';
     if (!can) hm.setAttribute('aria-disabled', 'true'); hm.onclick = function () { goIsle(p); };
     if (mp.href) acts.appendChild(mp); acts.appendChild(hm); mo.appendChild(acts); return mo; }
@@ -91,9 +98,9 @@
     var m = p ? dist(p) : null, xy = p && at[p.id]; sc.classList.toggle('lost', m == null); $('#loc').hidden = !!ME;
     if (xy && m != null) { ndl.setAttribute('x2', xy[0].toFixed(1)); ndl.setAttribute('y2', xy[1].toFixed(1)); }
     var here = !!ME && m != null && m < HERE_M && !rough(p); sc.classList.toggle('here', here); rd.className = 'read' + (here ? ' here' : m == null ? ' dim' : '');
-    if (here) { rd.textContent = 'HERE'; if (BUZZ !== PICK) { BUZZ = PICK; try { navigator.vibrate && navigator.vibrate([60, 60, 120]); } catch (e) { /* no buzz */ } } }
+    if (here) { rd.textContent = T('HERE'); if (BUZZ !== PICK) { BUZZ = PICK; try { navigator.vibrate && navigator.vibrate([60, 60, 120]); } catch (e) { /* no buzz */ } } }
     else if (m != null) { rd.textContent = say(p, m); rd.appendChild(el('small', '', POINT[Math.round(bear(p) / 45) % 8])); }
-    else rd.textContent = !p || !ME ? '' : 'UNMAPPED';
+    else rd.textContent = !p || !ME ? '' : T('UNMAPPED');
     rose(); }
   function rose() { $('#rose').style.transform = HEAD == null ? '' : 'rotate(' + (-HEAD).toFixed(1) + 'deg)';
     [].forEach.call(D.querySelectorAll('.row .d svg'), function (s) { s.style.transform = 'rotate(' + (+s.dataset.b - (HEAD || 0)).toFixed(0) + 'deg)'; }); }
@@ -111,12 +118,12 @@
   var UA = navigator.userAgent, IOS = /iP(hone|ad|od)/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1), AND = /Android/.test(UA), TRIED = 0;
   var WHY = { 1: ['OFF', IOS ? 'Settings › Privacy › Location Services › Safari Websites' : AND ? 'Lock by the address › Permissions › Location' : 'Lock by the address › Location › Allow'],
     2: ['NO FIX', 'Turn Location on, or step outside'], 3: ['SLOW', 'Tap to try again'], 0: ['NO GPS', 'This browser cannot share a location'] };
-  function why(c) { var w = WHY[c] || WHY[2], b = $('#loc'), y = $('#why'); b.textContent = w[0]; b.classList.add('err'); b.title = w[1]; if (y) { y.textContent = w[1]; y.hidden = TRIED < 2; } LOC = w[0]; }
+  function why(c) { var w = WHY[c] || WHY[2], b = $('#loc'), y = $('#why'); b.textContent = T(w[0]); b.classList.add('err'); b.title = T(w[1]); if (y) { y.textContent = T(w[1]); y.hidden = TRIED < 2; } LOC = w[0]; }
   function stop() { if (WATCH != null) { try { navigator.geolocation.clearWatch(WATCH); } catch (x) { /* gone */ } WATCH = null; } }
   function locate(asked) { if (ME) return; if (!navigator.geolocation) { why(0); return; } stop(); var b = $('#loc'), y = $('#why'); b.textContent = '· · ·'; b.classList.remove('err'); if (y) y.hidden = true;
     /* a quick rough place first (a phone can take a while to find a close one), then the close one as it comes */
     navigator.geolocation.getCurrentPosition(function (p) { if (ME) return; fix(p); draw(); }, function (e) { if (!ME) { if (e && e.code === 1) no(); else if (asked) why(e && e.code); } }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 });
-    WATCH = navigator.geolocation.watchPosition(function (p) { var first = fix(p); if (first) { var b = sorted().filter(function (q) { return q.open && has(q); })[0]; if (b && !Q.get('i') && !LIST.some(function (q) { return q.id === homeId() && q.open; })) PICK = b.id; draw(); } else { scope(); [].forEach.call(D.querySelectorAll('li[data-id]'), function (li) { var q = LIST.filter(function (x) { return x.id === li.dataset.id; })[0], d = li.querySelector('.d'), m = q && dist(q); if (m != null && d) d.lastChild.textContent = m < HERE_M ? 'HERE' : metres(m); }); } },
+    WATCH = navigator.geolocation.watchPosition(function (p) { var first = fix(p); if (first) { var b = sorted().filter(function (q) { return q.open && has(q); })[0]; if (b && !Q.get('i') && !LIST.some(function (q) { return q.id === homeId() && q.open; })) PICK = b.id; draw(); } else { scope(); [].forEach.call(D.querySelectorAll('li[data-id]'), function (li) { var q = LIST.filter(function (x) { return x.id === li.dataset.id; })[0], d = li.querySelector('.d'), m = q && dist(q); if (m != null && d) d.lastChild.textContent = say(q, m); }); } },
       function (e) { if (ME) return; if (e && e.code === 1) no(); else { stop(); why(e && e.code); draw(); } }, { enableHighAccuracy: true, timeout: 30000, maximumAge: 30000 }); }
   /* refused: the watch stops so the next tap asks again */
   function no() { stop(); why(1); draw(); }
@@ -124,9 +131,17 @@
   $('#all').onclick = function () { ALL = true; draw(); };
   try { navigator.permissions.query({ name: 'geolocation' }).then(function (s) { if (s.state === 'granted') { locate(false); compass(); } }, function () { /* ask on LOCATE */ }); } catch (e) { /* ask on LOCATE */ }
 
-  function stale() { $('#live').classList.toggle('stale', !LAST || Date.now() - LAST > 70000); }
+  function old() { return !LAST || Date.now() - LAST > 70000; }
+  function tally() { $('#tally').textContent = old() ? T('OFFLINE') : LIST.filter(function (p) { return p.on; }).length + ' ' + T('ON') + ' · ' + LIST.filter(function (p) { return p.open; }).length + ' ' + T('OPEN'); }
+  function stale() { $('#live').classList.toggle('stale', old()); tally(); }
   var MESH_ON = false;   /* the mesh glance shows only while the owner has the mesh on */
-  function load() { return fetch('/api/isles', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : Promise.reject(); }).then(function (j) { LIST = j.isles || []; MESH_ON = !!j.meshOn; LAST = Date.now(); stale(); draw(); }, stale); }
+  function load() { return fetch('/api/isles', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : Promise.reject(); }).then(function (j) { var s = JSON.stringify(j); LIST = j.isles || []; MESH_ON = !!j.meshOn; LAST = Date.now(); stale(); if (s === SAME) return; if (!SAME && PICK === AUTO) PICK = Q.get('i') || null; SAME = s; keep(); draw(); }, stale); }
+  /* the last list is kept on this phone, so the islands are still there with no signal: where each is and its words, but not whether it is on
+     or has paper, which nobody can know until the site answers again */
+  var SAME = '', AUTO = null, KEPT = 'da.isles';
+  function keep() { mem.set(KEPT, LIST.map(function (p) { var o = Object.assign({}, p); ['on', 'paper', 'sig', 'mesh', 'queue', 'pic', 'pics'].forEach(function (k) { delete o[k]; }); return o; })); }
+  (function () { var k = mem.get(KEPT, null); if (Array.isArray(k) && k.length) { LIST = k; draw(); AUTO = PICK; $('#tally').textContent = ''; } })();
+  words(); fetch('/api/settings', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (!j) return; var o = {}; try { o = j.say ? JSON.parse(j.say) || {} : {}; } catch (e) { /* as built */ } if (JSON.stringify(o) === JSON.stringify(SAY)) return; SAY = o; mem.set('da.isles.say', o); words(); draw(); }, function () { /* the words kept */ });
   load(); setInterval(function () { if (!D.hidden) load(); else stale(); }, 15000);
   D.addEventListener('visibilitychange', function () { if (!D.hidden) load(); });
 })();

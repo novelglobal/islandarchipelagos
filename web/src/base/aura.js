@@ -28,10 +28,11 @@
   /* a loop's recording, kept by the studio (rec:<id>), heard in the SOUND playlist as it was recorded */
   var RECA = null;
   function auraSound(on, k) { try { window.dispatchEvent(new CustomEvent('ng-sound', { detail: { on: !!on, k: 'aura-' + k } })); } catch (e) { /* old */ } }
-  function recHear(id, b) { if (RECA) { var was = RECA.id; try { RECA.a.pause(); } catch (e) { /* gone */ } RECA = null; deskKept(); if (was === id) return; }
+  var RECN = 0;
+  function recHear(id, b) { var turn = ++RECN; if (RECA) { var was = RECA.id; try { RECA.a.pause(); } catch (e) { /* gone */ } RECA = null; deskKept(); if (was === id) return; }
     try { var q = indexedDB.open('novelglobal-kept', 1); q.onupgradeneeded = function () { q.result.createObjectStore('kv'); };
-      q.onsuccess = function () { try { var g = q.result.transaction('kv').objectStore('kv').get('rec:' + id); g.onsuccess = function () { if (!g.result) { NG.toast && NG.toast('NOT ON THIS PHONE'); return; }
-        if (DESK.play) songPlay(false); var a = new Audio(URL.createObjectURL(g.result)); RECA = { id: id, a: a }; auraSound(true, 'rec'); a.addEventListener('pause', function () { auraSound(false, 'rec'); }); a.onended = function () { auraSound(false, 'rec'); RECA = null; deskKept(); ampEnded(); }; a.play().catch(function () { RECA = null; deskKept(); }); deskKept(); }; } catch (e) { /* none */ } }; } catch (e) { /* none */ } }
+      q.onsuccess = function () { try { var g = q.result.transaction('kv').objectStore('kv').get('rec:' + id); g.onsuccess = function () { if (turn !== RECN) return; if (!g.result) { NG.toast && NG.toast('NOT ON THIS PHONE'); return; }
+        if (DESK.play) songPlay(false); playerRest(); var u = URL.createObjectURL(g.result), a = new Audio(u); RECA = { id: id, a: a }; auraSound(true, 'rec'); a.addEventListener('pause', function () { auraSound(false, 'rec'); setTimeout(function () { URL.revokeObjectURL(u); }, 1500); }); a.onended = function () { auraSound(false, 'rec'); RECA = null; deskKept(); ampEnded(); }; a.play().catch(function () { auraSound(false, 'rec'); if (RECA && RECA.a === a) RECA = null; deskKept(); }); deskKept(); }; } catch (e) { /* none */ } }; } catch (e) { /* none */ } }
   function spicDrop(id) { try { var q = indexedDB.open('novelglobal-kept', 1); q.onupgradeneeded = function () { q.result.createObjectStore('kv'); }; q.onsuccess = function () { try { q.result.transaction('kv', 'readwrite').objectStore('kv').delete('poster:' + id); } catch (e) { /* fine */ } }; } catch (e) { /* fine */ } delete SPIC[id]; }
   function folioLoad() {
     return spicLoad().then(folioDB).then(function (d) {
@@ -924,8 +925,12 @@
   /* played: the song on the desk, or (list) every kept song in turn, each twice through, round and round. Nothing plays that is empty */
   /* the kept songs laid with it, as tracks: each kept song can be on, and plays with the desk's song, in its time */
   var layered = function () { return DESK.kept.filter(function (q) { return q.on; }).map(function (q) { return songOf(q.code); }).filter(function (q) { return q && !songEmpty(q); }); };
+  /* one music at a time: what the page's one player holds waits (an album stops) while the desk or a recording sounds; the radio's own
+     deck is told by the home. And when the player starts something, from anywhere, the desk's song and the recording stop */
+  function playerRest() { var W = window.NGAWAY, L0 = LBA(); if (L0 && L0.now().live) L0.stop(); if (W && W.on() && !/^deck:/.test(W.id())) W.pause(); }
+  addEventListener('ng-away', function (e) { var d = e.detail || {}; if (!d.on || !d.id || /^deck:/.test(d.id) || !(DESK.play || RECA)) return; if (RECA) { RECN++; try { RECA.a.pause(); } catch (e2) { /* gone */ } RECA = null; } if (DESK.play) songPlay(false); deskKept(); });
   function songPlay(on, list, amp) {
-    if (on) { if (!amp) { AMP.go = false; var L0 = LBA(); if (L0 && L0.now().live) L0.stop(); } if (RECA) { try { RECA.a.pause(); } catch (e) { /* gone */ } RECA = null; } }
+    if (on) { if (!amp) { AMP.go = false; playerRest(); } RECN++; if (RECA) { try { RECA.a.pause(); } catch (e) { /* gone */ } RECA = null; } }
     clearInterval(DESK.iv); DESK.iv = 0; DESK.list = !!on && !!list && DESK.kept.length > 0; DESK.step = -1;
     if (DESK.list) { DESK.li = Math.min(DESK.li || 0, DESK.kept.length - 1); var s0 = keptSong(DESK.kept[DESK.li]); if (s0) { DESK.song = s0; DESK.mood = s0.m; DESK.src = s0.s; } }
     DESK.play = !!on && (!songEmpty(DESK.song) || (!list && layered().length > 0)); if (DESK.play && songEmpty(DESK.song)) DESK.song = layered()[0]; if (DESK.el) { DESK.el.classList.toggle('playing', DESK.play); DESK.el.classList.toggle('listing', DESK.list && DESK.play); deskSync(); }
@@ -933,9 +938,10 @@
     /* one music at a time: the studio's radio, if it plays, waits under the desk's song and comes back when it stops */
     auraSound(true, 'desk'); beat('desk-play'); txtRead(); deskHeld = null; if (WIN && !studioHeld) { studioHeld = true; studioTell(true); } humSet(false); var c = NG.ac(), out = NG.bus(c), sg = DESK.song, sd = stepDur(sg), next = c.currentTime + 0.08, n = 0, li = DESK.li || 0; DESK.t0 = next; ampDraw();
     /* notes are set down a quarter second ahead; a phone held up for longer than that (drawing, saving) is given more room, up to
-       three quarters, and a beat it missed altogether is let go, never played late in a burst */
+       three quarters, and a beat it missed altogether is let go, never played late in a burst. Behind another tab a browser looks in only
+       once a second, so there it is given more than that */
     var look = 0.25, seen = 0;
-    DESK.iv = setInterval(function () { if (!DESK.play || (!DESK.list && DESK.song !== sg)) return; var nw = performance.now(), gap = seen ? (nw - seen) / 1000 : 0; seen = nw; look = gap > 0.12 ? Math.min(0.75, Math.max(look, gap * 2 + 0.1)) : Math.max(0.25, look - 0.002);
+    DESK.iv = setInterval(function () { if (!DESK.play || (!DESK.list && DESK.song !== sg)) return; var nw = performance.now(), gap = seen ? (nw - seen) / 1000 : 0; seen = nw; look = document.hidden ? 1.6 : gap > 0.12 ? Math.min(0.75, Math.max(look, gap * 2 + 0.1)) : Math.min(0.75, Math.max(0.25, look - 0.002));
       while (next < c.currentTime - 0.02) { next += sd; n++; }
       while (next < c.currentTime + look) {
       if (amp && n >= STEPS_N * 2) { clearInterval(DESK.iv); setTimeout(ampEnded, 0); return; }
@@ -988,9 +994,11 @@
   function deskNow(k, w) { var n = DESK.el && DESK.el.querySelector('.sd-now'), sg = DESK.song; if (!n || !sg) return; var q = DESK.list ? DESK.kept[DESK.li] : null;
     n.innerHTML = '<b>' + ('0' + (k + 1)) + ' ' + esc(MOODS[sg.m].ins[k].toUpperCase()) + '</b><span>' + esc(w) + '</span>'; }
   function deskDraw() {
-    cancelAnimationFrame(DESK.raf); var cv = DESK.el && DESK.el.querySelector('canvas'); if (!cv || DESK.el.hidden) return; var g = cv.getContext('2d'), dp = Math.min(2, window.devicePixelRatio || 1), Wc = cv.clientWidth, Hc = cv.clientHeight;
+    cancelAnimationFrame(DESK.raf); var cv = DESK.el && DESK.el.querySelector('canvas'); if (!cv || DESK.el.hidden || asleep) return;
+    /* with less motion asked for, the picture is still: only the step that sounds is lit, five times a second */
+    var nd = performance.now(); if (still && nd - (DESK.at || 0) < 200) { DESK.raf = requestAnimationFrame(deskDraw); return; } DESK.at = nd; var g = cv.getContext('2d'), dp = Math.min(2, window.devicePixelRatio || 1), Wc = cv.clientWidth, Hc = cv.clientHeight;
     if (cv.width !== Wc * dp) { cv.width = Wc * dp; cv.height = Hc * dp; } g.setTransform(dp, 0, 0, dp, 0, 0); g.clearRect(0, 0, Wc, Hc);
-    var sg = DESK.song, t = performance.now() / 1000, st = -1, ph = 0; if (DESK.play && sg) { var a = NG.ac(), u = (a.currentTime - DESK.t0) / stepDur(sg); st = Math.floor(u) % STEPS_N; ph = u - Math.floor(u); if (st < 0) st = -1; }
+    var sg = DESK.song, tn = nd / 1000, t = still ? 0 : tn, st = -1, ph = 0; if (DESK.play && sg) { var a = NG.ac(), u = (a.currentTime - DESK.t0) / stepDur(sg); st = Math.floor(u) % STEPS_N; ph = still ? 0 : u - Math.floor(u); if (st < 0) st = -1; }
     var M = MOODS[DESK.mood], ink = 'rgba(233,242,228,', x0 = 14, xv = Wc * 0.5, xw = Wc * 0.7, xe = Wc * 0.82, xy = Wc - 18, cy = Hc / 2, lane = function (k) { return 20 + k * (Hc - 40) / 3; };
     var F = function (al) { return ink + Math.max(0, Math.min(1, al)).toFixed(3) + ')'; }, font = function (px) { g.font = '500 ' + px + 'px "Departure Mono", ui-monospace, Menlo, monospace'; };
     var hit = [0, 0, 0, 0]; if (sg && st >= 0) for (var k0 = 0; k0 < 4; k0++) if (sg.t[k0].charAt(st) !== '.' && !DESK.mute[k0]) hit[k0] = 1 - ph;
@@ -1000,9 +1008,9 @@
       g.setLineDash(off ? [2, 4] : []); g.strokeStyle = F(off ? 0.18 : 0.22 + 0.6 * hit[k]); g.lineWidth = 1; g.beginPath(); g.moveTo(x0, y); g.lineTo(xv - 12, y); g.stroke(); g.setLineDash([]);
       for (var j = 0; j < 8 && row; j++) { var s2 = ((st < 0 ? 0 : st) + j) % STEPS_N, ch = row.charAt(s2); if (ch === '.') continue; var fx = xv - 12 - (j + (st < 0 ? 0 : ph)) * (xv - 12 - x0) / 8, al = off ? 0.15 : 0.35 + 0.5 * (1 - j / 8);
         g.fillStyle = F(al); g.beginPath(); g.arc(fx, y - (+ch - 4.5) * 0.9, 1.6 + (+ch) * 0.18, 0, 7); g.fill();
-        if (j === 0 && st >= 0 && sg.lab && sg.lab[k][s2] && !off) { DESK.word = DESK.word || []; DESK.word[k] = { w: String(sg.lab[k][s2]).slice(0, 16), t: t }; deskNow(k, String(sg.lab[k][s2])); } }
+        if (j === 0 && st >= 0 && sg.lab && sg.lab[k][s2] && !off) { DESK.word = DESK.word || []; DESK.word[k] = { w: String(sg.lab[k][s2]).slice(0, 16), t: tn }; deskNow(k, String(sg.lab[k][s2])); } }
       /* the word that sounded on this lane, held until the next replaces it, fading after a few seconds */
-      var dw = DESK.word && DESK.word[k]; if (dw && DESK.play && !off) { var age = t - dw.t; font(10); g.fillStyle = F(Math.max(0, 0.9 - Math.max(0, age - 3) * 0.3)); g.fillText(dw.w, x0, y - 6); }
+      var dw = DESK.word && DESK.word[k]; if (dw && DESK.play && !off) { var age = tn - dw.t; font(10); g.fillStyle = F(Math.max(0, 0.9 - Math.max(0, age - 3) * 0.3)); g.fillText(dw.w, x0, y - 6); }
       /* the tracks laid with it: one faint lane of dots each, above its own */
       layered().slice(0, 3).forEach(function (l2, li2) { var r2 = l2.t[k]; for (var j2 = 0; j2 < 8; j2++) { var s3 = ((st < 0 ? 0 : st) + j2) % STEPS_N; if (r2.charAt(s3) === '.') continue; g.fillStyle = F(0.22); g.beginPath(); g.arc(xv - 12 - (j2 + ph) * (xv - 12 - x0) / 8, y + 6 + li2 * 3, 1, 0, 7); g.fill(); } });
       /* the voice: a ring that rings when its note sounds */
@@ -1129,7 +1137,11 @@
   api.hush = function () { ampStop(); };
   api.sounding = function () { return !!RECA || DESK.play; };
   /* a song made ahead as a file, 45 seconds that loop unbroken, for the player that keeps playing with the screen locked */
-  api.songFile = function (c) { var sg = songOf(c); return sg ? NG.db().then(function () { return songLoop(sg); }).then(function (r) { return r ? r.blob : null; }, function () { return null; }) : Promise.resolve(null); };
+  /* the last three are kept for the visit: making one takes a phone many seconds, so a second press, or a step back, sounds at once */
+  var SFILE = [];
+  api.songFile = function (c) { var sg = songOf(c), k = [c, TXT.bright, TXT.tempo, DESK.mute].join('|'), had = SFILE.filter(function (q) { return q.k === k; })[0]; if (!sg) return Promise.resolve(null); if (had) return had.p;
+    var it = { k: k, p: NG.db().then(function () { return songLoop(sg); }).then(function (r) { return r ? r.blob : null; }, function () { return null; }) }; SFILE = [it].concat(SFILE).slice(0, 3);
+    it.p.then(function (f) { if (!f) SFILE = SFILE.filter(function (q) { return q !== it; }); }); return it.p; };
   api.desk = function (o) { if (o === false) deskClose(); else deskOpen(o && o.code ? songOf(o.code) : null); return DESK.song ? { code: songCode(DESK.song), play: DESK.play, kept: DESK.kept.length, loop: S.lastLoop || 0 } : null; };
   api.songLoop = function () { return DESK.song ? songLoop(DESK.song).then(function (r) { return r ? { bytes: r.blob.size, seconds: r.seconds } : null; }) : Promise.resolve(null); };
   /* seven devices, each earned on its own and never opening another: the simple ones (the music, INTENTION with W.I.S.H.'s lines,
@@ -1265,7 +1277,7 @@
     var p = still ? 0.5 : 0.5 + 0.5 * Math.sin(t * 1.6), g = x.createRadialGradient(L.cx, L.cy, 1, L.cx, L.cy, 46 + 10 * p); g.addColorStop(0, 'rgba(244,241,232,.34)'); g.addColorStop(1, 'rgba(244,241,232,0)');
     x.fillStyle = g; x.fillRect(L.cx - 70, L.cy - 70, 140, 140);
     /* the three rings wound tight round it, a bundle before anything is drawn out */
-    RINGS.forEach(function (k, i) { var pts = []; for (var j = 0; j <= 40; j++) { var q = ringPt(k, 2 * Math.PI * j / 40, t * (1.4 + i * 0.3), 13 + i * 2.2 + p * 1.5, L.cx, L.cy); pts.push(q); } stroke(pts, 0.7, 0.75, false); });
+    RINGS.forEach(function (k, i) { var pts = []; for (var j = 0; j <= 40; j++) { var q = ringPt(k, 2 * Math.PI * j / 40, (still ? 1 : t) * (1.4 + i * 0.3), 13 + i * 2.2 + p * 1.5, L.cx, L.cy); pts.push(q); } stroke(pts, 0.7, 0.75, false); });
     dot(L.cx, L.cy, 4.2 + p * 1.2, 0.98);
   }
   function drawBang(t, k) {
@@ -1291,8 +1303,9 @@
     out.gain.setTargetAtTime(0.385, c.currentTime, 1.8); window.__auraHum = 0.385;
   }
   function humSet(on) { if (!hum) return; var c = NG.ac(); hum.out.gain.setTargetAtTime(on && !mute ? 0.385 : 0, c.currentTime, on ? 1 : 0.3); window.__auraHum = on && !mute ? 0.385 : 0; }
+  /* quiet, it is left alone, so the sound engine can go to sleep and a phone is not kept warm by a drone no one hears */
   function humFrame(rs, b) {
-    if (!hum) return; var c = NG.ac(), tt = c.currentTime;
+    if (!hum || !window.__auraHum) return; var c = NG.ac(), tt = c.currentTime;
     hum.v.forEach(function (v, i) {
       if (rs) { var q = rs[i]; v.g.gain.setTargetAtTime(0.006 + 0.03 * q[2] * q[2], tt, 0.3); v.f.frequency.setTargetAtTime(260 + 1400 * q[2], tt, 0.3); if (v.p) v.p.pan.setTargetAtTime(Math.max(-0.8, Math.min(0.8, (q[0] - L.cx) / L.R)), tt, 0.3); }
       else if (b) { v.g.gain.setTargetAtTime(0.014 + 0.012 * b.p, tt, 0.4); v.f.frequency.setTargetAtTime(300 + 500 * b.p + (i === S.stage % 3 ? 300 : 0) + 260 * humGrow(), tt, 0.5); if (v.p) v.p.pan.setTargetAtTime((i - 1) * 0.5, tt, 0.6); }
@@ -1567,6 +1580,8 @@
     raf = 0; if (asleep || document.hidden) return; S.frames = (S.frames || 0) + 1;
     /* the next frame is asked for first: one bad frame never stops the creature */
     raf = requestAnimationFrame(frame);
+    /* with less motion asked for, the drawing rests: twelve looks a second once a move is over */
+    if (still && last && now - last < 80 && now - S.t0 > 1500 && !(S.fade < 1)) return;
     /* the home's pace (sixty at most, thirty on a phone that cannot hold sixty) */
     if (last && window.NGPERF && now - last < window.NGPERF.min) return;
     try { draw1(now); } catch (e) { S.ferr = (S.ferr || 0) + 1; if (!frame.told) { frame.told = 1; console.error('aura frame: ' + (e && e.stack || e)); } }
@@ -2794,7 +2809,7 @@
   api.awake = function () { return !asleep; };
   api.sleep = function () { asleep = true; devLetGo(); root.hidden = true; humSet(false); };
   var awakeFor = function () { return !location.hash || /^#booth/i.test(location.hash); };
-  api.wake = function () { if (!awakeFor()) return; asleep = false; root.hidden = false; layout(); humSet(S.mode !== 'seed'); go(); };
+  api.wake = function () { if (!awakeFor()) return; asleep = false; root.hidden = false; layout(); humSet(S.mode !== 'seed'); go(); if (DESK.el && !DESK.el.hidden) deskDraw(); };
   api.state = function () { return { mode: S.mode, stage: S.stage, deep: S.deep, sel: S.sel || null, piece: P ? { style: P.style || NG.styleOn(), say: P.say, lat: P.lat, lng: P.lng, photo: !!P.photo, eye: !!P.eye, art: P.art, lines: P.lines, code: P.note && P.note.code, sent: !!P.sent, caught: caught(P), pos: P.pos, adds: P.adds, cn: P.note ? P.note.cn : '', folioId: P.folioId || '', tf: P.tf, paper: P.paper, ptone: P.ptone, spPhoto: !!P.spPhoto } : null, boxes: lastBoxes, halo: S.halo || 0, slip: !!MINI.c, round: !!S.round, form: FORM.key, frames: S.frames || 0, me: S.me || null, folio: slides().length, zoom: SH.pswp && SH.pswp.currSlide ? SH.pswp.currSlide.currZoomLevel / SH.pswp.currSlide.zoomLevels.initial : 1, showing: !!SH.pswp, shows: [SH.n || 0, SH.d || 0], pix: { sub: PIX.sub, tone: PIX.tone }, print: S.lastPrint || null, hum: window.__auraHum || 0, layers: window.__auraLayers || 0, pf: !!PF, noise: !!N3 }; };
   /* the last receipt as it went to the printer, for a look at it */
   /* the receipt as it would print, drawn without sending it (for checking it against the poster) */
@@ -2815,7 +2830,9 @@
   api.sheet = function () { return S.lastSheet ? S.lastSheet.toDataURL('image/png') : null; };
   api.go = function (m, s) { if (m === 'globe') { if (S.mode === 'seed') bang(); setMode('globe'); } if (m === 'iruk') { setMode('globe'); toIruk(s || 0); } };
   addEventListener('resize', function () { layout(); if (MAPV.draw && S.deep) MAPV.draw(); selBox(); });
-  document.addEventListener('visibilitychange', function () { if (!document.hidden) go(); });
+  /* the phone locked or another tab in front: the drone goes quiet, as the base's does, and comes back with the page; a song plays on */
+  var humBack = false;
+  document.addEventListener('visibilitychange', function () { if (document.hidden) { humBack = !!window.__auraHum; if (humBack) humSet(false); return; } if (humBack && !asleep && !DESK.play) humSet(true); humBack = false; go(); });
   /* a radio song's link followed while here: taken in as at the start, in the radio's window */
   addEventListener('hashchange', function () {
     if (/^#mix=/i.test(location.hash)) { MIX_IN = location.hash.slice(5); try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* file:// */ } if (asleep) api.wake(); openDev(0, 'mix'); return; }

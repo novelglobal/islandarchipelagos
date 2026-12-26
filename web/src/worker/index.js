@@ -7,7 +7,7 @@
 
    Kept to a minimum: no accounts, no addresses kept. A sender's network address is only ever counted, hashed with a
    salt that changes each day, and forgotten within the hour. A story not approved within 30 days is deleted; a print
-   job waits a day at most, and once printed only its status is kept, for a week. A preview build has its own database. */
+   job waits a day at most for its printer (one waiting for approval, a week), and once printed only its status is kept, for a week. A preview build has its own database. */
 import FARM from '../../repo-static/farm-core.js';
 import { BUILD, PREVIEW, PARTNERS, PART_IDS, PART_KIND } from './stamp.js';
 import { FIRST_PLAY } from './first-play.js';
@@ -21,7 +21,9 @@ const json = (o, status = 200) => new Response(JSON.stringify(o), { status, head
 const fail = (status, error) => json({ error }, status);
 const now = () => Date.now();
 const H = 3600e3, DAY = 24 * H;
-const LIMIT = { example: 700e3, body: 4.2e6, sig: 9000, record: 20e3, cells: 60e3, cellsN: 200, photo: 420e3, full: 14e6, bodyBig: 20e6, escpos: 900e3, mesh: 240, waiting: 2000, perPrinter: 10, sends: 20, gap: 60e3 };
+/* a whole class can share one Wi-Fi, which looks like one place from here: what each phone does once around a print has room for all of them */
+const CLASS = 60;
+const LIMIT = { example: 700e3, body: 4.2e6, sig: 9000, record: 20e3, cells: 60e3, cellsN: 200, photo: 420e3, full: 14e6, bodyBig: 20e6, escpos: 900e3, mesh: 240, waiting: 2000, perPrinter: 40, sends: 60, gap: 60e3 };
 /* a pack of cells: up to 200, each with a place on the ground and a short name */
 const cellsOk = t => { if (typeof t !== 'string' || t.length > LIMIT.cells) return false; let d; try { d = JSON.parse(t); } catch (e) { return false; }
   return !!d && Array.isArray(d.cells) && d.cells.length >= 1 && d.cells.length <= LIMIT.cellsN && d.cells.every(c => c && Number.isFinite(c.lat) && Number.isFinite(c.lng) && Math.abs(c.lat) <= 90 && Math.abs(c.lng) <= 180 && typeof c.n === 'string' && c.n.length <= 80); };
@@ -75,7 +77,7 @@ const SCHEMA = [
 ];
 /* SCHEMA_V: the database's version. Raise it by one whenever a table or a column is added below: each database (the live one and the
    preview's) then makes the changes once and keeps the number, and every start after is one read */
-const SCHEMA_V = 27;
+const SCHEMA_V = 28;
 const readied = new WeakMap();
 function ready(db) {
   if (!readied.has(db)) readied.set(db, (async () => {
@@ -189,6 +191,9 @@ async function upgrade(db, was = 0) {
        grey order and the photograph tweaks made for dots, once; the set, words, speed and curve stay */
     if (was && was < 21) { try { const r = await db.prepare("SELECT v FROM settings WHERE k = 'printq'").first(); const q = r && r.v ? JSON.parse(r.v) : null;
       if (q && typeof q === 'object') { for (const k of ['dither', 'order', 'gamma', 'sharpen', 'local', 'contrast', 'clip']) delete q[k]; await db.prepare("UPDATE settings SET v = ? WHERE k = 'printq'").bind(JSON.stringify(q)).run(); } } catch (e) { /* none saved */ } }
+    /* version 28. an island a trial run paired by mistake, on for two minutes and never printed to: that one only, known by its id, its number and when it was made */
+    if (was && was < 28) { try { const r = await db.prepare("SELECT id FROM printers WHERE id = 'kines-2' AND number = 4 AND self = 1 AND created BETWEEN 1798284420000 AND 1798284780000 AND NOT EXISTS (SELECT 1 FROM jobs WHERE printer = 'kines-2') AND NOT EXISTS (SELECT 1 FROM stories WHERE dest = 'kines-2')").first();
+      if (r) await pairs(db); if (r) await db.batch([db.prepare('DELETE FROM pairs WHERE printer = ?').bind(r.id), db.prepare('DELETE FROM printers WHERE id = ?').bind(r.id)]); } catch (e) { /* nothing to let go of */ } }
     await db.prepare("INSERT INTO settings (k, v) VALUES ('~schema', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(String(SCHEMA_V)).run();
 }
 /* each printer's island number, given the first time it is paired, in that order: novel.global's own is 1, the islands 2 and up. It stays
@@ -278,7 +283,7 @@ async function printGap(db, env, req, who, set, P) { const sec = P && P.gap != n
   const ip = req.headers.get('cf-connecting-ip') || 'local'; const day = new Date().toISOString().slice(0, 10); const t0 = now();
   const sk = typeof set === 'string' && /^[A-Za-z0-9]{6,24}$/.test(set) ? `gapset:${set}` : null;
   if (sk) { const g = await db.prepare('SELECT count(*) AS n, min(t) AS t FROM hits WHERE k = ? AND t > ?').bind(sk, t0 - 600e3).first(); if (g && g.n > 0 && g.n < 12 && g.t > t0 - 180e3) { await db.prepare('INSERT INTO hits (k, t) VALUES (?, ?)').bind(sk, t0).run(); return 0; } }
-  const ks = [`gap:${(await sha256(`${ip}|${day}|${env.ADMIN_KEY || ''}|gap`)).slice(0, 24)}`]; if (who) ks.push(`gap:${who}`); const t = now();
+  const ks = [who ? `gap:${who}` : `gap:${(await sha256(`${ip}|${day}|${env.ADMIN_KEY || ''}|gap`)).slice(0, 24)}`], t = now();
   const r = await db.prepare(`SELECT max(t) AS t FROM hits WHERE k IN (${ks.map(() => '?').join(',')}) AND t > ?`).bind(...ks, t - GAP).first(); if (r && r.t) return Math.ceil((r.t + GAP - t) / 1000);
   if (sk) ks.push(sk); await db.batch(ks.map(k => db.prepare('INSERT INTO hits (k, t) VALUES (?, ?)').bind(k, t))); return 0; }
 /* how often a visitor has asked: counted under a hash that changes daily, kept an hour */
@@ -289,12 +294,40 @@ async function tooMany(db, env, req, kind, max, windowMs) {
   if (n >= max) return true;
   await db.prepare('INSERT INTO hits (k, t) VALUES (?, ?)').bind(k, t).run(); return false;
 }
-/* the housekeeping, now and then: what has waited too long goes, and what was printed keeps only its status */
+/* where a request comes from: its address, or for the long kind the half that names the household */
+const whereOf = req => { const ip = req.headers.get('cf-connecting-ip') || 'local'; if (!ip.includes(':') || ip.includes('.')) return ip; const [a, b] = ip.split('::'), x = a ? a.split(':') : [], y = b ? b.split(':') : [];
+  return (b === undefined ? x : [...x, ...Array(Math.max(0, 8 - x.length - y.length)).fill('0'), ...y]).slice(0, 4).map(g => (parseInt(g, 16) || 0).toString(16)).join(':'); };
+/* codes and passwords that were not right, by how many different ones came from one place: [how many, for how long]. The same one again counts once, so a
+   page left open with an old one runs nothing out. Past the number nothing from there is taken until the time is up. A phone holding its code's home key
+   is never counted. Kept as every count here is: hashed, for the hour */
+const GUESS = { admin: [10, 10 * 60e3], code: [12, H], home: [6, H], ask: [120, H], read: [300, H], class: [120, 10 * 60e3], name: [12, 10 * 60e3], isle: [60, 10 * 60e3] };
+/* of: the one thing tried (a student's name), where each has a share of its own */
+const guessAt = async (env, req, kind, of) => `g.${kind}:${(await sha256(`${whereOf(req)}|${new Date().toISOString().slice(0, 10)}|${env.ADMIN_KEY || ''}|guess${of ? '|' + of : ''}`)).slice(0, 24)}:`;
+const guessOne = async (env, req, kind, what, of) => (await guessAt(env, req, kind, of)) + (await sha256(`${what}|${env.ADMIN_KEY || ''}|${kind}`)).slice(0, 12);
+async function guessNote(db, env, req, kind, what, of) { const k = await guessOne(env, req, kind, what, of), t = now(); await db.prepare('INSERT INTO hits (k, t) SELECT ?, ? WHERE NOT EXISTS (SELECT 1 FROM hits WHERE k = ? AND t > ?)').bind(k, t, k, t - GUESS[kind][1]).run(); }
+/* more: this one is written down already, before it was looked at */
+async function guessShut(db, env, req, kind, more, of) { const h = await guessAt(env, req, kind, of), { n } = await db.prepare('SELECT count(DISTINCT k) AS n FROM hits WHERE k > ? AND k < ? AND t > ?').bind(h, h + '~', now() - GUESS[kind][1]).first(); return n >= GUESS[kind][0] + (more ? 1 : 0); }
+/* a code about to be used: true when this place has had its share. guessRight lets go of it once it proves right */
+async function guessCode(db, env, req, kind, who) { if (await holdsHome(env, req, who)) return false; await guessNote(db, env, req, kind, who); return guessShut(db, env, req, kind, true); }
+const guessRight = async (db, env, req, kind, who) => db.prepare('DELETE FROM hits WHERE k = ?').bind(await guessOne(env, req, kind, who)).run();
+const holdsHome = async (env, req, who, k) => { const h = k || req.headers.get('x-home') || ''; return !!codeKey(env) && /^[0-9a-f]{16}$/.test(h) && same(h, await homeKey(env, who)); };
+/* a print waiting for its printer is let go a day after it was sent, approved or last tried; one waiting for approval is kept a week, the newest twenty of
+   each printer, and after its first day holds no place in the queue */
+const HOLD = { for: 7 * DAY, n: 20 };
+const stale = t => `max(created, COALESCE(lease, 0)) < ${t - DAY}`;
+const inQueue = (a = '') => `(${a}status IN ('queued', 'printing') OR (${a}status = 'held' AND ${a}created > ${now() - DAY}))`;
+/* the housekeeping runs after an answer has gone, never before one: once in five minutes for the whole site (~tidy says when it last ran) */
+const TIDY = 5 * 60e3; let tidyAt = 0;
+function tidyUp(db, env, ctx, soon) { const t = now(); if (!soon && t - tidyAt < TIDY) return; tidyAt = t;
+  const p = (async () => { const r = await db.prepare("INSERT INTO settings (k, v) VALUES ('~tidy', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v WHERE CAST(v AS INTEGER) < ? OR CAST(v AS INTEGER) > ?").bind(String(t), t - TIDY, t + TIDY).run(); if (r.meta && r.meta.changes) await tidy(db, env); })().catch(() => { /* the next one */ });
+  if (ctx) ctx.waitUntil(p); }
+/* the housekeeping: what has waited too long goes, and what was printed keeps only its status */
 async function tidy(db, env) {
-  const t = now(); await tapesGo(db, env); await codesGo(db, t);
+  const t = now(); await tapesGo(db, env); await codesGo(db, t); if (env.MEDIA) await pinBytes(db, env).catch(() => 0);
   await db.batch([
     db.prepare('DELETE FROM hits WHERE t < ?').bind(t - H),
-    db.prepare("UPDATE jobs SET status = 'expired', escpos = NULL, mesh = NULL, done = ? WHERE status IN ('held', 'queued') AND created < ?").bind(t, t - DAY),
+    db.prepare(`UPDATE jobs SET status = 'expired', escpos = NULL, mesh = NULL, done = ? WHERE status IN ('queued', 'printing') AND ${stale(t)}`).bind(t),
+    db.prepare("UPDATE jobs SET status = 'expired', escpos = NULL, mesh = NULL, done = ? WHERE status = 'held' AND created < ? AND (story IS NULL OR created < ? OR (SELECT count(*) FROM jobs h WHERE h.printer = jobs.printer AND h.status = 'held' AND h.created > jobs.created) >= ?)").bind(t, t - DAY, t - HOLD.for, HOLD.n),
     db.prepare("UPDATE jobs SET escpos = NULL, mesh = NULL WHERE status IN ('printed', 'failed', 'expired') AND escpos IS NOT NULL"),
     db.prepare('DELETE FROM jobs WHERE done IS NOT NULL AND done < ?').bind(t - 7 * DAY),
     db.prepare("DELETE FROM stories WHERE status IN ('waiting', 'refused', 'deleted') AND created < ?").bind(t - 365 * DAY),
@@ -447,9 +480,9 @@ async function tapesGo(db, env) {
 async function live(db, env, req) {
   const b = await body(req), who = typeof b.who === 'string' ? b.who : '';
   if (!WHO.test(who) || !CODE.test(b.code || '')) return fail(400, 'live');
-  if (await tooMany(db, env, req, 'live', 12, 10 * 60e3)) return fail(429, 'too many');
-  if (!(await madeOn(db))) return fail(503, 'closed');
-  const s = await db.prepare("SELECT id, status, art FROM stories WHERE code = ? AND who = ? AND gone IS NULL AND kind NOT IN ('message', 'example') ORDER BY created DESC LIMIT 1").bind(b.code, who).first();
+  if (await tooMany(db, env, req, 'live', CLASS, 10 * 60e3)) return fail(429, 'too many');
+  if (!(await madeOn(db))) return fail(503, 'closed'); if (await guessCode(db, env, req, 'code', who)) return fail(429, 'too many');
+  const s = await db.prepare("SELECT id, status, art FROM stories WHERE code = ? AND who = ? AND gone IS NULL AND kind NOT IN ('message', 'example') ORDER BY created DESC LIMIT 1").bind(b.code, who).first(); if (s) await guessRight(db, env, req, 'code', who);
   if (!s || ['refused', 'deleted', 'expired'].includes(s.status)) return fail(404, 'not found');
   if (!s.art) return fail(409, 'no picture');
   if (s.status !== 'shown') await db.prepare("UPDATE stories SET status = 'shown', decided = ? WHERE id = ?").bind(now(), s.id).run();
@@ -457,12 +490,14 @@ async function live(db, env, req) {
 }
 async function mine(db, env, req, who, id) {
   if (!WHO.test(who || '')) return fail(400, 'who');
-  if (await tooMany(db, env, req, 'mine', 60, 10 * 60e3)) return fail(429, 'too many');
+  if (await tooMany(db, env, req, 'mine', 4 * CLASS, 10 * 60e3)) return fail(429, 'too many');
+  const hk = new URL(req.url).searchParams.get('k'), holds = await holdsHome(env, req, who) || await holdsHome(env, req, who, hk);
+  if (!holds && (id ? await guessCode(db, env, req, 'code', who) : await guessShut(db, env, req, 'ask'))) return fail(429, 'too many');
   await db.prepare('UPDATE makers SET last = ? WHERE who = ?').bind(now(), who).run();
-  if (id) { const r = await db.prepare('UPDATE stories SET gone = ? WHERE id = ? AND who = ? AND gone IS NULL').bind(now(), id, who).run(); return r.meta && r.meta.changes ? json({ ok: true }) : fail(404, 'not found'); }
+  if (id) { const r = await db.prepare('UPDATE stories SET gone = ? WHERE id = ? AND who = ? AND gone IS NULL').bind(now(), id, who).run(); if (!(r.meta && r.meta.changes)) return fail(404, 'not found'); await guessRight(db, env, req, 'code', who); return json({ ok: true }); }
   const { results } = await db.prepare(`SELECT id, code, kind, status, body, created, decided, (photo IS NOT NULL OR pic IS NOT NULL) AS has_photo FROM stories WHERE who = ? AND gone IS NULL AND kind NOT IN ('example', 'play', 'message') ORDER BY created DESC LIMIT 100`).bind(who).all();
-  const mk = await kinOf(db, who), kp = await db.prepare('SELECT COALESCE(keep, first + ?) AS k FROM makers WHERE who = ?').bind(KEEP.fresh, who).first();
-  const hk = new URL(req.url).searchParams.get('k'), st = hk && codeKey(env) && await same(hk, await homeKey(env, who)) ? await stampsOf(db, who) : null;
+  const mk = await kinOf(db, who), kp = await db.prepare('SELECT COALESCE(keep, first + ?) AS k FROM makers WHERE who = ?').bind(KEEP.fresh, who).first(); if (!kp && !holds) await guessNote(db, env, req, 'ask', who);
+  const st = hk && await holdsHome(env, req, who, hk) ? await stampsOf(db, who) : null;
   const own = st ? { stamps: st, animal: ((await db.prepare('SELECT animal FROM makers WHERE who = ?').bind(who).first()) || {}).animal != null, mods: (await db.prepare('SELECT id, name, number FROM printers WHERE mods LIKE ?').bind('%"' + who + '"%').all()).results.map(p => ({ id: p.id, name: p.name || p.id, number: p.number || null })) } : null;
   return json({ ...(own || {}), keep: (kp && kp.k) || 0, lv: (mk && mk.lv) || 0, kin: mk ? mk.kin : null, printed: !!(mk && mk.printed), open: !!(await settingsOf(db)).allOpen, ...(mk && mk.printed ? { via: mk.via === 'ghost' ? 'ghost' : 'print' } : {}), mine: results.map(r => ({ id: r.id, code: r.code, kind: r.kind, shown: r.status === 'shown', at: r.created, photo: r.status === 'shown' && !!r.has_photo, body: r.status === 'shown' ? r.body : '' })) });
 }
@@ -473,6 +508,12 @@ async function send(db, env, req) {
   /* a send refused for a printer is noted on it, for the approval page to show */
   const refuse = async (code, why) => { if (typeof b.dest === 'string' && b.dest && b.dest !== 'mesh') { try { await db.prepare('UPDATE printers SET refused = ? WHERE id = ?').bind(JSON.stringify({ why, at: now() }), b.dest).run(); } catch (e) { /* no such printer */ } } return fail(code, why); };
   if (await tooMany(db, env, req, 'send', LIMIT.sends, 10 * 60e3)) return refuse(429, 'too many sends from one place in ten minutes');
+  /* the same send again (its answer was lost on the way): what it came to the first time, and nothing printed twice. Kept a day */
+  const once = typeof b.once === 'string' && /^[A-Za-z0-9]{12,40}$/.test(b.once) ? `once:${b.once}:` : '';
+  if (once) { const w = await db.prepare('SELECT k FROM hits WHERE k > ? AND k < ? LIMIT 1').bind(once, once + '~').first(); if (w) { const [t0, i0] = w.k.slice(once.length).split('.');
+    const s0 = t0 === 's' ? await db.prepare('SELECT id, status FROM stories WHERE id = ?').bind(i0).first() : null, j0 = await db.prepare(`SELECT id, status FROM jobs WHERE ${t0 === 's' ? 'story' : 'id'} = ? ORDER BY created DESC LIMIT 1`).bind(i0).first();
+    if (s0 || j0) return json({ id: s0 ? s0.id : null, status: s0 ? s0.status : 'private', job: j0 || null, again: true, ...(j0 && j0.status !== 'held' ? { straight: true } : {}) }); } }
+  const did = x => db.prepare('INSERT INTO hits (k, t) VALUES (?, ?)').bind(once + x, now() + DAY);
   const kind = ['record', 'cells', 'example', 'message'].includes(b.kind) ? b.kind : 'story';
   /* a pop-up's own link: open only while the pop-up is, and its prints go straight out on its printer (or novel.global's) unless it asks for approval */
   /* a phone that came in by the pop-up's link carries its key (a cookie): with FREE PRINTING on, every card it prints goes straight out too */
@@ -504,10 +545,10 @@ async function send(db, env, req) {
   if (popP && b.from === 'pop' && (popP.private !== false || b.keep === false)) {
     if (!P || !b.escpos || !(dest === (popP.to || '') || dest === popP.id || dest === 'novelglobal')) return fail(400, 'dest');
     const tp = now(); await db.prepare("UPDATE jobs SET status = 'failed', error = 'not printed in time', escpos = NULL, done = ? WHERE story IS NULL AND status IN ('queued', 'held') AND created < ?").bind(tp, tp - 6 * 36e5).run();
-    const { q } = await db.prepare("SELECT count(*) AS q FROM jobs WHERE printer = ? AND status IN ('held', 'queued', 'printing')").bind(dest).first(); if (q >= LIMIT.perPrinter) return fail(503, 'its queue is full');
+    const { q } = await db.prepare(`SELECT count(*) AS q FROM jobs WHERE printer = ? AND ${inQueue()}`).bind(dest).first(); if (q >= LIMIT.perPrinter) return fail(503, 'its queue is full');
     const gap = await printGap(db, env, req, typeof b.who === 'string' && WHO.test(b.who) ? b.who : null, b.set, P); if (gap) return json({ error: 'wait', wait: gap }, 429);
     const jb = { id: rid(), status: 'queued' };
-    await db.batch([db.prepare('INSERT INTO jobs (id, printer, story, code, escpos, mesh, status, created) VALUES (?, ?, NULL, ?, ?, NULL, ?, ?)').bind(jb.id, dest, b.code, b.escpos, jb.status, tp), db.prepare('UPDATE printers SET warm = ? WHERE id = ?').bind(tp, dest)]);
+    await db.batch([db.prepare('INSERT INTO jobs (id, printer, story, code, escpos, mesh, status, created) VALUES (?, ?, NULL, ?, ?, NULL, ?, ?)').bind(jb.id, dest, b.code, b.escpos, jb.status, tp), db.prepare('UPDATE printers SET warm = ? WHERE id = ?').bind(tp, dest), ...(once ? [did('j.' + jb.id)] : [])]);
     return json({ id: null, status: 'private', job: jb, straight: true }, 201);
   }
   /* FREE PRINTING (on to begin with): every print goes straight out. PRINT PASS (off to begin with): a printed pass is neither asked for nor used up */
@@ -530,7 +571,7 @@ async function send(db, env, req) {
   const ops = [db.prepare('INSERT INTO stories (id, code, kind, status, body, photo, pic, lat, lng, dest, created, decided, who, origin, here, thumb) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(id, b.code, kind, st0, b.body, inR2 ? null : pic, inR2 ? pic.length : null, lat, lng, dest || null, t, live ? t : null, who, origin, here, th0)];
   let job = null, relay = null, only = false;
   if (P && (b.escpos || b.mesh)) {
-    const { q } = await db.prepare("SELECT count(*) AS q FROM jobs WHERE printer = ? AND status IN ('held', 'queued', 'printing')").bind(dest).first(); if (q >= LIMIT.perPrinter) return refuse(503, 'its queue is full');
+    const { q } = await db.prepare(`SELECT count(*) AS q FROM jobs WHERE printer = ? AND ${inQueue()}`).bind(dest).first(); if (q >= LIMIT.perPrinter) return refuse(503, 'its queue is full');
     const gap = await printGap(db, env, req, who, b.set, P); if (gap) return json({ error: 'wait', wait: gap }, 429);
     /* held for the touch screen only while it is there: a screen not heard from for two and a half minutes is passed by */
     /* touch screens are off unless the owner turns them on (touchOn): then nothing waits on one */
@@ -545,7 +586,7 @@ async function send(db, env, req) {
       if (only) job.status = relay[0].status; }
   }
   if (toMesh) { const gm = await printGap(db, env, req, who); if (gm) return json({ error: 'wait', wait: gm }, 429);
-    const { results: radios } = await db.prepare(`SELECT p.id, p.auto, (SELECT count(*) FROM jobs j WHERE j.printer = p.id AND j.status IN ('held', 'queued', 'printing')) AS q
+    const { results: radios } = await db.prepare(`SELECT p.id, p.auto, (SELECT count(*) FROM jobs j WHERE j.printer = p.id AND ${inQueue('j.')}) AS q
       FROM printers p WHERE p.mesh = 1 AND p.token IS NOT NULL`).all();
     for (const r of radios) { if (r.q >= LIMIT.perPrinter) continue; const jb = { id: rid(), status: 'queued' }; job = job || jb;
       ops.push(db.prepare('INSERT INTO jobs (id, printer, story, code, escpos, mesh, status, created) VALUES (?, ?, ?, ?, NULL, ?, ?, ?)').bind(jb.id, r.id, id, b.code, b.mesh, jb.status, t)); }
@@ -554,6 +595,7 @@ async function send(db, env, req) {
   if (who) ops.push(db.prepare('INSERT INTO makers (who, first, last, posts, stage, lv, kin) VALUES (?, ?, ?, 1, ?, ?, (SELECT COALESCE(MAX(kin), -1) + 1 FROM makers)) ON CONFLICT(who) DO UPDATE SET last = excluded.last, posts = posts + 1, stage = COALESCE(excluded.stage, stage), lv = max(COALESCE(lv, 0), excluded.lv)').bind(who, t, t, typeof b.stage === 'string' && b.stage ? b.stage.slice(0, 60) : null, lv));
   if (dest && !toMesh) ops.push(db.prepare('UPDATE printers SET warm = ? WHERE id = ?').bind(t, dest));
   if (who) ops.push(keepMade(db, who));
+  if (once) ops.push(did('s.' + id));
   await db.batch(ops);
   /* the full photograph, kept in R2 when it is bound; the print and the site never need it */
   const lowRes = (await settingsOf(db)).lowRes, full = env.MEDIA && b.full && !lowRes ? dataFile(b.full, LIMIT.full) : null, art = env.MEDIA && b.art ? dataURL(b.art, LIMIT.full) : null;
@@ -576,7 +618,7 @@ const PH_OK = /^https:\/\/(inaturalist-open-data\.s3\.amazonaws\.com|static\.ina
 async function learnKinds(db, env, req) {
   if (levelOf() >= 2) return fail(503, 'resting');
   const b = await body(req), list = Array.isArray(b.kinds) ? b.kinds.slice(0, 60) : []; if (!list.length) return fail(400, 'kinds');
-  if (await tooMany(db, env, req, 'kinds', 12, 10 * 60e3)) return fail(429, 'too many');
+  if (await tooMany(db, env, req, 'kinds', CLASS, 10 * 60e3)) return fail(429, 'too many');
   const s = (v, n, re) => (typeof v === 'string' && v.length <= n && (!re || re.test(v)) ? v : ''), t = now();
   const ok = list.filter(k => k && Number.isInteger(k.id) && k.id > 0 && k.id < 1e10 && s(k.n, 120));
   if (!ok.length) return fail(400, 'kinds');
@@ -691,7 +733,7 @@ const linksAt = r => r.id === 'novelglobal' ? LINKS : linksOf(r.links);
 /* the islands a print here goes on to: each one there, paired or a ghost, taking W.I.S.H., its queue not full */
 /* a ghost relays only to ghosts: nothing it makes reaches a real printer. A TEST is reached only from its own real island (JOIN echo, for trials) */
 async function relayTo(db, ids, from, ghost) { if (!ids.length) return [];
-  const { results } = await db.prepare(`SELECT p.id, p.name, p.number, p.auto, p.mesh, p.links, p.ghost, p.test_of, p.token IS NOT NULL AS paired, (SELECT count(*) FROM jobs j WHERE j.printer = p.id AND j.status IN ('held', 'queued', 'printing')) AS q FROM printers p WHERE p.id IN (${ids.map(() => '?').join(', ')})`).bind(...ids).all();
+  const { results } = await db.prepare(`SELECT p.id, p.name, p.number, p.auto, p.mesh, p.links, p.ghost, p.test_of, p.token IS NOT NULL AS paired, (SELECT count(*) FROM jobs j WHERE j.printer = p.id AND ${inQueue('j.')}) AS q FROM printers p WHERE p.id IN (${ids.map(() => '?').join(', ')})`).bind(...ids).all();
   return ids.map(id => results.find(r => r.id === id)).filter(r => r && r.id !== from && (r.paired || r.ghost) && (!ghost || r.ghost) && (!r.test_of || r.test_of === from) && linksAt(r).includes('wish') && r.q < LIMIT.perPrinter); }
 /* an island that mirrors another shows its picks, when that one shares its cards */
 async function isleSrc(db, id) { const p = await db.prepare('SELECT id, joins FROM printers WHERE id = ?').bind(id).first(), m = p && joinsOf(p).mirror; if (!m) return id;
@@ -738,7 +780,7 @@ const TEXTS = Object.fromEntries(setOf(TEXT).map(([k, x]) => [k, x[1]]));
 /* texts the public settings never show: the pop-up's private link, and the approval page's own groups */
 const HIDDEN_TEXTS = setOf(TEXT).filter(([, x]) => x[2] === HIDE).map(([k]) => k);
 /* what the full-size photographs take in R2: full holds each one's size (1, for those kept before sizes were, counts as the largest) */
-async function r2Bytes(db) { const r = await db.prepare(`SELECT coalesce(sum(CASE WHEN full = 1 THEN ${LIMIT.full} ELSE coalesce(full, 0) END), 0) + coalesce(sum(art), 0) + coalesce(sum(pic), 0) AS b FROM stories WHERE full IS NOT NULL OR art IS NOT NULL OR pic IS NOT NULL`).first(); const c = await db.prepare('SELECT coalesce(sum(cov), 0) AS b FROM posts').first().catch(() => null); const tp = await db.prepare('SELECT coalesce(sum(bytes), 0) AS b FROM tapes').first().catch(() => null); const cp = await db.prepare('SELECT coalesce(sum(bytes), 0) AS b FROM cardpics').first().catch(() => null); return ((r && r.b) || 0) + ((c && c.b) || 0) + ((tp && tp.b) || 0) + ((cp && cp.b) || 0); }
+async function r2Bytes(db) { const r = await db.prepare(`SELECT coalesce(sum(CASE WHEN full = 1 THEN ${LIMIT.full} ELSE coalesce(full, 0) END), 0) + coalesce(sum(art), 0) + coalesce(sum(pic), 0) AS b FROM stories WHERE full IS NOT NULL OR art IS NOT NULL OR pic IS NOT NULL`).first(); const c = await db.prepare('SELECT coalesce(sum(cov), 0) AS b FROM posts').first().catch(() => null); const tp = await db.prepare('SELECT coalesce(sum(bytes), 0) AS b FROM tapes').first().catch(() => null); const cp = await db.prepare('SELECT coalesce(sum(bytes), 0) AS b FROM cardpics').first().catch(() => null); const pn = await db.prepare("SELECT CAST(v AS INTEGER) AS b FROM settings WHERE k = '~pinb'").first().catch(() => null); return ((r && r.b) || 0) + ((c && c.b) || 0) + ((tp && tp.b) || 0) + ((cp && cp.b) || 0) + ((pn && pn.b) || 0); }
 /* the wall of posters: every poster shown on the site, as designed, the starred first; each with how much its talk has said */
 async function posters(db, url) {
   const sb = await seenBy(db, url); if (!sb.all && !sb.isle) return json({ posters: [] });
@@ -826,6 +868,9 @@ async function printerAuth(db, req, id, can) {
   if (!p || !p.token || !tok || !(await same(await sha256(tok), p.token))) return null;
   if (!p.seen || now() - p.seen > 60e3 || (can !== undefined && can !== p.can)) await (can === undefined ? db.prepare('UPDATE printers SET seen = ? WHERE id = ?').bind(now(), id) : db.prepare('UPDATE printers SET seen = ?, can = ? WHERE id = ?').bind(now(), can, id)).run(); return p;
 }
+/* whether the island browser lists it as open, told to the island on every ask so its own entry says the same; looked up once a minute */
+const OPENS = new Map();
+async function openKept(db, id) { const o = OPENS.get(id), t = now(); if (o && t - o.t < 60e3) return o.v; const v = await isleOpen(db, id); if (OPENS.size > 400) OPENS.clear(); OPENS.set(id, { t, v }); return v; }
 async function next(db, env, req, id) {
   const can = (new URL(req.url).searchParams.get('can') || '').slice(0, 40);
   const p = await printerAuth(db, req, id, can); if (!p) return fail(401, 'token');
@@ -846,9 +891,9 @@ async function next(db, env, req, id) {
   if (p.off) { await db.prepare('UPDATE printers SET off = NULL WHERE id = ?').bind(id).run(); if (t - p.off < 2 * 60e3 && /\boff\b/.test(can)) return json({ off: true }); }
   /* the oldest job waiting, or one whose printer went quiet while printing it: taken for a minute. Paper always first: a line for the
      mesh alone waits until no print does, since the radio can take most of a minute to answer and a print should never wait on it */
-  if (p.touch && (!(await settingsOf(db)).touchOn || !p.touch_seen || t - p.touch_seen > 150e3)) await db.prepare("UPDATE jobs SET status = 'queued' WHERE printer = ? AND status = 'held' AND created < ?").bind(id, t - 20e3).run();
-  const j = await db.prepare("SELECT * FROM jobs WHERE printer = ? AND (status = 'queued' OR (status = 'printing' AND lease < ?)) ORDER BY (escpos IS NULL), created LIMIT 1").bind(id, t).first();
-  const hint = { 'x-wait': String(waitOf(p, !!j)), 'x-island': String(p.number || ''), ...(pk ? { 'x-pk': pk } : {}) };
+  if (p.touch && (!(await settingsOf(db)).touchOn || !p.touch_seen || t - p.touch_seen > 150e3)) await db.prepare("UPDATE jobs SET status = 'queued' WHERE printer = ? AND status = 'held' AND created < ? AND created > ?").bind(id, t - 20e3, t - DAY).run();
+  const j = await db.prepare(`SELECT * FROM jobs WHERE printer = ? AND (status = 'queued' OR (status = 'printing' AND lease < ?)) AND NOT ${stale(t)} ORDER BY (escpos IS NULL), created LIMIT 1`).bind(id, t).first();
+  const hint = { 'x-wait': String(waitOf(p, !!j)), 'x-island': String(p.number || ''), 'x-open': p.live && await openKept(db, id) ? '1' : '0', ...(pk ? { 'x-pk': pk } : {}) };
   if (!j) return new Response(null, { status: 204, headers: { ...TEXT_H, ...hint } });
   if (j.tries >= 5) { await db.prepare("UPDATE jobs SET status = 'failed', error = 'tried five times', escpos = NULL, done = ? WHERE id = ?").bind(t, j.id).run(); return new Response(null, { status: 204, headers: TEXT_H }); }
   /* a slip with both paper and a mesh line: the line goes on as a job of its own, taken next, so a print that fails never keeps it off the mesh */
@@ -891,8 +936,8 @@ const netOf = (url, cf) => { const n = (url.searchParams.get('net') || '').slice
 async function touchList(db, req, id, env) {
   const p0 = await touchAuth(db, req, id); if (!p0) return fail(401, 'token');
   { const tn = netOf(new URL(req.url)); if (tn) { const o = JSON.parse(tn), was = (() => { try { return JSON.parse(p0.touch_net || 'null'); } catch (e) { return null; } })(); if (!was || was.n !== o.n || Math.abs((was.rssi || 0) - (o.rssi || 0)) > 6 || o.at - was.at > 60e3) await db.prepare('UPDATE printers SET touch_net = ? WHERE id = ?').bind(tn, id).run(); } }
-  const { results } = await db.prepare(`SELECT j.id, j.code, j.created, j.escpos IS NOT NULL AS paper, j.thumb, s.body FROM jobs j LEFT JOIN stories s ON s.id = j.story WHERE j.printer = ? AND j.status = 'held' ORDER BY j.created LIMIT 5`).bind(id).all();
-  const c = await db.prepare("SELECT sum(status = 'held') AS w, sum(status IN ('queued', 'printing')) AS q FROM jobs WHERE printer = ?").bind(id).first();
+  const { results } = await db.prepare(`SELECT j.id, j.code, j.created, j.escpos IS NOT NULL AS paper, j.thumb, s.body FROM jobs j LEFT JOIN stories s ON s.id = j.story WHERE j.printer = ? AND j.status = 'held' AND j.created > ? ORDER BY j.created LIMIT 5`).bind(id, now() - DAY).all();
+  const c = await db.prepare("SELECT sum(status = 'held' AND created > ?) AS w, sum(status IN ('queued', 'printing')) AS q FROM jobs WHERE printer = ?").bind(now() - DAY, id).first();
   const pw = waysOf(p0), tp0 = (await settingsOf(db)).touchPass, tp = pw ? (pw.includes('touch') ? tp0 || 'show' : '') : tp0; let pass = null;
   if (tp === 'show' && codeKey(env)) { const day = melDay(), key = await isleKey(env, id); await passTable(db);
     for (let n = PASS_SLOTS.screen[0]; n < PASS_SLOTS.screen[1] && !pass; n++) { const c = await pass3(key, day, n); if (!(await db.prepare('SELECT 1 FROM passes WHERE code = ? AND day = ?').bind(id + ':' + c, day).first())) pass = c; } }
@@ -907,14 +952,14 @@ async function touchAct(db, env, req, id, job) {
   /* a pass typed on the screen (when the approval page lets it): today's, from this island, once */
   if (job === 'pass' && b.action === 'type') { if ((await settingsOf(db)).touchPass !== 'type') return fail(403, 'off'); const f = await passFind(db, env, String(b.code || ''), id); if (!f) return fail(404, 'not found');
     return (await passUse(db, f.code, f.day, id)) ? json({ ok: true, code: f.code, mark: await markOf(env, id, f.day) }) : fail(409, 'used'); }
-  if (b.action === 'print') { await db.batch([db.prepare("UPDATE jobs SET status = 'queued' WHERE id = ? AND printer = ? AND status = 'held'").bind(job, id), db.prepare("UPDATE stories SET status = 'shown', decided = ? WHERE id = (SELECT story FROM jobs WHERE id = ?) AND status = 'waiting'").bind(now(), job), db.prepare('UPDATE printers SET warm = ? WHERE id = ?').bind(now(), id)]); return json({ ok: true }); }
+  if (b.action === 'print') { await db.batch([db.prepare("UPDATE jobs SET status = 'queued', lease = ? WHERE id = ? AND printer = ? AND status = 'held'").bind(now(), job, id), db.prepare("UPDATE stories SET status = 'shown', decided = ? WHERE id = (SELECT story FROM jobs WHERE id = ?) AND status = 'waiting'").bind(now(), job), db.prepare('UPDATE printers SET warm = ? WHERE id = ?').bind(now(), id)]); return json({ ok: true }); }
   if (b.action === 'squash') { await db.batch([db.prepare("UPDATE stories SET status = 'refused', decided = ? WHERE id = (SELECT story FROM jobs WHERE id = ?) AND status = 'waiting'").bind(now(), job), db.prepare("DELETE FROM jobs WHERE id = ? AND printer = ? AND status = 'held'").bind(job, id)]); return json({ ok: true }); }
   return fail(400, 'action');
 }
 async function report(db, req, id, job) {
   if (!(await printerAuth(db, req, id))) return fail(401, 'token');
   const b = await body(req); const ok = b.status === 'printed'; if (!ok && b.status !== 'failed') return fail(400, 'status');
-  await db.prepare(`UPDATE jobs SET status = ?, error = ?, done = ?, escpos = NULL, mesh = NULL WHERE id = ? AND printer = ? AND status = 'printing'`).bind(ok ? 'printed' : 'failed', ok ? null : String(b.error || '').slice(0, 200), now(), job, id).run();
+  await db.prepare(`UPDATE jobs SET status = ?, error = ?, done = ?, escpos = NULL, mesh = NULL WHERE id = ? AND printer = ? AND (status = 'printing'${ok ? " OR (status = 'expired' AND tries > 0)" : ''})`).bind(ok ? 'printed' : 'failed', ok ? null : String(b.error || '').slice(0, 200), now(), job, id).run();
   if (ok) await db.prepare("UPDATE makers SET printed = ?, via = NULL WHERE (printed IS NULL OR via = 'ghost') AND who = (SELECT s.who FROM jobs j JOIN stories s ON s.id = j.story WHERE j.id = ?)").bind(now(), job).run();
   return json({ ok: true });
 }
@@ -1137,7 +1182,7 @@ async function twin(db, env, req, url) {
   let took = [];
   if (p.ghost) { if (!p.seen || t - p.seen > 30e3) await db.prepare('UPDATE printers SET seen = ? WHERE id = ?').bind(t, p.id).run();
     /* with a USB printer the twin holds each print until it says it printed; on screen alone, it is printed the moment it is drawn */
-    const usb = url.searchParams.get('usb') === '1', { results } = await db.prepare("SELECT id, code, escpos, mesh, created, thumb, story FROM jobs WHERE printer = ? AND (status = 'queued' OR (status = 'printing' AND lease < ?)) ORDER BY created LIMIT 6").bind(p.id, t).all();
+    const usb = url.searchParams.get('usb') === '1', { results } = await db.prepare(`SELECT id, code, escpos, mesh, created, thumb, story FROM jobs WHERE printer = ? AND (status = 'queued' OR (status = 'printing' AND lease < ?)) AND NOT ${stale(t)} ORDER BY created LIMIT 6`).bind(p.id, t).all();
     took = results;
     if (took.length) await db.batch(took.map(j => usb ? db.prepare("UPDATE jobs SET status = 'printing', lease = ?, tries = tries + 1 WHERE id = ?").bind(t + 300e3, j.id) : db.prepare("UPDATE jobs SET status = 'printed', done = ?, escpos = NULL, mesh = NULL WHERE id = ?").bind(t, j.id))); }
   const { results: roll } = await db.prepare("SELECT j.id, j.code, j.status, j.created, j.done, j.thumb, j.mesh IS NOT NULL AS radio, j.note IS 'off' AS off, CASE WHEN j.status IN ('held', 'queued') THEN j.escpos END AS escpos FROM jobs j WHERE j.printer = ? ORDER BY j.created DESC LIMIT 24").bind(p.id).all();
@@ -1205,7 +1250,7 @@ async function passDo(db, env, p, b) {
   if (b.action === 'look') return json({ island: p.id, name: p.name || p.id, mark: await markOf(env, p.id) });
   if (b.action === 'passes') { const n = Math.max(1, Math.min(10, Math.round(+b.n || 1)));
     let head = null; if (b.escpos != null) { if (!b64ok(b.escpos, LIMIT.escpos)) return fail(400, 'head'); const h = [...atob(b.escpos)].map(c => c.charCodeAt(0)); if (h[0] !== 0x1B || h[1] !== 0x40 || !slipOk(b.escpos)) return fail(400, 'head'); head = h.slice(-7).join() === '27,100,4,29,86,66,0' ? h.slice(0, -7) : h; }
-    const { q } = await db.prepare("SELECT count(*) AS q FROM jobs WHERE printer = ? AND status IN ('held', 'queued', 'printing')").bind(p.id).first(); if (q + n > LIMIT.perPrinter) return fail(503, 'its queue is full');
+    const { q } = await db.prepare(`SELECT count(*) AS q FROM jobs WHERE printer = ? AND ${inQueue()}`).bind(p.id).first(); if (q + n > LIMIT.perPrinter) return fail(503, 'its queue is full');
     const m = await passMake(db, env, p.id, n), t = now();
     await db.batch([...m.passes.map((c, i) => db.prepare("INSERT INTO jobs (id, printer, code, escpos, status, created) VALUES (?, ?, 'DA-PASS', ?, 'queued', ?)").bind(rid(), p.id, passSlip(p.name || p.id, m.mark, c, head), t + i)), db.prepare('UPDATE printers SET warm = ? WHERE id = ?').bind(t, p.id)]);
     return json({ ok: true, n, island: p.id, name: p.name || p.id, mark: m.mark }); }
@@ -1297,11 +1342,11 @@ async function manualFile(req, env, url) {
 /* ───────── the approval page: everything waiting, shown, refused; the printers and their tokens ───────── */
 async function adminAuth(db, env, req) {
   if (!env.ADMIN_KEY) return fail(503, 'set the ADMIN_KEY secret in Cloudflare first');
+  if (await guessShut(db, env, req, 'admin')) return fail(429, 'too many');
   if (await same(bearer(req), env.ADMIN_KEY)) return null;
-  if (await tooMany(db, env, req, 'admin', 10, 10 * 60e3)) return fail(429, 'too many');
-  return fail(401, 'password');
+  await guessNote(db, env, req, 'admin', bearer(req)); return fail(401, 'password');
 }
-async function admin(db, env, req, parts) {
+async function admin(db, env, req, parts, ctx) {
   const no = await adminAuth(db, env, req); if (no) return no;
   const [what, id] = parts;
   if (what === 'manual') return manualApi(env, req, parts.slice(1));
@@ -1334,7 +1379,9 @@ async function admin(db, env, req, parts) {
   if (what === 'stories' && id && req.method === 'POST') {
     const b = await body(req); const t = now();
     if (b.action === 'show') { if ((await db.prepare('SELECT status FROM stories WHERE id = ?').bind(id).first() || {}).status === 'ghost') return fail(403, 'ghost');
-      await db.batch([db.prepare("UPDATE stories SET status = 'shown', decided = ? WHERE id = ?").bind(t, id), db.prepare("UPDATE jobs SET status = 'queued' WHERE story = ? AND status = 'held'").bind(id), db.prepare('UPDATE printers SET warm = ? WHERE id IN (SELECT printer FROM jobs WHERE story = ?)').bind(t, id)]); return json({ ok: true }); }
+      /* its print has a day from now to reach the printer, however long it waited here; late: it waited past keeping, and nothing will print */
+      const r = await db.batch([db.prepare("UPDATE stories SET status = 'shown', decided = ? WHERE id = ?").bind(t, id), db.prepare("UPDATE jobs SET status = 'queued', lease = ? WHERE story = ? AND status = 'held'").bind(t, id), db.prepare('UPDATE printers SET warm = ? WHERE id IN (SELECT printer FROM jobs WHERE story = ?)').bind(t, id)]);
+      const late = !(r[1].meta && r[1].meta.changes) && !!(await db.prepare("SELECT 1 FROM jobs WHERE story = ? AND status = 'expired' AND lease IS NULL").bind(id).first()); return json({ ok: true, ...(late ? { late: true } : {}) }); }
     if (b.action === 'refuse') { await db.batch([db.prepare("UPDATE stories SET status = 'refused', decided = ? WHERE id = ?").bind(t, id), db.prepare("DELETE FROM jobs WHERE story = ? AND status IN ('held', 'queued')").bind(id)]); return json({ ok: true }); }
     if (b.action === 'big' || b.action === 'small') { const r = await db.prepare("SELECT body FROM stories WHERE id = ? AND kind = 'play'").bind(id).first(); if (!r) return fail(404, 'not found'); let j = {}; try { j = JSON.parse(r.body) || {}; } catch (e) { return fail(400, 'play'); }
       if (b.action === 'big') j.big = 'yes'; else delete j.big; await db.prepare('UPDATE stories SET body = ? WHERE id = ?').bind(JSON.stringify(j), id).run(); return json({ ok: true, big: j.big || '' }); }
@@ -1405,7 +1452,7 @@ async function admin(db, env, req, parts) {
   if (what === 'places') return adminPlaces(db, req, id);
   /* the counts read here include this copy's, not yet added */
   if ((what === 'overview' || what === 'traffic') && req.method === 'GET') await settle(env, null, true);
-  if (what === 'overview' && req.method === 'GET') { await movePhotos(db, env).catch(() => 0); return overview(db); }
+  if (what === 'overview' && req.method === 'GET') { tidyUp(db, env, ctx, true); await movePhotos(db, env).catch(() => 0); return overview(db); }
   if (what === 'traffic' && req.method === 'GET') { const { results } = await db.prepare('SELECT day, k, n FROM traffic WHERE day >= ? ORDER BY day DESC, k').bind(new Date(now() - 60 * DAY).toISOString().slice(0, 10)).all(); return json({ traffic: results }); }
   if (what === 'export' && req.method === 'GET') return exportAll(db, env);
   if (what === 'restore' && req.method === 'POST') return restoreAll(db, env, req);
@@ -1662,8 +1709,9 @@ function clsCal(c) { if (!c.start) return { days: [], end: '' }; const br = new 
   while (out.length < c.weeks) { if (!br.has(m)) out.push(new Date(m).toISOString().slice(0, 10)); m += 7 * DAY; }
   return { days: out, end: out.length ? new Date(Date.parse(out[out.length - 1]) + 4 * DAY).toISOString().slice(0, 10) : '' }; }
 /* who may change a class: the island's keeper by their key, or the approval page for novel.global's own */
-async function clsOwner(db, env, req) { const k = bearer(req); if (!k) return null; if (env.ADMIN_KEY && await same(k, env.ADMIN_KEY)) return 'novelglobal';
-  if (!/^[A-Za-z0-9_-]{16,64}$/.test(k)) return null; const p = await db.prepare('SELECT id FROM printers WHERE owner = ?').bind(await sha256(k)).first(); return p ? p.id : null; }
+async function clsOwner(db, env, req) { const k = bearer(req); if (!k) return null; if (env.ADMIN_KEY && !(await guessShut(db, env, req, 'admin')) && await same(k, env.ADMIN_KEY)) return 'novelglobal';
+  /* an island's old key is counted as that, never against the approval page's password */
+  const ik = /^[A-Za-z0-9_-]{16,64}$/.test(k); if (ik && await guessShut(db, env, req, 'isle')) return null; const p = ik ? await db.prepare('SELECT id FROM printers WHERE owner = ?').bind(await sha256(k)).first() : null; if (!p) await guessNote(db, env, req, ik ? 'isle' : 'admin', k); return p ? p.id : null; }
 const clsGet = async (db, isle) => { const r = await db.prepare('SELECT doc FROM classes WHERE isle = ?').bind(isle).first(); return r ? clsDoc(jsonOf(r.doc) || {}) : null; };
 /* what anyone sees: names without species, the week's content but not what is hidden, the dates */
 const clsPublic = (d, day) => ({ locked: true, classes: d.classes.filter(c => c.students.length).map(c => ({ id: c.id, name: c.name, start: c.start, weeks: c.weeks, breaks: c.breaks, ...clsCal(c), now: clsWeekOf(c, day),
@@ -1714,12 +1762,15 @@ async function classApi(req, env, url, db, ctx) {
     const id = rid(12).toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 12).padEnd(8, '0'); await r2Put(env, `class/${isle}/${id}.pdf`, b, 'application/pdf');
     return json({ u: `/api/class/file/${isle}/${id}` }, 201); }
   /* a student opens their name: their species, then this week ticked (only this week), and a code or a ghost island linked if they like */
-  if (p[0] === 'in' && m === 'POST') { if (await tooMany(db, env, req, 'class', 30, 10 * 60e3)) return fail(429, 'slow down');
+  if (p[0] === 'in' && m === 'POST') { /* a whole class shares one Wi-Fi: only what was wrong is counted closely */
+    if (await guessShut(db, env, req, 'class') || await tooMany(db, env, req, 'class', 400, 10 * 60e3)) return fail(429, 'slow down');
     const b = await body(req, 4096), isle = /^[a-z0-9-]{1,40}$/.test(b.isle || '') ? b.isle : 'novelglobal', d = await clsGet(db, isle); if (!d || !d.locked) return fail(404, 'no class');
     const c = d.classes.find(x => x.id === b.c), s = c && c.students.find(x => x.id === b.s); if (!s) return fail(404, 'not found');
-    if (!s.sp || String(b.sp || '').trim().toUpperCase().replace(/\s+/g, ' ') !== s.sp) return fail(403, 'species');
+    /* one name can be tried twelve times from one place, however busy the rest of the room is */
+    const nm = `${isle}|${c.id}|${s.id}`, said = String(b.sp || '').trim().toUpperCase().slice(0, 80); if (await guessShut(db, env, req, 'name', false, nm)) return fail(429, 'slow down');
+    if (!s.sp || String(b.sp || '').trim().toUpperCase().replace(/\s+/g, ' ') !== s.sp) { await guessNote(db, env, req, 'class', `${nm}|${said}`); await guessNote(db, env, req, 'name', said, nm); return fail(403, 'species'); }
     const wk = clsWeekOf(c, day), t = now(), ops = [];
-    const wcode = (c.wk && c.wk[wk] && c.wk[wk].code) || ''; if (b.here && wk && wcode && String(b.code || '').trim().toUpperCase().replace(/\s+/g, ' ') !== wcode) return fail(403, 'code');
+    const wcode = (c.wk && c.wk[wk] && c.wk[wk].code) || ''; if (b.here && wk && wcode && String(b.code || '').trim().toUpperCase().replace(/\s+/g, ' ') !== wcode) { await guessNote(db, env, req, 'class', `${isle}|${c.id}|${wk}|${String(b.code || '').trim().toUpperCase().slice(0, 80)}`); return fail(403, 'code'); }
     if (b.here && wk) ops.push(db.prepare('INSERT OR IGNORE INTO class_marks (isle, cls, sid, week, at) VALUES (?, ?, ?, ?, ?)').bind(isle, c.id, s.id, wk, t));
     const link = typeof b.link === 'string' ? b.link.trim() : null; if (link !== null) { const ok = /^(?:[A-HJ-NP-Z2-9]{3}|[A-HJ-NP-Z2-9]{6})$/i.test(link) || JOIN_ID.test(link) || link === '';
       if (!ok) return fail(400, 'link'); ops.push(link ? db.prepare('INSERT INTO class_links (isle, cls, sid, link, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(isle, cls, sid) DO UPDATE SET link = excluded.link, at = excluded.at').bind(isle, c.id, s.id, link.toUpperCase() === link || /^[a-z]/.test(link) ? link : link.toUpperCase(), t) : db.prepare('DELETE FROM class_links WHERE isle = ? AND cls = ? AND sid = ?').bind(isle, c.id, s.id)); }
@@ -1868,7 +1919,7 @@ function keepMerge(o, n) { const g = {}, ok = x => x && typeof x === 'object' &&
     notes: by(o.notes, n.notes).filter(x => typeof x.t === 'string').map(x => ({ ...x, t: x.t.slice(0, 2000) })).sort((a, b) => (+b.at || 0) - (+a.at || 0)).slice(0, 500) }; }
 /* ───────── THE PINETUM'S OWN RECORD: every tree met there, from every phone, open to all and approved by default (the approval page can
    mark a tree VERIFIED, NEEDS ID or HIDDEN). Only trees, their observations and their photographs: never notes, walks or ticks ───────── */
-const PIN = { json: 8 * 1024 * 1024, jpg: 3 * 1024 * 1024, comp: 2 * 1024 * 1024, st: /^(VERIFIED|NEEDS ID|HIDDEN)$/, photo: /^p-[a-z0-9]{4,24}\.jpg$/ };
+const PIN = { json: 8 * 1024 * 1024, jpg: 3 * 1024 * 1024, all: 4e9, comp: 2 * 1024 * 1024, st: /^(VERIFIED|NEEDS ID|HIDDEN)$/, photo: /^p-[a-z0-9]{4,24}\.jpg$/ };
 const pinTree = r => { if (!r || typeof r !== 'object' || Array.isArray(r) || typeof r.id !== 'string' || r.id.length > 40) return null; const { gx, ...t } = r; if (typeof t.lat !== 'number' || typeof t.lon !== 'number' || Math.abs(t.lat + 39.8784) > 0.02 || Math.abs(t.lon - 175.9652) > 0.025) return null; /* only what stands in the pinetum */ return JSON.stringify(t).length > 40000 ? null : t; };
 /* a way (the road, a track, a path) as a phone sent it: inside the pinetum, at most 400 points, with its history */
 const pinIn = (la, lo) => typeof la === 'number' && typeof lo === 'number' && Math.abs(la + 39.8784) <= 0.02 && Math.abs(lo - 175.9652) <= 0.025;
@@ -1909,8 +1960,8 @@ function pinBack(cur, old, whole, t) { const m = new Map(cur.records.map(r => [r
   const lay = (now, then, off) => { const h = new Map(now.map(x => [x.id, x])); for (const x of then) { const c = h.get(x.id); if (!c || (whole && JSON.stringify(c) !== JSON.stringify(x))) { h.set(x.id, { ...x, ed: t }); n++; } } if (whole) { const o = new Set(then.map(x => x.id)); for (const x of now) if (!o.has(x.id)) { h.set(x.id, off(x)); n++; } } return [...h.values()]; };
   return { n, j: { ...cur, records: [...m.values()], gone, back, st, ways: lay(cur.ways, old.ways, x => ({ ...x, x: 1, ed: t })), cx: lay(cur.cx, old.cx, x => ({ id: x.id, at: x.at, ed: t, by: x.by })), feat: lay(cur.feat, old.feat, x => ({ ...x, x: 1, ed: t })) } }; }
 /* what one address may do to the record in an hour: how much it may add, how many photographs and observations of other people's it may take away, how
-   many phones it may be. More than any walk needs; the rest waits on the phone and goes with a later send. Counted under the daily hash, kept an hour */
-const PURSE = { g: 1.5e6, d: 60, i: 20 };
+   many phones it may be, how many bytes of photographs it may send (f). More than any walk needs; the rest waits on the phone and goes with a later send. Counted under the daily hash, kept an hour */
+const PURSE = { g: 1.5e6, d: 60, i: 20, f: 200e6 };
 async function pinPurse(db, env, req) { const ip = req.headers.get('cf-connecting-ip') || 'local', day = new Date().toISOString().slice(0, 10), h = `pinb:${(await sha256(`${ip}|${day}|${env.ADMIN_KEY || ''}|pinb`)).slice(0, 24)}:`;
   const { results } = await db.prepare('SELECT k FROM hits WHERE k > ? AND k < ? AND t > ?').bind(h, h + '~', now() - H).all(), left = { ...PURSE }; for (const r of results) { const x = r.k.slice(h.length); left[x[0]] -= +x.slice(1).split('.')[0] || 0; }
   return { left, spend: async o => { const q = Object.entries(o).filter(([, n]) => n > 0).map(([k, n]) => db.prepare('INSERT INTO hits (k, t) VALUES (?, ?)').bind(h + k + n, now())); if (q.length) await db.batch(q); } }; }
@@ -1930,6 +1981,10 @@ function pinLay(j, n, o, tight) { const { me, kh, t, left, used } = o, T = x => 
   const fs = (Array.isArray(n.feat) ? n.feat.slice(0, 2000) : []).map(pinFeat).filter(Boolean).map(late).map(f => (kept.get(f.id) && kept.get(f.id).by ? { ...f, by: kept.get(f.id).by } : f)).filter(f => fits(f, kept.get(f.id)));
   const mm = keepMerge({ records: was, feat: fw, gone: G }, { records: recs, feat: fs, gone: g });
   return { records: mm.records, feat: mm.feat.slice(0, 2000), gone: mm.gone, st: j.st, ways: lay(j.ways, n.ways, 2000, x => { const v = pinWay(x), h = v && j.ways.find(q => q.id === v.id); if (h && h.by) { if (v.x && !h.x && !(mine && h.by === me)) return null; v.by = h.by; } return v; }), cx: lay(j.cx, n.cx, 4000, pinCx), pk, back: j.back }; }
+/* what the pinetum's photographs take in R2: counted once from the files themselves, then added to with each one kept (~pinb). They stop at PIN.all, or where
+   everything else kept there stops; a photograph not taken stays on its phone, which asks again */
+async function pinBytes(db, env) { const r = await db.prepare("SELECT CAST(v AS INTEGER) AS b FROM settings WHERE k = '~pinb'").first(); if (r) return r.b || 0;
+  const b = (await r2Keys(env, 'pinetum/p-')).reduce((a, o) => a + o.n, 0); await db.prepare("INSERT OR IGNORE INTO settings (k, v) VALUES ('~pinb', ?)").bind(String(b)).run(); return b; }
 async function pinetumApi(db, env, req, name) { const m = req.method; if (!env.MEDIA) return fail(503, 'no store');
   if (!name && m === 'GET') { const { o, j } = await pinRead(env); if (o && req.headers.get('if-none-match') === o.httpEtag) return new Response(null, { status: 304, headers: { etag: o.httpEtag, 'cache-control': 'no-store' } });
     return new Response(JSON.stringify(pinOpen(j)), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...(o ? { etag: o.httpEtag } : {}) } }); }
@@ -1950,8 +2005,11 @@ async function pinetumApi(db, env, req, name) { const m = req.method; if (!env.M
   if (name === 'companion.json' && m === 'GET') { const o = await r2Get(env, 'pinetum/companion.json'); return o ? new Response(o.body, { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } }) : json({ blocks: [], items: [] }); }
   if (!PIN.photo.test(name || '')) return fail(404, 'not found');
   if (m === 'GET') { const o = await r2Get(env, 'pinetum/' + name); if (!o) return fail(404, 'not found'); return new Response(o.body, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=31536000, immutable', 'x-content-type-options': 'nosniff' } }); }
-  if (m === 'PUT') { if (await tooMany(db, env, req, 'pinetum-p', 300, 10 * 60e3)) return fail(429, 'slow down'); const u8 = new Uint8Array(await req.arrayBuffer()); if (!u8.length || u8.length > PIN.jpg || u8[0] !== 0xFF || u8[1] !== 0xD8) return fail(400, 'jpeg');
-    if (await r2Head(env, 'pinetum/' + name)) return json({ ok: true }); await r2Put(env, 'pinetum/' + name, u8, 'image/jpeg'); return json({ ok: true }); }
+  if (m === 'PUT') { if (await tooMany(db, env, req, 'pinetum-p', 300, 10 * 60e3)) return fail(429, 'slow down'); if (+(req.headers.get('content-length') || 0) > PIN.jpg) return fail(400, 'jpeg');
+    const u8 = new Uint8Array(await req.arrayBuffer()); if (!u8.length || u8.length > PIN.jpg || u8[0] !== 0xFF || u8[1] !== 0xD8) return fail(400, 'jpeg');
+    if (await r2Head(env, 'pinetum/' + name)) return json({ ok: true }); const purse = await pinPurse(db, env, req); if (purse.left.f < u8.length) return fail(429, 'slow down');
+    if ((await pinBytes(db, env)) + u8.length > PIN.all || (await r2Bytes(db)) + u8.length > CAP.r2 * 0.8) return fail(507, 'full');
+    await r2Put(env, 'pinetum/' + name, u8, 'image/jpeg'); await purse.spend({ f: u8.length }); await db.prepare("UPDATE settings SET v = CAST(CAST(v AS INTEGER) + ? AS TEXT) WHERE k = '~pinb'").bind(u8.length).run(); return json({ ok: true }); }
   return fail(405, 'method'); }
 /* the approval page: every tree (the hidden too), a tree's mark, and the pinetum's own lists (blocks, sections, species, numbered trees) */
 async function pinetumAdmin(env, req) { if (!env.MEDIA) return fail(503, 'no store');
@@ -2227,7 +2285,7 @@ async function playSend(db, env, req) {
   if (!n || !src.trim() || src.length > 40e3) return fail(400, 'play');
   const who = typeof b.who === 'string' && WHO.test(b.who) ? b.who : null; if (!who) return fail(400, 'who');
   /* only a code a print gave (proof a person stood at a printer), or the owner's own key; while the sandbox is on, it goes up at once */
-  const own = !!env.ADMIN_KEY && !!bearer(req) && await same(bearer(req), env.ADMIN_KEY);
+  const own = !!env.ADMIN_KEY && !!bearer(req) && !(await guessShut(db, env, req, 'admin')) && await same(bearer(req), env.ADMIN_KEY); if (bearer(req) && !own) await guessNote(db, env, req, 'admin', bearer(req));
   if (!own && !(await coded(db, who))) return fail(401, 'code');
   /* open, within a month's measure: sized for about ten makers a month. A printed code puts its first three of a month straight up while
      the site has put up fewer than forty; past that they wait for approval; five a code and a hundred and fifty in all is the ceiling */
@@ -2245,7 +2303,7 @@ async function playSend(db, env, req) {
 }
 /* a pass from a printer's slip makes this phone's code a printed one: one use, the day it was printed */
 async function makerPass(db, env, req) {
-  if (await tooMany(db, env, req, 'maker', 12, 10 * 60e3)) return fail(429, 'too many');
+  if (await tooMany(db, env, req, 'maker', CLASS, 10 * 60e3)) return fail(429, 'too many');
   const b = await body(req); const who = typeof b.who === 'string' && WHO.test(b.who) ? b.who : null, pass = typeof b.pass === 'string' ? b.pass.toUpperCase().replace(/\s+/g, '') : '';
   if (!who || !PASS.test(pass) || !codeKey(env)) return fail(400, 'pass');
   const f = await passFind(db, env, pass, isleHint(b.island)); if (!f) return fail(404, 'not found'); if (f.amb) return passWhich(f);
@@ -2266,17 +2324,20 @@ const giftTable = db => { if (!giftsReady.has(db)) giftsReady.set(db, db.prepare
    another phone; three wrong animals lock the code's home for a week */
 const ANIMALS = 64, TRIES = { n: 3, for: 7 * DAY };
 async function homePost(db, env, req) {
-  if (await tooMany(db, env, req, 'home', 12, 10 * 60e3)) return fail(429, 'too many');
+  if (await tooMany(db, env, req, 'home', CLASS, 10 * 60e3)) return fail(429, 'too many');
   const b = await body(req), who = typeof b.who === 'string' && WHO.test(b.who.toUpperCase()) ? b.who.toUpperCase() : null; if (!who || !codeKey(env)) return fail(400, 'who');
+  if (b.k == null && await guessCode(db, env, req, 'home', who)) return fail(429, 'too many');
   const mk = await db.prepare('SELECT animal FROM makers WHERE who = ?').bind(who).first(); if (!mk) return fail(404, 'not found');
   const key = await homeKey(env, who), a = Number.isInteger(b.animal) && b.animal >= 0 && b.animal < ANIMALS ? b.animal : null;
   if (b.k != null) { if (b.k !== key) return fail(401, 'key');
-    if (a != null) await db.prepare('UPDATE makers SET animal = ? WHERE who = ?').bind(a, who).run();
+    /* a different animal chosen by the phone that holds the key: the old one's wrong tries are let go, and the home opens again */
+    if (a != null) { await db.prepare('UPDATE makers SET animal = ? WHERE who = ?').bind(a, who).run(); if (a !== mk.animal) { await giftTable(db); await db.prepare('DELETE FROM gifts WHERE k = ?').bind('try:' + who).run(); } }
     return json({ ok: true, animal: a != null ? a : mk.animal, isles: await islesOf(db, env, who) }); }
-  await giftTable(db); const tk = 'try:' + who, t = now(), tr = await db.prepare('SELECT n, at FROM gifts WHERE k = ?').bind(tk).first(), live = tr && t - tr.at < TRIES.for;
-  if (live && tr.n >= TRIES.n) return fail(423, 'locked');
-  if (a == null || mk.animal == null || a !== mk.animal) { await db.prepare('INSERT INTO gifts (k, n, at) VALUES (?, 1, ?) ON CONFLICT(k) DO UPDATE SET n = CASE WHEN ? - at < ? THEN n + 1 ELSE 1 END, at = CASE WHEN ? - at < ? THEN at ELSE ? END').bind(tk, t, t, TRIES.for, t, TRIES.for, t).run(); return fail(403, 'no'); }
-  await db.prepare('DELETE FROM gifts WHERE k = ?').bind(tk).run(); await db.prepare('UPDATE makers SET last = ? WHERE who = ?').bind(t, who).run();
+  /* each try is written down before it is looked at, so many at once are still counted one by one */
+  await giftTable(db); const tk = 'try:' + who, t = now(), tr = await db.prepare('INSERT INTO gifts (k, n, at) VALUES (?, 1, ?) ON CONFLICT(k) DO UPDATE SET n = CASE WHEN ? - at < ? THEN n + 1 ELSE 1 END, at = CASE WHEN ? - at < ? THEN at ELSE ? END RETURNING n').bind(tk, t, t, TRIES.for, t, TRIES.for, t).first();
+  if (tr && tr.n > TRIES.n) return fail(423, 'locked');
+  if (a == null || mk.animal == null || a !== mk.animal) return fail(403, 'no');
+  await db.prepare('DELETE FROM gifts WHERE k = ?').bind(tk).run(); await guessRight(db, env, req, 'home', who); await db.prepare('UPDATE makers SET last = ? WHERE who = ?').bind(t, who).run();
   return json({ ok: true, home: key, animal: a, isles: await islesOf(db, env, who) }); }
 /* a pass for finishing an island's intro, where the island gives them so: once for each code at each island */
 async function giftPost(db, env, req) {
@@ -2293,7 +2354,7 @@ async function stampPut(db, env, who, f) { await stampTable(db);
   const r = await db.prepare('SELECT who FROM stamps WHERE pass = ?').bind(f.p.id + ':' + f.code + ':' + f.day).first(); if (!r || r.who !== who) return false;
   await makerPrinted(db, who); await keepMade(db, who).run(); return true; }
 async function stampPost(db, env, req) {
-  if (await tooMany(db, env, req, 'stamp', 12, 10 * 60e3)) return fail(429, 'too many');
+  if (await tooMany(db, env, req, 'stamp', CLASS, 10 * 60e3)) return fail(429, 'too many');
   const b = await body(req); const who = typeof b.who === 'string' && WHO.test(b.who) ? b.who : null;
   if (!who || typeof b.pass !== 'string' || !codeKey(env)) return fail(400, 'pass');
   const f = await passFind(db, env, b.pass, isleHint(b.island)); if (!f) return fail(404, 'not found'); if (f.amb) return passWhich(f);
@@ -2311,10 +2372,11 @@ const LINK_K = { mesh: /^[!A-Za-z0-9 ._-]{2,40}$/, email: /^[^\s@<>"]{1,64}@[^\s
 const linksReady = new WeakMap();
 const linkTable = db => { if (!linksReady.has(db)) linksReady.set(db, db.prepare('CREATE TABLE IF NOT EXISTS links (who TEXT NOT NULL, k TEXT NOT NULL, v TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (who, k))').run().catch(e => { linksReady.delete(db); throw e; })); return linksReady.get(db); };
 async function linkSet(db, env, req) {
-  if (await tooMany(db, env, req, 'link', 10, 10 * 60e3)) return fail(429, 'too many');
+  if (await tooMany(db, env, req, 'link', CLASS, 10 * 60e3)) return fail(429, 'too many');
   const b = await body(req); const who = typeof b.who === 'string' && WHO.test(b.who) ? b.who : null, k = typeof b.k === 'string' ? b.k : '', v = typeof b.v === 'string' ? b.v.trim() : '';
   if (!who || !LINK_K[k] || (v && !LINK_K[k].test(v))) return fail(400, 'link');
-  if (!(await coded(db, who))) return fail(401, 'code'); await linkTable(db);
+  if (await guessCode(db, env, req, 'code', who)) return fail(429, 'too many');
+  if (!(await coded(db, who))) return fail(401, 'code'); await guessRight(db, env, req, 'code', who); await linkTable(db);
   if (!v) await db.prepare('DELETE FROM links WHERE who = ? AND k = ?').bind(who, k).run();
   else await db.prepare('INSERT INTO links (who, k, v, at) VALUES (?, ?, ?, ?) ON CONFLICT(who, k) DO UPDATE SET v = excluded.v, at = excluded.at').bind(who, k, v, now()).run();
   return json({ ok: true }, 201);
@@ -2383,8 +2445,8 @@ async function playMine(db, url) {
 }
 async function playEdit(db, env, req, c) {
   if (!/^PL-[A-Z2-9]{4}$/.test(c)) return fail(400, 'code'); if (await tooMany(db, env, req, 'play', 20, 10 * 60e3)) return fail(429, 'slow down');
-  const b = await body(req, 300e3); const who = typeof b.who === 'string' && WHO.test(b.who) ? b.who : null; if (!who) return fail(400, 'who');
-  const r = await db.prepare("SELECT id, body FROM stories WHERE kind = 'play' AND code = ? AND who = ? AND gone IS NULL").bind(c, who).first(); if (!r) return fail(404, 'not found');
+  const b = await body(req, 300e3); const who = typeof b.who === 'string' && WHO.test(b.who) ? b.who : null; if (!who) return fail(400, 'who'); if (await guessCode(db, env, req, 'code', who)) return fail(429, 'slow down');
+  const r = await db.prepare("SELECT id, body FROM stories WHERE kind = 'play' AND code = ? AND who = ? AND gone IS NULL").bind(c, who).first(); if (!r) return fail(404, 'not found'); await guessRight(db, env, req, 'code', who);
   const j = JSON.parse(r.body);
   if (typeof b.n === 'string' && b.n.trim()) j.n = b.n.trim().toUpperCase().slice(0, 24);
   if (PLAY_TH.includes(b.th)) j.th = b.th;
@@ -2538,7 +2600,7 @@ async function passAsk(db, env, req) {
   if (a && a.n >= 10) return fail(429, 'today');
   if (a && t < a.next) return fail(429, 'just printed');
   if (await tooMany(db, env, req, 'passask', 4, 60 * 60e3)) return fail(429, 'too many');
-  const { q } = await db.prepare("SELECT count(*) AS q FROM jobs WHERE printer = ? AND status IN ('held', 'queued', 'printing')").bind(id).first(); if (q >= LIMIT.perPrinter) return fail(503, 'its queue is full');
+  const { q } = await db.prepare(`SELECT count(*) AS q FROM jobs WHERE printer = ? AND ${inQueue()}`).bind(id).first(); if (q >= LIMIT.perPrinter) return fail(503, 'its queue is full');
   const m = await passMake(db, env, id, 1);
   await db.batch([db.prepare('INSERT INTO asks (island, day, n, next) VALUES (?, ?, 1, ?) ON CONFLICT(island, day) DO UPDATE SET n = n + 1, next = excluded.next').bind(id, day, t + Math.round((5 + Math.random() * 5) * 60e3)), db.prepare("INSERT INTO jobs (id, printer, code, escpos, status, created) VALUES (?, ?, 'DA-PASS', ?, 'queued', ?)").bind(rid(), id, passSlip(p.name || id, m.mark, m.passes[0]), t), db.prepare('UPDATE printers SET warm = ? WHERE id = ?').bind(t, id)]);
   return json({ ok: true, name: p.name || id, ready: !!p.seen && t - p.seen < 120e3 });
@@ -2583,8 +2645,11 @@ async function api(req, env, url, ctx) {
   if (url.pathname.startsWith('/api/courses/card/') && req.method === 'GET') { const id = url.pathname.slice(18); if (!/^[a-z0-9-]{1,20}$/.test(id)) return fail(404, 'not found'); await ready(db);
     const r = await db.prepare("SELECT v FROM settings WHERE k = 'courses'").first(), c = coursesOf(r ? jsonOf(r.v) : null).find(x => x.id === id);
     return new Response(await courseFace(env, url, c || { id, name: FACE_NAME[id] || '', look: id === 'fai' ? 'fai' : 'sis', weeks: [] }), { headers: { 'content-type': 'image/svg+xml; charset=utf-8', 'cache-control': 'public, max-age=300', 'x-content-type-options': 'nosniff' } }); }
-  await ready(db); if (Math.random() < 0.05) await tidy(db, env);
+  await ready(db); tidyUp(db, env, ctx);
   const p = url.pathname.replace(/^\/api\//, '').split('/').filter(Boolean).map(decodeURIComponent); const m = req.method;
+  /* reading as a code: past this place's share of codes nobody has, it reads as anyone does */
+  if (m === 'GET' && ['stories', 'photos', 'posters', 'plays'].includes(p[0])) { const w = url.searchParams.get('who') || ''; if (WHO.test(w) && !(await holdsHome(env, req, w))) {
+    if (await guessShut(db, env, req, 'read')) url.searchParams.delete('who'); else if (!(await db.prepare('SELECT 1 FROM makers WHERE who = ?').bind(w).first())) await guessNote(db, env, req, 'read', w); } }
   if (p[0] === 'stories' && !p[1] && m === 'GET') return listStories(db, url);
   if (p[0] === 'stories' && !p[1] && m === 'POST') return send(db, env, req);
   if (p[0] === 'stories' && p[1] && m === 'GET') return CODE.test(p[1]) ? oneStory(db, p[1], url) : fail(400, 'code');
@@ -2667,7 +2732,7 @@ async function api(req, env, url, ctx) {
   if (p[0] === 'touch' && p[1] && p[2] && m === 'POST') return touchAct(db, env, req, p[1], p[2]);
   /* LOCK on the approval page: the manual's cookie gone too */
   if (p[0] === 'manual' && p[1] === 'out' && !p[2] && m === 'POST') return new Response(null, { status: 204, headers: { ...TEXT_H, 'set-cookie': `${MAN.cookie}=; Path=/admin/manual; Max-Age=0; HttpOnly; SameSite=Strict` } });
-  if (p[0] === 'admin') return admin(db, env, req, p.slice(1));
+  if (p[0] === 'admin') return admin(db, env, req, p.slice(1), ctx);
   return fail(404, 'not found');
 }
 
@@ -2684,6 +2749,9 @@ export default {
     if (url.pathname === '/admin/manual') return Response.redirect(url.origin + '/admin/manual/', 302);
     if (url.pathname.startsWith('/admin/manual/')) { try { return await manualFile(request, env, url); } catch (e) { return new Response('error', { status: 500, headers: TEXT_H }); } }
     /* a pop-up's link under an address that is no longer a page still opens the pop-up */
+    /* an island copying the shelf checks every file by its sum, so a page goes to it exactly as built, in a type and under a word that nothing on the way adds to */
+    if (/^island\//.test(request.headers.get('user-agent') || '') && url.pathname.endsWith('.html')) { const at = url.pathname === '/index.html' ? '/' : url.pathname.slice(0, -5), r = await env.ASSETS.fetch(new Request(url.origin + at));
+      return r.ok ? new Response(r.body, { headers: { 'content-type': 'application/octet-stream', 'cache-control': 'no-store, no-transform', 'x-content-type-options': 'nosniff' } }) : r; }
     const res = await env.ASSETS.fetch(request);
     if (res.status === 404 && request.method === 'GET' && url.searchParams.get('k') && /^\/[a-z0-9-]{1,40}$/.test(url.pathname)) return Response.redirect(url.origin + '/popup' + url.search, 302);
     return res;

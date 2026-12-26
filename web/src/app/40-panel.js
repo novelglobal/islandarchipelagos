@@ -656,7 +656,7 @@ document.addEventListener('click', e => {
     const sg = p.story ? S.signals.find(x => x.key === p.story) : null; const say = [p.said, ...(sg ? linesOf(sg) : [])].filter(Boolean).join('. ') || ('story number ' + wallNo(p));
     const u = new SpeechSynthesisUtterance(say); u.rate = 0.92; u.onend = u.onerror = () => { a.classList.remove('on'); tellSound(false, 'voice'); }; a.classList.add('on'); tellSound(true, 'voice'); ss.speak(u); return; }
   if (a.dataset.gl === 'card' && !p.ex && !p.site) openPosterCard(p.id);
-  if (a.dataset.gl === 'png' && p.img) { const l = document.createElement('a'); l.href = p.img; l.download = p.ex ? 'novel-global-example-zine.png' : p.site ? `novel-global-${p.code}.jpg` : `poster-${isoDay(new Date(p.at))}.jpg`; l.click(); tick(1800); }
+  if (a.dataset.gl === 'png' && p.img) { const l = document.createElement('a'); l.href = p.img; l.download = p.ex ? 'novel-global-example-zine.png' : p.site ? `novel-global-${p.code}.jpg` : `poster-${isoDay(new Date(p.at))}.jpg`; l.target = '_blank'; l.rel = 'noopener'; l.click(); tick(1800); }
 });
 /* close up inside the same screen, never a second window: the wheel or a pinch scales the piece about where it points,
    dragged it moves, a press or the close-up key takes it to twice its size and back; sliding to another lets it go */
@@ -794,7 +794,7 @@ function wallShow(i) {
   WALLAT = (i + WALLS.length) % WALLS.length; const f = WALLS[WALLAT]; let v = $('#wall-v'); if (!f) return;
   if (!v) { v = document.createElement('div'); v.id = 'wall-v'; v.setAttribute('role', 'dialog'); v.setAttribute('aria-label', 'Made here'); document.body.appendChild(v); }
   const k = (a, ic, w, more = '') => `<button type="button" class="ib" data-wv="${a}" aria-label="${w}" data-tip="${w}"${more}>${icon(ic, 'sm')}</button>`;
-  v.innerHTML = `<figure><img src="${f.src}" alt=""><figcaption class="mono">${esc(f.cap || '')}</figcaption></figure><nav>${k('x', 'close', 'Back')}${WALLS.length > 1 ? k('prev', 'back', 'Before') : ''}${songsOf(f).length ? k('play', 'play', 'Play it') : ''}${k('full', 'out', 'Full screen')}<a class="ib" href="${f.src}" download="novel-global-${String(f.id || 'piece').replace(/[^a-z0-9]+/gi, '-')}.${/^data:image\/png/.test(f.src) ? 'png' : 'jpg'}" aria-label="Save it" data-tip="Save it">${icon('download', 'sm')}</a>${k('poster', 'plus', 'Onto my poster')}${WALLS.length > 1 ? k('next', 'next', 'On') : ''}</nav>`;
+  v.innerHTML = `<figure><img src="${f.src}" alt=""><figcaption class="mono">${esc(f.cap || '')}</figcaption></figure><nav>${k('x', 'close', 'Back')}${WALLS.length > 1 ? k('prev', 'back', 'Before') : ''}${songsOf(f).length ? k('play', 'play', 'Play it') : ''}${k('full', 'out', 'Full screen')}<a class="ib" href="${f.src}" download="novel-global-${String(f.id || 'piece').replace(/[^a-z0-9]+/gi, '-')}.${/^data:image\/png/.test(f.src) ? 'png' : 'jpg'}" target="_blank" rel="noopener" aria-label="Save it" data-tip="Save it">${icon('download', 'sm')}</a>${k('poster', 'plus', 'Onto my poster')}${WALLS.length > 1 ? k('next', 'next', 'On') : ''}</nav>`;
   v.hidden = false; tick(1500);
 }
 function wallShut() { const v = $('#wall-v'); if (v) v.hidden = true; WALLAT = -1; if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }
@@ -820,10 +820,11 @@ async function talkFill() {
   const top = l.filter(t => !t.re), kids = id => l.filter(t => t.re === id).reverse(), li = (t, sub) => `<li class="${sub ? 'sub' : ''}"><b>${esc(kinN(t.kin))}</b><small>${NGp && NGp.moonTag ? NGp.moonTag(t.at, S.scan.lat) : ''}</small><span>${esc(t.text)}</span></li>`;
   sec.querySelector('ol').innerHTML = top.length ? top.map(t => li(t) + kids(t.id).map(c => li(c, 1)).join('')).join('') : '<li><span>·</span></li>';
   sec.querySelectorAll('[data-tks]').forEach(b => { b.onclick = () => { TALK.s = b.dataset.tks; sec.querySelectorAll('[data-tks]').forEach(q => q.classList.toggle('on', q === b)); talkFill(); }; });
-  sec.querySelector('form').onsubmit = async e => { e.preventDefault(); const i = sec.querySelector('input'), t = i.value.trim(), who = store.get('da.who', ''); if (!t) return;
+  sec.querySelector('form').onsubmit = async e => { e.preventDefault(); const f = e.target, i = sec.querySelector('input'), t = i.value.trim(), who = store.get('da.who', ''); if (!t || f._going) return;
     if (!/^(?:[A-HJ-NP-Z2-9]{3}|[A-HJ-NP-Z2-9]{6})$/.test(who)) { toast('🗝'); return; }
+    f._going = true;   /* pressed twice is said once */
     let cf = ''; try { const ng = window.parent !== window && window.parent.NG; if (ng && ng.human) cf = await ng.human(); } catch (e) { cf = ''; }
-    try { await apiJSON('/talk', { method: 'POST', body: JSON.stringify({ s: TALK.s, who, text: t, cf }) }); i.value = ''; talkFill(); } catch (er) { toast(er && er.status === 403 ? '🗝' : '·'); } };
+    try { await apiJSON('/talk', { method: 'POST', body: JSON.stringify({ s: TALK.s, who, text: t, cf }) }); i.value = ''; talkFill(); } catch (er) { toast(er && er.status === 403 ? '🗝' : '·'); } f._going = false; };
 }
 function viewPortfolio() {
   loadPosts();

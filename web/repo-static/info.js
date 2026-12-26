@@ -33,6 +33,8 @@
   /* ───────── the editor: a row a section, its kind's few fields; + adds, ↑ moves, × takes away ───────── */
   var FIELDS = { text: [['t', 'WORDS', 'area']], link: [['t', 'WORDS'], ['u', 'https://', 'url']], film: [['u', 'https:// FILM, YOUTUBE OR VIMEO', 'url'], ['t', 'CAPTION']], pic: [['u', 'https:// PICTURE', 'url'], ['t', 'CAPTION']],
     goal: [['have', 'SO FAR', 'num'], ['of', 'OF', 'num'], ['unit', '$'], ['t', 'WHAT FOR']], count: [['at', '', 'datetime-local'], ['t', 'TO WHAT']] };
+  /* the kept moment as this clock says it: what the maker typed comes back as typed */
+  var local = function (at) { var d = new Date(at); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16); };
   function edit(el, parts, done) { var P = clean(parts).map(function (p) { return Object.assign({}, p); }), box = mk('div', 'if-e', null, el);
     var draw = function () { box.innerHTML = '';
       P.forEach(function (p, i) { var row = mk('div', 'if-r', null, box), hd = mk('div', 'if-h', null, row); mk('b', '', (KINDS.filter(function (k) { return k[0] === p.k; })[0] || [0, ''])[1], hd);
@@ -40,7 +42,7 @@
         var x = mk('button', '', '×', hd); x.type = 'button'; x.setAttribute('aria-label', 'Take away'); x.onclick = function () { P.splice(i, 1); draw(); done(P); };
         FIELDS[p.k].forEach(function (f) { var inp = f[2] === 'area' ? mk('textarea', '', null, row) : mk('input', '', null, row); if (f[2] !== 'area') inp.type = f[2] === 'num' ? 'text' : f[2] === 'url' ? 'url' : f[2] || 'text'; if (f[2] === 'num') inp.inputMode = 'decimal';
           inp.placeholder = f[1]; inp.setAttribute('aria-label', f[1] || 'When'); inp.maxLength = f[0] === 'u' ? 300 : f[0] === 'unit' ? 4 : f[2] === 'area' ? 600 : 80; if (f[2] === 'area') inp.rows = 3;
-          inp.value = f[0] === 'at' && p.at ? String(p.at).slice(0, 16) : p[f[0]] == null ? '' : p[f[0]];
+          inp.value = f[0] === 'at' && isFinite(Date.parse(p.at)) ? local(p.at) : p[f[0]] == null || f[0] === 'at' ? '' : p[f[0]];
           inp.addEventListener('change', function () { var v = inp.value.trim(); p[f[0]] = f[0] === 'at' && v ? new Date(v).toISOString() : v; done(P); }); }); });
       if (P.length < MAX) { var add = mk('div', 'if-add', null, box); KINDS.forEach(function (k) { var b = mk('button', '', '+ ' + k[1], add); b.type = 'button'; b.onclick = function () { P.push({ k: k[0] }); draw(); }; }); } };
     draw(); return { get: function () { return P; } }; }

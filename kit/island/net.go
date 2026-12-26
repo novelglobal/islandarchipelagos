@@ -56,6 +56,8 @@ type Reply struct {
 	Wait   time.Duration
 	Island int
 	PK     string
+	Open   string    // whether the site lists this island as open: 1, 0, or nothing from a site that does not say
+	Date   time.Time // the site's time
 }
 
 func call(method, url, token string, body any) (*Reply, error) {
@@ -89,7 +91,7 @@ func call(method, url, token string, body any) (*Reply, error) {
 	if w, err := time.ParseDuration(res.Header.Get("x-wait") + "s"); err == nil && w >= time.Second && w <= 5*time.Minute {
 		r.Wait = w
 	}
-	r.PK = res.Header.Get("x-pk")
+	r.PK, r.Open, r.Date = res.Header.Get("x-pk"), res.Header.Get("x-open"), dateOf(res.Header)
 	if n, err := strconv.Atoi(res.Header.Get("x-island")); err == nil && n > 0 {
 		r.Island = n
 	}

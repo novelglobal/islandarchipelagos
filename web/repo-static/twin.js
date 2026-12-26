@@ -5,15 +5,20 @@
   'use strict';
   var D = document, IN = D.documentElement.classList.contains('in'), $ = function (s) { return D.querySelector(s); }, $$ = function (s) { return [].slice.call(D.querySelectorAll(s)); };
   var ART = window.ISLE, el = ART.el, wash = ART.wash, WC = ART.WC, isleDraw = ART.draw;
-  var store = { get: function (k, d) { try { var v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set: function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } } };
+  var store = { get: function (k, d) { try { var v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set: function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }, del: function (k) { try { localStorage.removeItem(k); } catch (e) { /* private */ } } };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
-  /* a key in the address (#k=...) is kept on this screen and taken out of the address */
-  var hk = /(?:^#|&)k=([A-Za-z0-9_-]{16,64})/.exec(location.hash); if (hk) { store.set('da.hm.key', hk[1]); history.replaceState(null, '', location.pathname + location.search); }
+  /* a key in the address (#k=...) is kept on this screen and taken out of the address; the key held before it waits until the site knows the new one */
+  var KEY0 = store.get('da.hm.key', ''), hk = /(?:^#|&)k=([A-Za-z0-9_-]{16,64})/.exec(location.hash); if (hk) { if (KEY0 && KEY0 !== hk[1]) store.set('da.hm.key.was', KEY0); store.set('da.hm.key', hk[1]); history.replaceState(null, '', location.pathname + location.search); }
   /* a real island's TEST opens on the twin by the real key, with ?isle=test (it never opens the real one); its paper kept apart */
   var TESTQ = /[?&]isle=test/.test(location.search), TS = TESTQ ? '.test' : '';
+  KEY0 = store.get('da.hm.key.was', '');
   var KEY = store.get('da.hm.key', ''), T = null, ISLE = null, ROLL = store.get('da.twin.roll' + TS, []) || [], SEEN = {}, RADIO = [], OUT = null, timer = 0;
   var api = function (path, o) { o = o || {}; if (TESTQ && /^\/api\/(twin|island)/.test(path)) path += (path.indexOf('?') < 0 ? '?' : '&') + 'isle=test'; o.headers = Object.assign({ authorization: 'Bearer ' + KEY, 'content-type': 'application/json' }, o.headers || {});
-    return fetch(path, o).then(function (r) { if (r.status === 401) { if (!TESTQ) { KEY = ''; store.set('da.hm.key', ''); } gate('LOCKED'); throw new Error('key'); } return r.json().then(function (j) { if (!r.ok) { var e = new Error(j.error || r.status); e.status = r.status; throw e; } return j; }); }); };
+    return fetch(path, o).catch(function () { throw new Error('offline'); }).then(function (r) {
+      if (r.status === 401) { var back = !TESTQ && KEY0 && KEY0 !== KEY ? KEY0 : ''; KEY0 = ''; if (!TESTQ) store.set('da.hm.key.was', '');
+        /* an old key read over a good one: the good one is put back, and its island opens */
+        if (back) { KEY = back; store.set('da.hm.key', back); FB = '× LOCKED'; setTimeout(tick, 0); throw new Error('key'); }
+        if (!TESTQ) { KEY = ''; store.set('da.hm.key', ''); } gate('LOCKED'); throw new Error('key'); } return r.json().then(function (j) { if (!r.ok) { var e = new Error(j.error || r.status); e.status = r.status; throw e; } return j; }); }); };
 
   /* ───────── ESC/POS to dots: what a TM-T88V would put on paper ───────── */
   var b64 = function (s) { var bin = atob(s), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; };
@@ -162,7 +167,7 @@
     if (OUT) return (j.escpos ? OUT.write(b64(j.escpos)) : Promise.resolve()).then(function () { return api('/api/twin', { method: 'POST', body: JSON.stringify({ job: j.id, ok: true }) }); }, function (e) { return api('/api/twin', { method: 'POST', body: JSON.stringify({ job: j.id, ok: false, error: String(e && e.message || e) }) }); });
     return Promise.resolve(); }
   function tick() { clearTimeout(timer); if (!KEY || (OFF && T)) return;
-    api('/api/twin' + (OUT ? '?usb=1' : '')).then(function (j) { var first = !T; T = j; if (first) RADIO = (store.get(rkey(), []) || []).concat(RADIO.filter(function (r) { return r.f === 'in'; })).slice(0, 40); $('#nm').textContent = j.name; $('#ptn').textContent = j.name; plateDraw(); D.title = j.name + ' · Twin'; benchLoad(j); bodyDraw(); joinsDraw(); radioDraw();
+    api('/api/twin' + (OUT ? '?usb=1' : '')).then(function (j) { var first = !T || COLD; if (KEY0) { KEY0 = ''; if (!TESTQ) store.set('da.hm.key.was', ''); } T = j; if (COLD) { COLD = false; if (!PEND) BN = null; } if (first) RADIO = (store.get(rkey(), []) || []).concat(RADIO.filter(function (r) { return r.f === 'in'; })).slice(0, 40); $('#nm').textContent = j.name; $('#ptn').textContent = j.name; plateDraw(); D.title = j.name + ' · Twin'; benchLoad(j); bodyDraw(); joinsDraw(); radioDraw();
       var p = Promise.resolve(); (j.took || []).forEach(function (x) { p = p.then(function () { return take(x); }); });
       /* the rest of the roll, oldest first: a print still waiting is drawn from its bytes, one already out from its small picture */
       (j.roll || []).slice().reverse().forEach(function (x) { if (SEEN[x.id] || (j.took || []).some(function (y) { return y.id === x.id; })) return;
@@ -174,9 +179,14 @@
         /* a ghost switched on and paired before (here or on another phone) still gives its code, once */
         if (first && j.bench && j.bench.o && j.bench.o[2] === 3 && !store.get('da.twin.rw.' + j.id, '')) setTimeout(reward, 900); }
       else if (j.paired && store.get(gk, false)) { store.set(gk, false); bootSlip('real'); }
-      if (first && !ISLE) island(); }, function (e) { if (e && e.message === 'key') return; $('#led').className = 'led'; $('#bodyw').textContent = 'OFFLINE'; })
+      if (first && !ISLE) island(); lastKeep(); if (PEND) benchSend(); }, function (e) { if (e && e.message === 'key') return; if (!T) lastShow(); $('#led').className = 'led'; $('#bodyw').textContent = 'OFFLINE'; })
       .then(function () { if (!OFF) timer = setTimeout(tick, D.hidden ? 30e3 : T && T.ghost ? 4e3 : 15e3); else offDraw(); }); }
   D.addEventListener('visibilitychange', function () { if (!D.hidden && T) tick(); });
+  addEventListener('online', function () { if (KEY) tick(); });
+  /* the island as it was last seen here, so its name and its bench open with no signal; what is changed then goes up when the site answers */
+  var COLD = false, LASTS = '', LK = 'da.twin.last' + TS;
+  function lastKeep() { if (!T) return; var o = { k: KEY.slice(-6), id: T.id, name: T.name, number: T.number, paper: T.paper, ghost: T.ghost, paired: T.paired, mesh: T.mesh, joins: T.joins, bench: T.ghost ? BN : null }, s = JSON.stringify(o); if (s !== LASTS) { LASTS = s; store.set(LK, o); } }
+  function lastShow() { var o = store.get(LK, null); if (!o || !o.id || !o.joins || o.k !== KEY.slice(-6)) return; T = o; COLD = true; $('#nm').textContent = o.name; $('#ptn').textContent = o.name; plateDraw(); D.title = o.name + ' · Twin'; benchLoad(o); bodyDraw(); joinsDraw(); radioDraw(); }
 
   /* ───────── joins: echo, only there, mirror ───────── */
   function island() { return api('/api/island').then(function (p) { ISLE = p; joinsDraw(); riteDraw(); }, function () { ISLE = { build: [] }; joinsDraw(); riteDraw(); }); }
@@ -444,13 +454,20 @@
     if (a === 'real') { $('#xd').open = true; $('#bd').open = true; look($('#bd'), 'center'); } });
   function why(id) { var w = $('#bnw'), e = $('#' + id); if (w.dataset.of === id || !e.title) { w.textContent = ''; w.dataset.of = ''; } else { w.textContent = e.title; w.dataset.of = id; } if (BN) dayDraw(power()); }
   $('#bnp').addEventListener('click', function () { why('bnp'); });
-  function benchSave(say) { if (say != null) { FB = say; clearTimeout(fbT); if (say) fbT = setTimeout(function () { FB = ''; sayDraw(); }, 3500); } sayDraw(); clearTimeout(bnTimer); bnTimer = setTimeout(function () { api('/api/twin', { method: 'POST', body: JSON.stringify({ bench: BN }) }).then(function (r) { if (T && r && r.mesh != null) T.mesh = r.mesh; radioDraw(); }, function (e) { FB = '× ' + String(e.message || '').toUpperCase(); sayDraw(); }); }, 500); }
+  function benchSave(say) { if (say != null) { FB = say; clearTimeout(fbT); if (say) fbT = setTimeout(function () { FB = ''; sayDraw(); }, 3500); } sayDraw(); PEND++; if (T) store.set(pendK(T.id), BN); clearTimeout(bnTimer); bnTimer = setTimeout(benchSend, 500); }
+  /* a change waits on this phone until the site has it: no signal, or the page closed too soon, loses nothing. Refused, it is let go */
+  var PEND = 0, SENDING = false;
+  function pendK(id) { return 'da.twin.pend.' + id; }
+  function benchSend() { if (SENDING || !BN || !T) return; var n = PEND, had = function () { if (PEND === n) { PEND = 0; store.del(pendK(T.id)); } }; SENDING = true;
+    api('/api/twin', { method: 'POST', body: JSON.stringify({ bench: BN }) }).then(function (r) { SENDING = false; had(); if (r && r.mesh != null) T.mesh = r.mesh; if (FB === '× OFFLINE') { FB = ''; sayDraw(); } radioDraw(); lastKeep(); if (PEND) benchSend(); },
+      function (e) { SENDING = false; if (e.status >= 400 && e.status < 500 && e.status !== 429) had(); FB = '× ' + String(e.message || '').toUpperCase(); sayDraw(); }); }
   function partAdd(id) { var n = 1; BN.p.forEach(function (x) { n = Math.max(n, +x[0].slice(1) + 1); }); BN.p.push(['p' + n, id]); return 'p' + n; }
   function partOff(iid) { var ko0 = (PART[(BN.p.filter(function (q) { return q[0] === iid; })[0] || [])[1]] || {}).kind; if (BN.o && (BN.o[0] === iid || ko0 === 'pi' || ko0 === 'printer')) BN.o = null; BN.p = BN.p.filter(function (q) { return q[0] !== iid; }); BN.j = BN.j.filter(function (j) { return j[0].split('.')[0] !== iid && j[1].split('.')[0] !== iid; }); BN.f = (BN.f || []).filter(function (q) { return q[0] !== iid; }); if (SEL && SEL.split('.')[0] === iid) SEL = null; }
   /* paper: each print on a ghost's twin takes its length off the roll */
   function paperUse(cv) { if (!BN || !T || !T.ghost || !cv) return; BN.m = Math.min(ROLLMM, (+BN.m || 0) + Math.round(cv.height / MMDOT)); benchDraw(); benchSave(); }
   /* the first time a ghost opens, its bench starts with the parts picked on ISLAND ARCHIPELAGOS; the SD is left for the build to ask for */
-  function benchLoad(j) { var gb = $('#bnd'); gb.hidden = !j.ghost; if (!j.ghost || BN) return; BN = j.bench && Array.isArray(j.bench.p) ? { p: j.bench.p.slice(), j: (j.bench.j || []).slice(), f: (j.bench.f || []).slice(), m: +j.bench.m || 0, o: Array.isArray(j.bench.o) ? j.bench.o.slice() : null } : { p: [], j: [], f: [], m: 0, o: null };
+  function benchLoad(j) { var gb = $('#bnd'); gb.hidden = !j.ghost; if (!j.ghost || BN) return; var pd = store.get(pendK(j.id), null); if (pd && Array.isArray(pd.p)) { j.bench = pd; PEND = PEND || 1; }
+    BN = j.bench && Array.isArray(j.bench.p) ? { p: j.bench.p.slice(), j: (j.bench.j || []).slice(), f: (j.bench.f || []).slice(), m: +j.bench.m || 0, o: Array.isArray(j.bench.o) ? j.bench.o.slice() : null } : { p: [], j: [], f: [], m: 0, o: null };
     var tray = store.get('da.ghost.build', null), done = store.get('da.ghost.seeded', '');
     if (!TESTQ && !BN.p.length && tray && done !== j.id) { var nameTo = function (n) { if (PART[n]) return n; var m = PARTS.filter(function (p) { return p.kind !== 'cable' && String(p.name).toUpperCase() === String(n).toUpperCase(); })[0]; return m ? m.id : /^(TM-P20|MTP-2|PT-210)$/.test(n) ? 'printer-58' : n === 'SRP-350' ? 'tm-t20' : null; };
       [tray.printers, tray.pi].concat(Array.isArray(tray.power) ? tray.power : []).forEach(function (n) { var id = n && nameTo(n); if (id && !BN.p.some(function (x) { return x[1] === id; })) partAdd(id); });
@@ -704,14 +721,16 @@
   $('#test').addEventListener('click', function () { var id = 't' + Date.now(), u = SLIPS.strip(), cv = draw(u, paperOf()); shown(id, cv, '', true, false, 'Test strip'); paperUse(cv);
     if (OUT) OUT.write(u).catch(function () { $('#bsay').textContent = '× ' + OUT.name; }); if (canSay()) meshOut('DA-TEST ' + isleNm()); });
   $('#kcopy').addEventListener('click', function () { var b = this; if (navigator.clipboard) navigator.clipboard.writeText(KEY).then(function () { b.textContent = 'COPIED'; }); });
-  $('#kout').addEventListener('click', function () { if (!confirm('Forget this island’s key on this screen?')) return; store.set('da.hm.key', ''); store.set('da.twin.roll', []); if (T) { store.set('da.twin.radio.' + T.id, []); store.set('da.twin.radio.' + T.id + '.test', []); } store.set('da.twin.roll.test', []); location.reload(); });
+  $('#kout').addEventListener('click', function () { if (!confirm('Forget this island’s key on this screen?')) return; store.set('da.hm.key', ''); store.set('da.twin.roll', []); store.del(LK); if (T) { store.del(pendK(T.id)); store.set('da.twin.radio.' + T.id, []); store.set('da.twin.radio.' + T.id + '.test', []); } store.set('da.twin.roll.test', []); location.reload(); });
 
   /* ───────── no key here: start a ghost, or open an island by its key ───────── */
   function gate(say) { $('#twin').hidden = true; $('#gate').hidden = false; if (say) $('#gsay').textContent = say; clearTimeout(timer); }
-  $('#gf').addEventListener('submit', function (e) { e.preventDefault(); var n = $('#gn').value.trim(); if (!n) { $('#gn').focus(); return; } $('#gsay').textContent = '· · ·';
-    fetch('/api/ghost', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: n }) }).then(function (r) { return r.json().then(function (j) { return { s: r.status, j: j }; }); }).then(function (x) {
-      if (x.s === 201 && x.j.key) { KEY = x.j.key; store.set('da.hm.key', KEY); store.set('da.twin.born', x.j.id); open(); } else $('#gsay').textContent = x.s === 202 ? 'WAIT LIST' : x.s === 429 ? 'LATER' : x.s === 403 ? 'CLOSED' : '×'; }, function () { $('#gsay').textContent = 'OFFLINE'; }); });
-  $('#kf').addEventListener('submit', function (e) { e.preventDefault(); var k = $('#kk').value.trim(); if (!/^[A-Za-z0-9_-]{16,64}$/.test(k)) return; KEY = k; store.set('da.hm.key', k); open(); });
+  $('#gf').addEventListener('submit', function (e) { e.preventDefault(); var n = $('#gn').value.trim(); if (!n) { $('#gn').focus(); return; } var gb = $('#gf button'); if (gb.disabled) return; gb.disabled = true;   /* one tap, one ghost */
+    $('#gsay').textContent = '· · ·';
+    fetch('/api/ghost', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: n }) }).then(function (r) { return r.json().then(function (j) { return { s: r.status, j: j }; }); }).then(function (x) { gb.disabled = false;
+      if (x.s === 201 && x.j.key) { KEY = x.j.key; store.set('da.hm.key', KEY); store.set('da.twin.born', x.j.id); open(); } else $('#gsay').textContent = x.s === 202 ? 'WAIT LIST' : x.s === 429 ? 'LATER' : x.s === 403 ? 'CLOSED' : '×'; }, function () { gb.disabled = false; $('#gsay').textContent = 'OFFLINE'; }); });
+  $('#kf').addEventListener('submit', function (e) { e.preventDefault(); /* typed from the slip, or its whole link pasted */
+    var k = $('#kin').value.replace(/\s+/g, ''), lk = /[#&?]k=([A-Za-z0-9_-]{16,64})/.exec(k); if (lk) k = lk[1]; if (!/^[A-Za-z0-9_-]{16,64}$/.test(k)) { $('#gsay').textContent = '×'; $('#kin').focus(); return; } $('#gsay').textContent = ''; KEY = k; store.set('da.hm.key', k); open(); });
   function themeSet(on) { var h = D.documentElement; h.classList.toggle('night', on); store.set('da.hm.night', on); var m = $('meta[name="theme-color"]'); if (m) m.content = on ? '#06152A' : '#17457F'; }
   themeSet(D.documentElement.classList.contains('night'));
   $('#theme').addEventListener('click', function () { themeSet(!D.documentElement.classList.contains('night')); });

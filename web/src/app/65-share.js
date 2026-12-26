@@ -59,7 +59,7 @@ async function photoToSend(src) {
   return null;
 }
 /* sent with this phone's three characters (made by the base on first use), so its maker can find and take it down */
-async function post(payload) { const who = store.get('da.who', ''); if (/^(?:[A-HJ-NP-Z2-9]{3}|[A-HJ-NP-Z2-9]{6})$/.test(who)) payload.who = who; payload.from = payload.from || (/portfolio/.test(location.pathname) ? 'portfolio' : 'studio'); return apiJSON('/stories', { method: 'POST', body: JSON.stringify(payload) }); }
+async function post(payload) { const who = store.get('da.who', ''); if (/^(?:[A-HJ-NP-Z2-9]{3}|[A-HJ-NP-Z2-9]{6})$/.test(who)) payload.who = who; if (!payload.once) payload.once = [...crypto.getRandomValues(new Uint8Array(12))].map(n => (n + 256).toString(16).slice(1)).join(''); payload.from = payload.from || (/portfolio/.test(location.pathname) ? 'portfolio' : 'studio'); return apiJSON('/stories', { method: 'POST', body: JSON.stringify({ ...payload, ref: undefined }) }); }
 /* bytes, when given, are the strip as drawn in the print shop: what the printer lays down */
 async function directAction(s0, dest, bytes, kind = 'story') {
   /* a place someone marked themselves, perhaps a garden, goes out to about 100 m; a sighting from iNaturalist is already public */
@@ -73,7 +73,7 @@ async function directAction(s0, dest, bytes, kind = 'story') {
   try { const j = await post(payload); SENT[s.code] = { ...SENT[s.code], id: j.id, status: j.status, job: j.job ? j.job.status : null }; if (payload.dest === 'mesh') store.set('da.aura.mesh', 1); }
   catch (e) {
     if (e.status) { delete SENT[s.code]; saveSent(); throw e; }
-    OUTBOX.push(payload); store.set('da.outbox.v1', OUTBOX); SENT[s.code].status = 'outbox';   /* no signal: it goes when there is one */
+    OUTBOX.push(payload); payload.ref = s.key; store.set('da.outbox.v1', OUTBOX); SENT[s.code].status = 'outbox'; flushLater(60e3);   /* no signal: it goes when there is one */
   }
   saveSent(); return SENT[s.code];
 }
@@ -85,18 +85,23 @@ async function shareRecord(o) {
   if (o.photo) { const ph = await photoToSend(o.photo); if (ph) payload.photo = ph; }
   const key = 'rec:' + e.key; SENT[key] = { code, status: 'sending', at: Date.now() }; saveSent();
   try { const j = await post(payload); SENT[key] = { ...SENT[key], id: j.id, status: j.status }; }
-  catch (err) { if (err.status) { delete SENT[key]; saveSent(); throw err; } OUTBOX.push(payload); store.set('da.outbox.v1', OUTBOX); SENT[key].status = 'outbox'; }
+  catch (err) { if (err.status) { delete SENT[key]; saveSent(); throw err; } OUTBOX.push(payload); payload.ref = e.key; store.set('da.outbox.v1', OUTBOX); SENT[key].status = 'outbox'; flushLater(60e3); }
   saveSent(); return SENT[key];
 }
+/* one at a time, never two rounds at once (each would print), each let go the moment it has gone. Asked to wait, a full queue or still no
+   signal: it stays, and is tried again; only a plain no takes it out, and its line with it */
+let flushing = false, flushT = 0;
+const flushLater = ms => { clearTimeout(flushT); flushT = setTimeout(flushOutbox, ms); };
 async function flushOutbox() {
-  if (!OUTBOX.length || !navigator.onLine) return;
-  for (const payload of [...OUTBOX]) {
-    try {
-      const j = await post(payload); OUTBOX.splice(OUTBOX.indexOf(payload), 1);
-      const key = Object.keys(SENT).find(k => (k === payload.code || SENT[k].code === payload.code) && SENT[k].status === 'outbox'); if (key) SENT[key] = { ...SENT[key], id: j.id, status: j.status, job: j.job ? j.job.status : null };
-    } catch (e) { if (e.status) OUTBOX.splice(OUTBOX.indexOf(payload), 1); else break; }
-  }
-  store.set('da.outbox.v1', OUTBOX); saveSent(); refreshSent();
+  if (flushing || !OUTBOX.length || !navigator.onLine) return; flushing = true; const letGo = p => { OUTBOX.splice(OUTBOX.indexOf(p), 1); store.set('da.outbox.v1', OUTBOX); };
+  try { while (OUTBOX.length) {
+    const payload = OUTBOX[0], key = Object.keys(SENT).find(k => (k === payload.code || SENT[k].code === payload.code) && SENT[k].status === 'outbox');
+    /* taken away while it waited: it does not go */
+    if (payload.ref && ledger.local.some(x => x && x.type === 'redact' && x.ref === payload.ref)) { letGo(payload); if (key) delete SENT[key]; saveSent(); continue; }
+    try { const j = await post(payload); letGo(payload); if (key) SENT[key] = { ...SENT[key], id: j.id, status: j.status, job: j.job ? j.job.status : null }; }
+    catch (e) { if (!e.status || e.status === 429 || e.status >= 500) { flushLater(e.wait ? e.wait * 1000 + 500 : 60e3); break; } letGo(payload); if (key) delete SENT[key]; }
+    saveSent(); } } finally { flushing = false; }
+  saveSent(); refreshSent();
 }
 addEventListener('online', () => flushOutbox());
 /* how far each slip sent from here has got: waiting, shown, refused; held, queued, printing, printed */

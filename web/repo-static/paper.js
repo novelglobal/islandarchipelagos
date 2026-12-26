@@ -20,17 +20,17 @@
   var INK = '#1A1E24', PAPER = '#EEF1F1';
 
   /* ───────── the paper, in dots: W across (80 mm at 180 dpi), L long ───────── */
-  var W = 512, PAD = 20, MAXL = 4200, L = 600, Lmin = 600;
+  var W = 512, PAD = 20, MAXL = 8000, L = 600, Lmin = 600;
   var PEN = [3, 7, 14], TXT = [28, 40, 64];
   var S = { items: [], pen: 0, white: false, ink: false, done: [], undone: [], nid: 1 };
   var strip = $('#strip'), pv = $('#pv'), px = pv.getContext('2d'), type = $('#type');
-  var Q = T.settle(null, null), scale = 1, IMGS = {};
+  var QO = {}, Q = T.settle(null, null), scale = 1, IMGS = {};
 
   function snap() { return JSON.stringify(S.items, function (k, v) { return k === 'img' || k === 'hide' ? undefined : v; }); }
   function mark() { S.done.push(snap()); if (S.done.length > 60) S.done.shift(); S.undone = []; }
   function restore(js) { S.items = JSON.parse(js); S.items.forEach(function (it) { if (it.k === 'im') it.img = IMGS[it.src]; }); draw(); }
-  function undo() { if (!S.done.length) return buzz(30); S.undone.push(snap()); restore(S.done.pop()); buzz(); }
-  function redo() { if (!S.undone.length) return buzz(30); S.done.push(snap()); restore(S.undone.pop()); buzz(); }
+  function undo() { endType(); if (!S.done.length) return buzz(30); S.undone.push(snap()); restore(S.done.pop()); buzz(); }
+  function redo() { endType(); if (!S.undone.length) return buzz(30); S.done.push(snap()); restore(S.undone.pop()); buzz(); }
 
   /* the lowest thing on the paper, and a breath: the paper is never shorter than the screen, and grows past it */
   function bottomOf(it) {
@@ -38,7 +38,7 @@
     if (it.k === 'tx') return it.y + it.h;
     if (it.k === 'im') { var c = Math.abs(Math.cos(it.r)), s = Math.abs(Math.sin(it.r)); return it.y + (it.w * s + it.h * c) / 2; }
     return 0; }
-  function used() { return S.items.reduce(function (m, it) { return Math.max(m, bottomOf(it)); }, 0); }
+  function used(list) { return (list || S.items).reduce(function (m, it) { return Math.max(m, bottomOf(it)); }, 0); }
   function lengthFor() { return Math.min(MAXL, Math.max(Lmin, Math.ceil((used() + PAD) / 8) * 8)); }
   function fit() {
     var vw = innerWidth, vh = innerHeight, sw = Math.min(vw, 480), s0 = sw / W;
@@ -52,9 +52,9 @@
   }
 
   /* ───────── drawing: in colour on the screen and in the file; the same pieces laid for the printer ───────── */
-  function drawItem(x, it, print) {
+  function drawItem(x, it, print, quick) {
     if (it.hide) return; x.save();
-    if (it.k === 'im' && it.img) { x.translate(it.x, it.y); x.rotate(it.r); x.drawImage(it.img, -it.w / 2, -it.h / 2, it.w, it.h); }
+    if (it.k === 'im' && it.img) { x.translate(it.x, it.y); x.rotate(it.r); x.drawImage((quick && it.img.scr) || it.img, -it.w / 2, -it.h / 2, it.w, it.h); }
     else if (it.k === 'st') { x.strokeStyle = it.white ? (print ? '#fff' : PAPER) : (print ? '#000' : INK); x.lineWidth = it.w; x.lineCap = x.lineJoin = 'round'; x.beginPath();
       it.pts.forEach(function (p, i) { if (i) x.lineTo(p[0], p[1]); else x.moveTo(p[0], p[1]); }); if (it.pts.length === 1) x.lineTo(it.pts[0][0] + 0.1, it.pts[0][1]); x.stroke(); }
     else if (it.k === 'tx') { x.font = T.font(null, 'sans', it.size, true); x.textBaseline = 'top'; var lh = Math.round(it.size * 1.12);
@@ -64,30 +64,30 @@
   }
   /* on the screen */
   function paint() { var k = scale * (pv.k || 1); px.setTransform(1, 0, 0, 1, 0, 0); px.clearRect(0, 0, pv.width, pv.height); px.setTransform(k, 0, 0, k, 0, 0);
-    px.imageSmoothingQuality = 'high'; S.items.forEach(function (it) { drawItem(px, it, false); }); }
+    px.imageSmoothingQuality = G ? 'low' : 'high'; S.items.forEach(function (it) { drawItem(px, it, false, true); }); }
   var queued = false;
-  function draw() { var nl = lengthFor(); if (nl !== L) { fit(); return; } if (queued) return; queued = true; requestAnimationFrame(function () { queued = false; paint(); }); }
+  function draw() { draftSoon(); var nl = lengthFor(); if (nl !== L) { fit(); return; } if (queued) return; queued = true; requestAnimationFrame(function () { queued = false; paint(); }); }
 
   /* for the printer: photographs through the site's one setting, then words and lines laid over them solid */
-  function render(w, len, items) {
+  function render(w, len, items, q) { q = q || Q;
     var ph = D.createElement('canvas'), ink = D.createElement('canvas'), out = D.createElement('canvas'); ph.width = ink.width = out.width = w; ph.height = ink.height = out.height = len;
     var px2 = ph.getContext('2d'), ix = ink.getContext('2d'); px2.fillStyle = '#fff'; px2.fillRect(0, 0, w, len);
     var anyPhoto = false; items.forEach(function (it) { if (it.k === 'im') { drawItem(px2, it, true); anyPhoto = true; } else drawItem(ix, it, true); });
     var n = w * len, Lm = T.luma(px2.getImageData(0, 0, w, len).data, n), grey = false;
-    if (anyPhoto) { var how = T.tone(Lm, w, len, Q); T.dots(Lm, w, len, how); grey = T.isGrey(how); }
-    var id = ix.getImageData(0, 0, w, len).data, cut = +Q.lineCut || 215, l, i;
+    if (anyPhoto) { var how = T.tone(Lm, w, len, q); T.dots(Lm, w, len, how); grey = T.isGrey(how); }
+    var id = ix.getImageData(0, 0, w, len).data, cut = +q.lineCut || 215, l, i;
     for (l = 0, i = 0; l < n; l++, i += 4) if (id[i + 3] > 110) Lm[l] = (id[i] * 0.299 + id[i + 1] * 0.587 + id[i + 2] * 0.114) < cut ? 0 : 255;
     var o = out.getContext('2d'), im = o.createImageData(w, len), d = im.data; for (l = 0, i = 0; l < n; l++, i += 4) { d[i] = d[i + 1] = d[i + 2] = Lm[l]; d[i + 3] = 255; }
     o.putImageData(im, 0, 0); out.grey = grey; return out;
   }
   /* the pieces laid out again at another width (a printer's own dots, or a larger file): never a picture shrunk after it is made */
-  function at(dots) { var k = dots / W, len = Math.ceil(Math.max(used() + PAD, 120) * k / 8) * 8;
-    var items = S.items.map(function (it) { var c = {}, q; for (q in it) c[q] = it[q];
+  function at(dots, list) { var k = dots / W, len = Math.ceil(Math.max(used(list) + PAD, 120) * k / 8) * 8;
+    var items = list.map(function (it) { var c = {}, q; for (q in it) c[q] = it[q];
       if (c.k === 'im') { c.x *= k; c.y *= k; c.w *= k; c.h *= k; } else if (c.k === 'st') { c.w *= k; c.pts = c.pts.map(function (p) { return [p[0] * k, p[1] * k]; }); }
       else if (c.k === 'tx') { c.x *= k; c.y *= k; c.size = Math.max(8, Math.round(c.size * k)); measure(c, dots); } delete c.hide; return c; });
     return { items: items, len: len }; }
-  function colour(dots) { var a = at(dots), c = D.createElement('canvas'); c.width = dots; c.height = a.len; var x = c.getContext('2d'); x.fillStyle = PAPER; x.fillRect(0, 0, dots, a.len); x.imageSmoothingQuality = 'high'; a.items.forEach(function (it) { drawItem(x, it, false); }); return c; }
-  function forPrinter(dots) { var a = at(dots); return render(dots, a.len, a.items); }
+  function colour(dots, list) { var a = at(dots, list), c = D.createElement('canvas'); c.width = dots; c.height = a.len; var x = c.getContext('2d'); x.fillStyle = PAPER; x.fillRect(0, 0, dots, a.len); x.imageSmoothingQuality = 'high'; a.items.forEach(function (it) { drawItem(x, it, false); }); return c; }
+  function forPrinter(dots, list, q) { var a = at(dots, list); return render(dots, a.len, a.items, q); }
 
   /* ───────── where a touch lands, in dots ───────── */
   function spot(e) { var r = strip.getBoundingClientRect(); return [(e.clientX - r.left) / scale, (e.clientY - r.top) / scale]; }
@@ -99,12 +99,32 @@
     return null; }
 
   /* ───────── photographs: picked, pasted or dropped, each laid full width below what is there ───────── */
+  function picture(blob) { return new Promise(function (ok, no) { var img = new Image(); img.onerror = no; img.onload = function () { var go = function () { quick(img); ok(img); }; if (img.decode) img.decode().then(go, go); else go(); }; img.src = URL.createObjectURL(blob); }); }
+  /* a small copy for the screen alone, so a photograph of any size moves with the finger; the print and the file are made from the photograph itself */
+  function quick(img) { var k = Math.max(600, pv.width) * (1 - 2 * PAD / W) / img.naturalWidth; if (k >= 1) return; try { var c = D.createElement('canvas'); c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k)); var x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, c.width, c.height); img.scr = c; } catch (e) { /* the photograph itself */ } }
+  var ADD = Promise.resolve();   // one after another, in the order they were picked
   function addImage(file) {
-    if (!file || !/^image\//.test(file.type)) return; var img = new Image();
-    img.onload = function () { var src = 'i' + (S.nid++); IMGS[src] = img; mark(); var w = W - PAD * 2, h = Math.round(img.naturalHeight * w / img.naturalWidth), top = S.items.length ? used() + PAD : PAD;
-      S.items.push({ k: 'im', src: src, img: img, x: W / 2, y: top + h / 2, w: w, h: h, r: 0, ar: img.naturalHeight / img.naturalWidth }); buzz(12); draw(); };
-    img.src = URL.createObjectURL(file); }
+    if (!file || !/^image\//.test(file.type)) return;
+    ADD = ADD.then(function () { return picture(file); }).then(function (img) { var src = 'i' + (S.nid++); IMGS[src] = img; PICS[src] = file; mark(); var w = W - PAD * 2, h = Math.round(img.naturalHeight * w / img.naturalWidth), top = S.items.length ? used() + PAD : PAD;
+      S.items.push({ k: 'im', src: src, img: img, x: W / 2, y: top + h / 2, w: w, h: h, r: 0, ar: img.naturalHeight / img.naturalWidth }); buzz(12); draw(); }, function () { shiver(); buzz(30); }); }
   function addFiles(list) { for (var i = 0; list && i < list.length; i++) addImage(list[i]); }
+
+  /* a half-made piece waits on this phone (words and lines in one record, each photograph in its own, written once), and is there again
+     after a reload; printed, saved or cleared, it is gone */
+  var PICS = {}, PUT = {}, draftT = 0, DB = null, SENT = '';
+  function base() { return DB || (DB = new Promise(function (ok) { try { var q = indexedDB.open('novelglobal', 2); q.onupgradeneeded = function () { var d0 = q.result; ['folio', 'piece'].forEach(function (n) { if (!d0.objectStoreNames.contains(n)) d0.createObjectStore(n, { keyPath: 'id' }); }); };
+    q.onsuccess = function () { q.result.onversionchange = function () { q.result.close(); DB = null; }; ok(q.result); }; q.onerror = q.onblocked = function () { DB = null; ok(null); }; } catch (e) { DB = null; ok(null); } })); }
+  function drafts(fn) { return base().then(function (d) { if (!d) return null; try { return fn(d.transaction('piece', 'readwrite').objectStore('piece')); } catch (e) { DB = null; return null; } }); }
+  function draftSoon() { clearTimeout(draftT); draftT = setTimeout(draftNow, 500); }
+  function draftNow() { clearTimeout(draftT); draftT = 0; if (editing) editing.s = type.value; var on = S.items.some(function (it) { return it.k !== 'tx' || it.s; }), js = on ? snap() : '';
+    return drafts(function (st) { if (!on) { PUT = {}; st.delete(IDBKeyRange.bound('paper', 'paper~')); return; }
+      S.items.forEach(function (it) { if (it.k === 'im' && PICS[it.src] && !PUT[it.src]) { PUT[it.src] = 1; st.put({ id: 'paper-' + it.src, b: PICS[it.src] }); } }); st.put({ id: 'paper', at: Date.now(), items: js }); }); }
+  function draftBack() { return drafts(function (st) { return new Promise(function (ok) { var g = st.getAll(IDBKeyRange.bound('paper', 'paper~')); g.onsuccess = function () { ok(g.result || []); }; g.onerror = function () { ok([]); }; }); }).then(function (l) {
+    var o = {}; (l || []).forEach(function (x) { o[x.id] = x; }); if (!o.paper) return; var items = JSON.parse(o.paper.items);
+    items.forEach(function (it) { if (it.k === 'im') S.nid = Math.max(S.nid, +it.src.slice(1) + 1); });
+    return Promise.all(items.map(function (it) { var rec = it.k === 'im' && o['paper-' + it.src]; if (!rec) return it.k === 'im' ? null : it; return picture(rec.b).then(function (img) { it.img = IMGS[it.src] = img; PICS[it.src] = rec.b; PUT[it.src] = 1; return it; }, function () { return null; }); }))
+      .then(function (back) { back = back.filter(function (it) { return it && (it.k !== 'tx' || it.s); }); if (S.items.length || !back.length) return; back.forEach(function (it) { if (it.k === 'tx') measure(it); }); S.items = back; draw(); }); }).catch(function () { /* an empty paper */ }); }
+  D.addEventListener('visibilitychange', function () { if (D.hidden && draftT) draftNow(); }); addEventListener('pagehide', function () { if (draftT) draftNow(); });
   $('#pick').addEventListener('change', function (e) { addFiles(e.target.files); e.target.value = ''; });
   D.addEventListener('paste', function (e) { var dt = e.clipboardData; if (!dt) return; var got = false;
     for (var i = 0; i < dt.items.length; i++) if (dt.items[i].kind === 'file' && /^image\//.test(dt.items[i].type)) { if (!got && editing) endType(); got = true; addImage(dt.items[i].getAsFile()); }
@@ -129,8 +149,10 @@
     type.style.font = T.font(null, 'sans', it.size * scale, true); type.style.lineHeight = '1.12'; type.style.color = it.white ? PAPER : INK; type.style.height = 'auto'; type.style.height = type.scrollHeight + 'px'; }
   function startType(it) { editing = it; it.hide = true; type.value = it.s; type.hidden = false; typeAt(); paint(); setTimeout(function () { type.focus(); type.setSelectionRange(type.value.length, type.value.length); }, 0); }
   function endType() { if (!editing) return; var it = editing; editing = null; type.hidden = true; type.blur(); delete it.hide; it.s = type.value.replace(/\s+$/, '');
-    if (!it.s) S.items.splice(S.items.indexOf(it), 1); else measure(it); draw(); }
-  type.addEventListener('input', typeAt);
+    var n = S.items.indexOf(it); if (!it.s) { if (n >= 0) S.items.splice(n, 1); } else measure(it);
+    if (S.done.length && S.done[S.done.length - 1] === snap()) S.done.pop();   /* nothing was written or changed: nothing to undo */
+    draw(); }
+  type.addEventListener('input', function () { typeAt(); draftSoon(); });
   type.addEventListener('keydown', function (e) { if (e.key === 'Escape' || (e.key === 'Enter' && (e.metaKey || e.ctrlKey))) { e.preventDefault(); endType(); } });
   type.addEventListener('blur', function () { setTimeout(function () { endType(); window.scrollTo(0, 0); }, 0); });
 
@@ -160,7 +182,7 @@
   });
   function up(e) {
     if (!P[e.pointerId]) return; delete P[e.pointerId]; cancelHold(); if (Object.keys(P).length) return;
-    var g = G; G = null; strip.classList.remove('off'); if (!g) return; var p = spot(e);
+    var g = G; G = null; strip.classList.remove('off'); if (!g) return; if (g.moved) draw(); var p = spot(e);
     if (g.kind === 'move' && g.moved && (p[0] < 0 || p[0] > W || p[1] < 0)) { S.items.splice(S.items.indexOf(g.it), 1); buzz(20); draw(); return; }
     if (g.kind === 'held') return pasteOrPick();
     if (!g.moved && g.kind !== 'pinch' && Date.now() - g.t0 < 400) {
@@ -182,7 +204,7 @@
   press($('#back'), undo, redo);
   var armed = 0;
   function shiver() { strip.classList.remove('shiver'); void strip.offsetWidth; strip.classList.add('shiver'); }
-  press($('#wipe'), function () {
+  press($('#wipe'), function () { endType();
     if (!armed) { armed = setTimeout(function () { armed = 0; $('#wipe').classList.remove('armed'); }, 2200); $('#wipe').classList.add('armed'); shiver(); buzz(10); return; }
     clearTimeout(armed); armed = 0; $('#wipe').classList.remove('armed'); if (!S.items.length) return; mark(); S.items = []; buzz([10, 40, 20]); draw(); }, function () { /* none */ });
 
@@ -204,20 +226,20 @@
   /* ───────── the tick: open, then print ───────── */
   var outT = 0;
   function open(on) { D.body.classList.toggle('out', on); clearTimeout(outT); if (on) outT = setTimeout(function () { open(false); }, 6000); }
-  $('#tick').addEventListener('click', function () { if (!S.items.length) { shiver(); return buzz(30); } if (!D.body.classList.contains('out')) { open(true); buzz(6); return; } print(); });
+  $('#tick').addEventListener('click', function () { endType(); if (!S.items.length) { shiver(); return buzz(30); } if (!D.body.classList.contains('out')) { open(true); buzz(6); return; } print(); });
   $('#keep').addEventListener('click', function () { keep(); });
 
-  function say(t) { var s = $('#say'); s.textContent = t; s.classList.add('on'); clearTimeout(say.t); say.t = setTimeout(function () { s.classList.remove('on'); }, 2600); }
+  function tell(t, stay) { var s = $('#say'); s.textContent = t; s.classList.add('on'); clearTimeout(tell.t); if (!stay) tell.t = setTimeout(function () { s.classList.remove('on'); }, 2600); }
   /* this phone's code, as the rest of the site keeps it (made here if there is none yet) */
   function me() { var c = store.get('da.who', ''); if (/^(?:[A-HJ-NP-Z2-9]{3}|[A-HJ-NP-Z2-9]{6})$/.test(c)) return c; var ch = 'ABCDEFGHJKMNPQRSTVWXYZ23456789', r = new Uint8Array(3), s;
     do { crypto.getRandomValues(r); s = ''; for (var i = 0; i < 3; i++) s += ch[r[i] % 30]; } while (!(/[A-Z]/.test(s) && /[2-9]/.test(s))); store.set('da.who', s); store.set('da.who.at', Date.now()); return s; }
   function code() { var CR = '0123456789ABCDEFGHJKMNPQRSTVWXYZ', r = new Uint8Array(4), s = 'DA-'; crypto.getRandomValues(r); for (var i = 0; i < 4; i++) s += CR[r[i] % 32]; return s; }
   /* the portfolio on the home (the same store the rest of the site keeps its art in) */
   function folioAdd(c, codeT) { try { var src = c.toDataURL('image/jpeg', 0.86), item = { id: 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), at: Date.now(), src: src, cap: '', code: codeT || '' };
-    var q = indexedDB.open('novelglobal', 2); q.onupgradeneeded = function () { var d0 = q.result; ['folio', 'piece'].forEach(function (n) { if (!d0.objectStoreNames.contains(n)) d0.createObjectStore(n, { keyPath: 'id' }); }); };
-    q.onsuccess = function () { try { q.result.transaction('folio', 'readwrite').objectStore('folio').put(item); } catch (e) { /* kept on the wall here */ } }; } catch (e) { /* kept on the wall here */ } }
-  function wallAdd(c) { var w = store.get('da.paper.wall', []) || [], u; try { u = c.toDataURL('image/jpeg', 0.82); } catch (e) { return; } w.unshift(u); while (w.length && !store.set('da.paper.wall', w.slice(0, 24))) w.pop(); }
-  function away() { strip.classList.add('feed'); buzz([8, 30, 8]); S.items = []; S.done = []; S.undone = []; editing = null; type.hidden = true; setTimeout(function () { strip.classList.remove('feed'); fit(); }, 720); }
+    base().then(function (d) { try { d.transaction('folio', 'readwrite').objectStore('folio').put(item); } catch (e) { /* kept on the wall here */ } }); } catch (e) { /* kept on the wall here */ } }
+  function wallAdd(c) { var w = store.get('da.paper.wall', []) || [], u; try { u = c.toDataURL('image/jpeg', 0.82); } catch (e) { return; } w.unshift(u); w = w.slice(0, 24); var full = false; while (w.length && !store.set('da.paper.wall', w)) { w.pop(); full = true; }
+    if (full && w.length > 1) { w.pop(); store.set('da.paper.wall', w); } }   /* the phone's store for the site is full: one more is let go, so the rest of the site can still keep things (every piece is in the portfolio) */
+  function away() { strip.classList.add('feed'); buzz([8, 30, 8]); S.items = []; S.done = []; S.undone = []; editing = null; type.hidden = true; draftSoon(); setTimeout(function () { strip.classList.remove('feed'); fit(); }, 720); }
 
   /* MESH: the paper as one LoRa message (format ng1, kit/island/mesh.go; the same as spec/tools/meshdraw.mjs): its pen strokes on a grid
      64 across, or its words if it has no strokes. Copied, to paste into the Meshtastic app (no share sheet: nothing here is a share button) */
@@ -233,24 +255,30 @@
     while (m.length > 240 && st.some(function (l) { return l.length > 2; })) { st = st.map(function (l) { return l.length > 2 ? l.filter(function (p, i) { return i % 2 === 0 || i === l.length - 1; }) : l; }); m = meshEncode(st, H); }
     return m.length > 240 ? null : m; }
   function meshSend() { open(false); var m = meshMessage(); if (!m) { shiver(); return buzz(30); }
-    var done = function () { say('MESH · ✓'); }, copy = function () { (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(m) : Promise.reject()).then(done, function () { say('×'); }); };
+    var done = function () { tell('MESH · ✓'); }, copy = function () { (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(m) : Promise.reject()).then(done, function () { tell('×'); }); };
     copy(); }
+  /* sent: the paper leaves at once and the work is done as it goes. No answer, or a no: the piece comes back to the paper (if nothing new is on
+     it), to print again; it is hung on the wall once, not at each try */
+  var LONGEST = 900e3;
   function print() {
     if (TO === 'mesh') return meshSend();
-    open(false); var p = toNow(), dots = p && +p.paper === 58 ? 384 : 512, cd = code(), body = null, shot = null;
-    try { var c = forPrinter(dots), isle = (store.get('da.hm.isle', null) || {}).id; shot = colour(W);
+    open(false); var p = toNow(), name = p ? word(p) : 'novel.global', list = S.items, was = snap(), again = was === SENT, cd = code(); SENT = '';
+    away(); tell('···', true); setTimeout(function () { var dots = p && +p.paper === 58 ? 384 : 512, body = null, shot = null;
+    var back = function (t) { tell(t); SENT = was; if (!S.items.length && !editing) { S.items = list; setTimeout(function () { S.done = []; PUT = {}; fit(); draw(); }, strip.classList.contains('feed') ? 760 : 0); } };
+    try { var c = forPrinter(dots, list), isle = (store.get('da.hm.isle', null) || {}).id, esc = T.raster(c, Object.assign(T.opts(Q), { grey: !!c.grey })); shot = colour(W, list);
+      /* a strip too long to go in the printer's greys goes whole in dots */
+      if (esc.length > LONGEST && c.grey) { var Q2 = T.settle(Object.assign({}, QO, { dither: 'auto' }), null); c = forPrinter(dots, list, Q2); esc = T.raster(c, Object.assign(T.opts(Q2), { grey: false })); }
       body = { kind: 'record', code: cd, body: JSON.stringify({ type: 'paper', w: c.width, h: c.height }), lat: -37.8136, lng: 144.9631, dest: p ? p.id : 'novelglobal',
-        escpos: T.raster(c, Object.assign(T.opts(Q), { grey: !!c.grey })), thumb: T.thumb(c), who: me(), from: 'paper', stage: 'paper' };
+        escpos: esc, thumb: T.thumb(c), who: me(), from: 'paper', stage: 'paper' };
       if (isle && isle !== body.dest) body.isle = isle; } catch (e) { body = null; }
-    if (shot) { wallAdd(shot); folioAdd(shot, cd); } away();
-    if (!body) return say('×');
-    fetch('/api/stories', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
-      .then(function (r) { var st = r.j && (r.j.job ? r.j.job.status : r.j.status); say(!r.ok ? '×' : (p ? word(p) : 'novel.global') + (st === 'held' ? ' · ···' : ' · ✓')); }, function () { say('×'); });
+    if (shot && !again) { wallAdd(shot); folioAdd(shot, cd); }
+    if (!body) return back('×');
+    window.NGSEND(body, window.AbortSignal && AbortSignal.timeout ? { signal: AbortSignal.timeout(60000) } : {}).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (r) { var st = r.j && (r.j.job ? r.j.job.status : r.j.status); if (!r.ok) return back(name + ' · ' + (r.j && r.j.wait ? Math.ceil(r.j.wait) + 's' : '×')); tell(name + (st === 'held' ? ' · ···' : ' · ✓')); }, function () { back('×'); }); }, 60);
   }
   /* saved: in colour, twice the dots across, as it looks */
-  function keep() { if (!S.items.length) { shiver(); return buzz(30); } open(false); var c = colour(W * 2), sm = colour(W); wallAdd(sm); folioAdd(sm, '');
-    c.toBlob(function (b) { if (!b) return; var a = D.createElement('a'), u = URL.createObjectURL(b); a.href = u; a.download = 'paper-' + new Date().toISOString().slice(0, 10) + '.png'; D.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 4000); });
-    away(); }
+  function keep() { endType(); if (!S.items.length) { shiver(); return buzz(30); } open(false); var list = S.items; away(); setTimeout(function () { var c = colour(W * 2, list), sm = colour(W, list); wallAdd(sm); folioAdd(sm, '');
+    c.toBlob(function (b) { if (!b) return; var a = D.createElement('a'), u = URL.createObjectURL(b); a.href = u; a.download = 'paper-' + new Date().toISOString().slice(0, 10) + '.png'; a.target = '_blank'; a.rel = 'noopener'; D.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 60000); }); }, 60); }
 
   /* ───────── the floors: the paper, the wall, the three cards ───────── */
   var AT = 0, sw = null;
@@ -293,8 +321,8 @@
   addEventListener('keydown', function (e) { if (e.key === 'Escape') $('#site').classList.remove('on'); });
 
   /* ───────── start: the site's one print setting, the printers, the paper ───────── */
-  fetch('/api/settings', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : {}; }).then(function (j) { var o = null; try { o = j && j.printq ? JSON.parse(j.printq) : null; } catch (e) { o = null; } Q = T.settle(o, null); try { SAY = j && j.say ? JSON.parse(j.say) || {} : {}; } catch (e) { SAY = {}; } drawThree(); }).catch(function () { /* the house setting */ });
-  printers(); nibDraw(); addEventListener('resize', fit); if (window.visualViewport) visualViewport.addEventListener('resize', function () { if (!editing) { window.scrollTo(0, 0); fit(); } }); fit();
+  fetch('/api/settings', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : {}; }).then(function (j) { var o = null; try { o = j && j.printq ? JSON.parse(j.printq) : null; } catch (e) { o = null; } QO = o || {}; Q = T.settle(o, null); try { SAY = j && j.say ? JSON.parse(j.say) || {} : {}; } catch (e) { SAY = {}; } drawThree(); }).catch(function () { /* the house setting */ });
+  printers(); nibDraw(); addEventListener('resize', fit); if (window.visualViewport) visualViewport.addEventListener('resize', function () { if (!editing) { window.scrollTo(0, 0); fit(); } }); fit(); draftBack();
   /* back to the cards: where this came from on the site, else the home */
   $('#home').addEventListener('click', function (e) { e.preventDefault(); try { if (document.referrer && new URL(document.referrer).origin === location.origin && history.length > 1) return history.back(); } catch (x) { /* home */ } location.href = '/'; });
   /* the first visit: the paper comes up and the tick nods, nothing more */

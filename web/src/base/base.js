@@ -847,10 +847,12 @@ function thumbOf(cv) {
 function raster(cv) { var o = TH.opts(pq()); o.grey = !!(cv && cv.grey); return TH.raster(cv, o); }
 /* iNaturalist through novel.global (stage 4), with a way round: when novel.global is turned away (iNaturalist limits the shared
    addresses Cloudflare asks from) or slow, the browser asks iNaturalist itself, as it did before */
-(function () { var fetch0 = window.fetch.bind(window), DIRECT = 'https://api.inaturalist.org/v1/';
+(function () { var fetch0 = window.fetch.bind(window), DIRECT = 'https://api.inaturalist.org/v1/', left = 0;
+  /* a question cut off because the page is being left is not a refusal: it is not asked again */
+  ['beforeunload', 'pagehide'].forEach(function (n) { addEventListener(n, function () { left = Date.now(); }); });
   window.fetch = function (u, o) { var s = typeof u === 'string' ? u : ''; if (s.indexOf('/api/inat/') !== 0) return fetch0(u, o); var direct = function () { return fetch0(DIRECT + s.slice(10), o); };
     var o2 = Object.assign({}, o || {}); if (window.AbortSignal && AbortSignal.timeout) o2.signal = AbortSignal.timeout(8000);
-    return fetch0(s, o2).then(function (r) { return r.ok ? r : direct(); }).catch(direct); }; })();
+    return fetch0(s, o2).then(function (r) { return r.ok ? r : direct(); }).catch(function (e) { if (Date.now() - left < 3000) throw e; return direct(); }); }; })();
 function api(path, opt) {
   opt = opt || {}; opt.headers = { 'content-type': 'application/json' }; var hk = store.get('da.who.home', ''); if (/^[0-9a-f]{16}$/.test(hk)) opt.headers['x-home'] = hk;
   if (path === '/partners') { var ik = store.get('da.hm.key', ''); if (/^[A-Za-z0-9_-]{16,64}$/.test(ik)) opt.headers.authorization = 'Bearer ' + ik; }   /* a ghost island shows only to its own key */

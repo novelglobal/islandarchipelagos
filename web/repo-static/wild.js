@@ -190,15 +190,15 @@ async function slip(i, Q) {
     d.data[p] = d.data[p + 1] = d.data[p + 2] = v; d.data[p + 3] = 255; }
   o.putImageData(d, 0, 0); out.grey = !!(ph && ph.how === "grey"); out.Q = Q;
   return out; }
-let SH = null;
-function sheet(i) { const s = $("sheet"); SH = null; $("shsay").textContent = "· · ·"; $("shp").textContent = say("PRINT"); $("shp").disabled = true; s.hidden = false;
-  (T ? T.houseQ() : Promise.resolve(null)).then(Q => slip(i, Q)).then(cv => { SH = cv; const v = $("shc"); v.width = cv.width; v.height = cv.height; v.getContext("2d").drawImage(cv, 0, 0); $("shsay").textContent = ""; $("shp").disabled = !T; }); }
+let SH = null, SHN = 0;
+function sheet(i) { const s = $("sheet"), me = ++SHN; SH = null; $("shp").dataset.ask = ""; $("shsay").textContent = "· · ·"; $("shp").textContent = say("PRINT"); $("shp").disabled = true; s.hidden = false;
+  (T ? T.houseQ() : Promise.resolve(null)).then(Q => slip(i, Q)).then(cv => { if (me !== SHN) return; SH = cv; const v = $("shc"); v.width = cv.width; v.height = cv.height; v.getContext("2d").drawImage(cv, 0, 0); $("shsay").textContent = ""; $("shp").disabled = !T; }); }
 $("shx").addEventListener("click", () => { $("sheet").hidden = true; });
 $("shp").addEventListener("click", () => { if (!SH || !T) return; const out = $("shsay"), b0 = $("shp"); if (b0.dataset.ask !== "1") { b0.dataset.ask = "1"; b0.textContent = say("SEND"); out.textContent = say("SEND TO PRINTER?"); return; }
   b0.dataset.ask = ""; b0.disabled = true; out.textContent = "· · ·";
   Promise.resolve().then(() => { const code = "DA-" + Array.from(crypto.getRandomValues(new Uint8Array(4)), n => "0123456789ABCDEFGHJKMNPQRSTVWXYZ"[n % 32]).join("");
     const body = { kind: "record", code, body: JSON.stringify({ type: "wild", n: list()[at] && list()[at].n }), lat: -37.8136, lng: 144.9631, dest: keep.get("da.to", "novelglobal") || "novelglobal", escpos: T.raster(SH, Object.assign(T.opts(SH.Q || {}), { grey: !!SH.grey })), thumb: T.thumb(SH), from: "wild", stage: "wild" };
-    return fetch("/api/stories", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }); })
+    return window.NGSEND(body); })
   .then(r => { out.textContent = say(r.ok ? "SENT" : "NOT SENT"); if (r.ok) setTimeout(() => { $("sheet").hidden = true; b0.textContent = say("PRINT"); b0.disabled = false; }, 1400); else { b0.disabled = false; b0.textContent = say("PRINT"); } }, () => { out.textContent = say("OFFLINE"); b0.disabled = false; b0.textContent = say("PRINT"); }); });
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("sheet").hidden) $("sheet").hidden = true; });
 function use(j) { if (!j || !Array.isArray(j.cards)) return false; DECK = { cover: { q: (j.cover && j.cover.q) || [] }, cards: j.cards }; const k = DECK.cards.findIndex(c => c.n === WANT); if (k >= 0) { at = k + 1; WANT = ""; } draw(); return true; }

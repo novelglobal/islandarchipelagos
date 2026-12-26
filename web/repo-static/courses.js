@@ -143,15 +143,25 @@ function compose(print) {
   const im = o.createImageData(Wd, len); for (let l = 0, i = 0; l < n; l++, i += 4) { im.data[i] = im.data[i + 1] = im.data[i + 2] = Lm[l]; im.data[i + 3] = 255; } o.putImageData(im, 0, 0);
   out.grey = grey; out.Q = Qt; return out;
 }
+/* what is typed for a week stays on this phone until its paper is sent: closed, reloaded or another week looked at, it is there to finish
+   (the words by their field's name, so a week rewritten in admin keeps what still fits; its photos while the page is open) */
+const PICS = {}, wkKey = () => state.c + "-" + state.w, nth = fd => fd.tk + "#" + MK.f.filter(g => g.tk === fd.tk).indexOf(fd);
+const drafts = () => { const d = keep.get("da.crs.make", {}); return d && typeof d === "object" && !Array.isArray(d) ? d : {}; };
+function draftKeep() { if (!MK.f.length || $("mk").hidden || MK.wk !== wkKey()) return; const d = drafts(), k = MK.wk, v = {}; MK.f.forEach(fd => { if (MK.v[fd.id] != null && MK.v[fd.id] !== (fd.pre || "")) v[nth(fd)] = MK.v[fd.id]; }); if (MK.v.own) v.own = MK.v.own;
+  const pics = MK.pics.length || Object.keys(MK.img).length; if (pics) PICS[k] = { img: MK.img, pics: MK.pics }; else delete PICS[k];
+  if (Object.keys(v).length || pics) d[k] = { v, on: MK.on, tone: MK.tone, size: MK.size, dev: MK.dev, step: MK.step }; else if (d[k]) delete d[k]; else return; keep.set("da.crs.make", d); }
+function draftBack() { const was = drafts()[MK.wk], ph = PICS[MK.wk]; if (!was || !was.v) return; keepUndo(); MK.f.forEach(fd => { const t = was.v[nth(fd)]; if (typeof t === "string") MK.v[fd.id] = t; }); if (was.v.own) MK.v.own = String(was.v.own);
+  Object.assign(MK, { on: Object.assign({}, MK.on, was.on), tone: was.tone || MK.tone, size: SIZES[was.size] ? was.size : MK.size, dev: was.dev == null ? MK.dev : was.dev, step: Math.max(0, Math.min(steps().length, +was.step || 0)) }, ph ? { img: Object.assign({}, ph.img), pics: ph.pics.slice() } : {}); }
+function draftGone(k) { const d = drafts(); delete d[k]; delete PICS[k]; keep.set("da.crs.make", d); }
 let drawQ = 0;
-function redraw() { cancelAnimationFrame(drawQ); drawQ = requestAnimationFrame(() => { const d = compose(MK.asPrint), v = $("mkc"); v.width = d.width; v.height = d.height; v.getContext("2d").drawImage(d, 0, 0); }); }
+function redraw() { draftKeep(); cancelAnimationFrame(drawQ); drawQ = requestAnimationFrame(() => { const d = compose(MK.asPrint), v = $("mkc"); v.width = d.width; v.height = d.height; v.getContext("2d").drawImage(d, 0, 0); }); }
 /* undo: each change keeps what was there before it */
 const snap = () => JSON.stringify({ v: MK.v, on: MK.on, tone: MK.tone, size: MK.size, dev: MK.dev });
 function keepUndo() { MK.hist.push({ s: snap(), img: Object.assign({}, MK.img), pics: MK.pics.slice() }); if (MK.hist.length > 60) MK.hist.shift(); $("mku").hidden = false; }
 function undo() { const h = MK.hist.pop(); if (!h) return; const s = JSON.parse(h.s); Object.assign(MK, { v: s.v, on: s.on, tone: s.tone, size: s.size, dev: s.dev || 0, img: h.img, pics: h.pics }); $("mku").hidden = !MK.hist.length; redraw(); mkStep(); }
 const blanks = () => MK.f.filter(f => (f.k === "txt" && !val(f)) || (f.k === "img" && !MK.img[f.id])).length;
 const steps = () => MK.f.filter(f => f.k !== "blank" && !(f.k === "qr" && f.auto)).concat([{ id: "own", k: "own" }, { id: "pics", k: "pics" }]);
-const loadImg = (fl, done) => { const im = new Image(); im.onload = () => done(im); im.src = URL.createObjectURL(fl); };
+const loadImg = (fl, done) => { const im = new Image(); im.onload = () => done(im); im.onerror = () => done(null); im.src = URL.createObjectURL(fl); };
 function mkStep() {
   const st = steps(), n = st.length, i = MK.step, box = $("mkf"), w = COURSES[state.c].weeks[state.w - 1];
   $("mkdots").innerHTML = st.map((_, k) => "<i" + (k === i ? ' class="on"' : k < i ? ' class="done"' : "") + "></i>").join("") + "<i" + (i >= n ? ' class="on"' : "") + "></i>";
@@ -169,8 +179,8 @@ function mkStep() {
     box.innerHTML = h; const inp = $("mki");
     if (fd.k !== "img" && fd.k !== "pics" && fd.pre && MK.v[fd.id] == null) MK.v[fd.id] = fd.pre;
     box.querySelectorAll("[data-del]").forEach(b => b.addEventListener("click", () => { keepUndo(); if (b.dataset.del === "slot") delete MK.img[fd.id]; else MK.pics.splice(+b.dataset.del, 1); redraw(); mkStep(); }));
-    if (fd.k === "img") inp.addEventListener("change", () => { const fl = inp.files && inp.files[0]; if (fl) loadImg(fl, im => { keepUndo(); MK.img[fd.id] = im; redraw(); mkStep(); }); });
-    else if (fd.k === "pics") inp.addEventListener("change", () => { const fl = [...(inp.files || [])]; let left = fl.length; if (!left) return; keepUndo(); fl.forEach(f => loadImg(f, im => { MK.pics.push(im); if (!--left) { redraw(); mkStep(); } })); });
+    if (fd.k === "img") inp.addEventListener("change", () => { const fl = inp.files && inp.files[0]; if (fl) loadImg(fl, im => { if (!im) return; keepUndo(); MK.img[fd.id] = im; redraw(); mkStep(); }); });
+    else if (fd.k === "pics") inp.addEventListener("change", () => { const fl = [...(inp.files || [])]; let left = fl.length; if (!left) return; keepUndo(); fl.forEach(f => loadImg(f, im => { if (im) MK.pics.push(im); if (!--left) { redraw(); mkStep(); } })); });
     else { let kept = false; const grow = () => { if (inp.tagName !== "TEXTAREA") return; inp.style.height = "auto"; inp.style.height = inp.scrollHeight + "px"; };
       inp.addEventListener("input", () => { if (!kept) { keepUndo(); kept = true; } if (inp.classList.contains("one")) inp.value = inp.value.replace(/\n/g, " "); MK.v[fd.id] = inp.value; grow(); redraw(); });
       inp.addEventListener("keydown", e => { if (e.key === "Enter" && (inp.tagName === "INPUT" || inp.classList.contains("one"))) { e.preventDefault(); mkGo(1); } }); requestAnimationFrame(grow); setTimeout(() => inp.focus({ preventScroll: true }), 30); }
@@ -199,24 +209,24 @@ function mkStep() {
   $("mkno").addEventListener("click", () => { MK.ask = false; mkStep(); });
   $("mkyes").addEventListener("click", send);
 }
-function mkGo(d) { if (MK.ask) { MK.ask = false; mkStep(); return; } MK.step = Math.max(0, Math.min(steps().length, MK.step + d)); mkStep(); }
+function mkGo(d) { if (MK.ask) { MK.ask = false; mkStep(); return; } MK.step = Math.max(0, Math.min(steps().length, MK.step + d)); draftKeep(); mkStep(); }
 function make() {
   const c = COURSES[state.c], w = c && c.weeks[state.w - 1]; if (!w || !T) return; const p = parse(w.s || [], c, state.w);
   /* each step asked as the owner wrote it for this week (WORDS > COURSES, one question a step, in order); the field's name stands in where none is written */
   const ask = Array.isArray(w.a) ? w.a : []; p.f.filter(f => f.k !== "blank" && !(f.k === "qr" && f.auto)).forEach((f, i) => { f.ask = String(ask[i] || "").trim(); });
-  Object.assign(MK, { f: p.f, rows: p.rows, v: {}, img: {}, pics: [], on: { words: true, qr: true, meta: false }, step: 0, ask: false, adj: false, hist: [], asPrint: false, dev: state.w }); markOf(state.w);
+  Object.assign(MK, { f: p.f, rows: p.rows, v: {}, img: {}, pics: [], on: { words: true, qr: true, meta: false }, step: 0, ask: false, adj: false, hist: [], asPrint: false, dev: state.w, wk: wkKey() }); draftBack(); markOf(state.w);
   $("mk").hidden = false; board.inert = true; mkStep();
   (document.fonts && document.fonts.load ? Promise.all(["500 19px Plex", "600 19px Plex", "600 40px Pop"].map(f => document.fonts.load(f).catch(() => {}))) : Promise.resolve()).then(redraw);
 }
 function unmake() { $("mk").hidden = true; board.inert = false; $("print").focus({ preventScroll: true }); }
 /* the paper to the printer, as made, through the one print engine */
 function send() {
-  const c = COURSES[state.c], out = $("mksay"); if (!c || !T) return; out.textContent = "· · ·"; $("mkyes").disabled = true;
+  const c = COURSES[state.c], out = $("mksay"), wk = MK.wk; if (!c || !T) return; out.textContent = "· · ·"; $("mkyes").disabled = true;
   const done = (document.fonts && document.fonts.ready) || Promise.resolve();
   done.then(() => { const p = compose(true), opts = Object.assign(T.opts(p.Q), { grey: !!p.grey }), code = "DA-" + Array.from(crypto.getRandomValues(new Uint8Array(4)), n => "0123456789ABCDEFGHJKMNPQRSTVWXYZ"[n % 32]).join("");
     const body = { kind: "record", code, body: JSON.stringify({ type: "course", c: c.id, w: state.w }), lat: -37.8136, lng: 144.9631, dest: keep.get("da.to", "novelglobal") || "novelglobal", escpos: T.raster(p, opts), thumb: T.thumb(p), from: "courses", stage: "courses" };
-    return fetch("/api/stories", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }); })
-  .then(r => { out.textContent = say(r.ok ? "SENT" : "NOT SENT"); if (r.ok) { const g = keep.get("da.crs.got", {}); g[c.id] = [...new Set((Array.isArray(g[c.id]) ? g[c.id] : []).concat([state.w]))]; keep.set("da.crs.got", g); setTimeout(unmake, 1400); } else $("mkyes").disabled = false; }, () => { out.textContent = say("OFFLINE"); $("mkyes").disabled = false; });
+    return window.NGSEND(body); })
+  .then(r => { out.textContent = say(r.ok ? "SENT" : "NOT SENT"); if (r.ok) { const g = keep.get("da.crs.got", {}); g[c.id] = [...new Set((Array.isArray(g[c.id]) ? g[c.id] : []).concat([state.w]))]; keep.set("da.crs.got", g); draftGone(wk); MK.wk = ""; setTimeout(unmake, 1400); } else $("mkyes").disabled = false; }, () => { out.textContent = say("OFFLINE"); $("mkyes").disabled = false; });
 }
 /* the weeks as thin bars (the last stage takes any past twelve), four stages told apart by spacing alone */
 const bars = (c, wk, live) => { let o = "", n = 0; STAGES.forEach(([, len], si) => { o += '<span class="stg">'; for (let i = 0; (i < len || si === STAGES.length - 1) && n < c.weeks.length; i++) { n++; o += live ? '<button class="bar" data-w="' + n + '" aria-label="' + n + ' ' + esc(c.weeks[n - 1].n) + '" aria-current="' + (n === wk) + '"><i></i></button>' : '<i' + (n === wk ? ' class="on"' : '') + '></i>'; } o += "</span>"; }); return o; };

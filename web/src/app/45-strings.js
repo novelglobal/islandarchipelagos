@@ -164,7 +164,7 @@ const strings = (() => {
     const traced = trace && now < trace.end; const glow = glowUntil > now ? (glowUntil - now) / 2600 : 0;
     const hot = hotIn(k => nodes.get(k));
     if (glow > 0) { ctx.save(); ctx.shadowColor = 'rgba(255,255,255,.9)'; ctx.shadowBlur = 14 * glow; lines(ctx, fig.e, k => nodes.get(k), now, x => plucks.get(eKey(x)), 0.5 + 0.5 * glow, null, 1 + glow, hot); ctx.restore(); }
-    lines(ctx, fig.e, k => nodes.get(k), now, x => plucks.get(eKey(x)), 1, traced ? (x, i) => clamp((now - trace.t0 - i * trace.step) / (trace.step * 0.8), 0, 1) : null, 1, hot);
+    lines(ctx, fig.e, k => nodes.get(k), now, x => plucks.get(eKey(x)), 1, traced ? (x, i) => { const g = clamp((now - trace.t0 - i * trace.step) / (trace.step * 0.8), 0, 1); return reduced() ? +(g > 0) : g; } : null, 1, hot);
     if (traced) traceCaption(now);
     else if (trace) { trace = null; if (capEl) capEl.hidden = true; }
     /* the string it would make, before it is made */
@@ -516,10 +516,12 @@ const strings = (() => {
     if (!cell || !fig.e.length) return; const now = performance.now(); const step = 900; const n = Math.min(fig.e.length, 24);
     trace = { t0: now + 250, step, end: now + 250 + n * step + 900, n };
     const seq = []; fig.e.slice(0, n).forEach((e, i) => { const q = nodes.get(e[1]) || fig.n[e[1]] || fig.c[e[1]]; const L = lenOf(e); const f = noteOf(L); const t = 0.25 + i * step / 1000; seq.push({ f, t: t + 0.05, pan: panOf(e[1]) }); if (q) seq.push({ spec: soundOf(q.t ? q : { g: 'paw' }), f, t: t + 0.2, v: 0.85, pan: panOf(e[1]) }); plucks.set(eKey(e), now + (t + 0.05) * 1000); });
-    snd.song(seq); songUntil = trace.end; life.redraw();
+    snd.song(seq); songUntil = trace.end;
+    /* the line keeps its own time: it is there at once, and turns and ends even when the ground is not being redrawn (reduced motion, a slow phone) */
+    const own = trace, turn = () => { if (trace !== own) return; const at = performance.now(); if (at < own.end) { traceCaption(Math.max(at, own.t0)); setTimeout(turn, 150); } else { trace = null; if (capEl) capEl.hidden = true; } life.redraw(); }; turn();
   }
   function traceCaption(now) {
-    if (!capEl || !trace) return; const i = clamp(Math.floor((now - trace.t0) / trace.step), 0, trace.n - 1); if (now < trace.t0) return;
+    if (!capEl || !trace || now < trace.t0) return; const i = clamp(Math.floor((now - trace.t0) / trace.step), 0, trace.n - 1);
     if (capEl.dataset.i === String(i) && !capEl.hidden) return; capEl.dataset.i = String(i);
     const [a, b] = fig.e[i]; const nm = k => (k === 'pin' ? nameOf(cell) : labelOf(k) || (nodes.get(k) || {}).n || ''); const ts = fig.ts[eKey(fig.e[i])];
     capEl.innerHTML = `<b class="mono">${i + 1}/${trace.n}</b><span>${esc(nm(a))} <i>→</i> ${esc(nm(b))}</span>${ts ? `<small class="mono">${fmtStamp(ts)}</small>` : ''}`; capEl.hidden = false;

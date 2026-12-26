@@ -33,6 +33,8 @@ type Config struct {
 	Paused     bool     `json:"paused,omitempty"` // the keeper has stopped every print, from any phone and any site, until they start it again
 	Failed     int      `json:"failed,omitempty"` // prints the printer did not take (paper out, cover open, unplugged)
 	Mesh       bool     `json:"mesh,omitempty"`   // the mesh door (/mesh) is open; off as built, the keeper turns it on with the slip key
+	Done       []string `json:"done,omitempty"`   // the last forty prints from a site that came out, so none sent again comes out twice
+	Seen       int64    `json:"seen,omitempty"`   // the last time the island was sure of (clock.go)
 }
 
 type Link struct {
@@ -63,7 +65,19 @@ func (c *Config) sites() int {
 	return 1
 }
 
-const defaultServer = "https://novel.global"
+// defaultServer is the site an island asks first. A run that prints to a folder is somebody trying the program: it asks no site but one it is
+// given (ISLAND_SITE), so it never joins the real one
+var defaultServer = firstSite()
+
+func firstSite() string {
+	if s := os.Getenv("ISLAND_SITE"); s != "" {
+		return strings.TrimRight(s, "/")
+	}
+	if os.Getenv("ISLAND_DRY_DIR") != "" {
+		return "http://127.0.0.1:9"
+	}
+	return "https://novel.global"
+}
 
 func loadConfig(path string) (*Config, error) {
 	c := &Config{}

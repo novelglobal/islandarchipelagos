@@ -103,6 +103,7 @@ li.on > .it .t { font-style: italic; }
 .kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; }
 .none { padding: 26px 0; color: var(--dim); letter-spacing: .14em; text-transform: uppercase; font-size: 11px; }
 @media (prefers-reduced-motion: reduce) { .k { transition: none; } }
+/* easier to press: the touch, not the look */ .bar a { position: relative; } .bar a::after { content: ''; position: absolute; inset: -14px -18px; }
 </style>
 </head>
 <body>

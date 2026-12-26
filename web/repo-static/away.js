@@ -12,7 +12,12 @@
   function make() { if (el) return el; el = document.createElement('audio'); el.setAttribute('playsinline', ''); el.setAttribute('aria-hidden', 'true'); el.preload = 'auto'; el.style.display = 'none'; (document.body || document.documentElement).appendChild(el);
     ['play', 'pause', 'playing'].forEach(function (k) { el.addEventListener(k, function () { if (navigator.mediaSession && cur) try { navigator.mediaSession.playbackState = el.paused ? 'paused' : 'playing'; } catch (e) { /* none */ } tell(); }); });
     /* an album's track ended: the next, already made ready, straight away */
-    el.addEventListener('ended', function () { if (cur && cur.lib) go(LIB.i + 1); }); return el; }
+    el.addEventListener('ended', function () { if (cur && cur.lib) go(LIB.i + 1); });
+    /* a track that cannot be fetched (no signal): the next is tried, once round the album; none can, and it stops, never shown as playing in silence */
+    el.addEventListener('playing', function () { LIB.bad = 0; if (cur && cur.lib) LIB.from = LIB.i; });
+    el.addEventListener('error', function () { if (!cur || !cur.lib || !el.getAttribute('src')) return; if (++LIB.bad < LIB.list.length) go(LIB.i + 1); else { LIB.bad = 0; stop(); LIB.i = LIB.from; tell(); } }); return el; }
+  /* an album's track still being made is let go when something else is pressed: it never starts by itself later */
+  function unwait() { if (!LIB.wait) return; LIB.g++; LIB.wait = false; }
   /* woken inside the touch that asks for sound; the file it plays may come a moment later */
   function unlock() { try { if (window.navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch (e) { /* not here */ }
     var a = make(); if (cur || !a.paused) return; try { a.loop = false; a.src = silence(); var p = a.play(); if (p && p.catch) p.catch(function () {}); } catch (e) { /* later */ } }
@@ -24,13 +29,13 @@
   function let_go(why) { var c = cur; cur = null; if (url) { var u = url; url = ''; setTimeout(function () { URL.revokeObjectURL(u); }, 1500); } if (c && c.stop) { try { c.stop(why); } catch (e) { /* gone */ } } }
   /* a file going round from `at` seconds: o.id who it is, o.title its name, o.next / o.prev for the lock screen's keys, o.stop told when it ends or another takes its place */
   function play(blob, o) {
-    o = o || {}; var a = make(); let_go('replaced');
+    o = o || {}; var a = make(); if (!/^deck:/.test(o.id || '')) unwait(); let_go('replaced');
     url = URL.createObjectURL(blob); cur = { id: o.id || '', title: o.title || 'novel.global', album: o.album, next: o.next, prev: o.prev, stop: o.stop };
-    a.loop = o.loop !== false; a.src = url; if (o.at) { var at = +o.at; a.addEventListener('loadedmetadata', function f() { a.removeEventListener('loadedmetadata', f); try { a.currentTime = a.duration ? at % a.duration : at; } catch (e) { /* from the top */ } }); }
+    a.loop = o.loop !== false; a.src = url; if (o.at) { var at = +o.at, mine = url; a.addEventListener('loadedmetadata', function f() { a.removeEventListener('loadedmetadata', f); if (url !== mine) return; try { a.currentTime = a.duration ? at % a.duration : at; } catch (e) { /* from the top */ } }); }
     meta(); var p; try { p = a.play(); } catch (e) { p = null; }
     return p && p.then ? p.then(function () { tell(); return true; }, function () { tell(); return false; }) : Promise.resolve(true);
   }
-  function stop(why) { if (!el) return; var had = !!cur; let_go(why || 'stop'); try { el.pause(); el.removeAttribute('src'); el.load(); } catch (e) { /* gone */ } if (had && navigator.mediaSession) { try { navigator.mediaSession.playbackState = 'none'; navigator.mediaSession.metadata = null; } catch (e) { /* none */ } } tell(); }
+  function stop(why) { if (!why || why === 'stop') unwait(); if (!el) return; var had = !!cur; let_go(why || 'stop'); try { el.pause(); el.removeAttribute('src'); el.load(); } catch (e) { /* gone */ } if (had && navigator.mediaSession) { try { navigator.mediaSession.playbackState = 'none'; navigator.mediaSession.metadata = null; } catch (e) { /* none */ } } tell(); }
   /* recordings one after another as one file, so a mixtape goes round whole, never waiting on the next to start */
   function parse(ab) { var v = new DataView(ab), o = 12, f = null, d = null; while (o + 8 <= ab.byteLength) { var id = String.fromCharCode(v.getUint8(o), v.getUint8(o + 1), v.getUint8(o + 2), v.getUint8(o + 3)), n = v.getUint32(o + 4, true);
       if (id === 'fmt ') f = { ch: v.getUint16(o + 10, true), sr: v.getUint32(o + 12, true), bits: v.getUint16(o + 22, true) }; else if (id === 'data') d = new Uint8Array(ab, o + 8, Math.min(n, ab.byteLength - o - 8)); o += 8 + n + (n % 2); }
@@ -51,7 +56,7 @@
   /* ───────── the library: one set of albums for every player on the site (the small one on every card, the radio, the sound desk).
      NIGHT FIELD, each mixtape, BLUEPAPER (the SOUND desk's songs), DIRECT ACTION RADIO (the radio's loops). Each song in one album only. An album plays track after track through the one player, the next
      made ready while this one plays, so it goes on with the screen locked; the lock screen's keys move inside the album ───────── */
-  var NF = null, NFW = null, LIB = { v: '', i: -1, g: 0, pre: null, list: [] };
+  var NF = null, NFW = null, LIB = { v: '', i: -1, g: 0, bad: 0, from: 0, pre: null, list: [] };
   var get = function (k, d) { try { var v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? d : v; } catch (e) { return d; } };
   function nfLoad() { if (NF || NFW) return NFW; NFW = fetch('/tapes/night-field.json').then(function (r) { return r.ok ? r.json() : null; }).then(function (d) { NF = d && d.tracks ? d : null; tell(); return NF; }, function () { NFW = null; return null; }); return NFW; }
   var up = function (s) { return String(s || '').toUpperCase(); };
@@ -97,8 +102,9 @@
   function go(i) { var n = LIB.list.length; if (!n) return; i = ((i % n) + n) % n; var g = ++LIB.g; LIB.i = i; LIB.wait = true; tell();
     if (LIB.pre && LIB.pre.j === i) { var s0 = LIB.pre.s; LIB.pre = null; LIB.wait = false; sound(s0, i); return; } free(LIB.pre && LIB.pre.s); LIB.pre = null;
     srcOf(LIB.list[i]).then(function (s) { if (g !== LIB.g) { free(s); return; } LIB.wait = false; if (!s) { if (n > 1 && (LIB.skip = (LIB.skip || 0) + 1) < n) go(i + 1); else { LIB.skip = 0; tell(); } return; } LIB.skip = 0; sound(s, i); }); }
-  /* an album from a track (from the first when none is said); the same album and track asked again stops it */
-  function playAlbum(v, i) { var ab = album(v); if (!ab || !ab.tracks.length) return false; unlock(); LIB.v = v; LIB.list = ab.tracks; try { localStorage.setItem('da.snd.alb', JSON.stringify(v)); } catch (e) { /* none */ } go(i || 0); return true; }
+  /* an album from a track (from the first when none is said); the same album and track asked again stops it. What was made ready for the
+     album before goes: it was that one's next track, never this one's */
+  function playAlbum(v, i) { var ab = album(v); if (!ab || !ab.tracks.length) return false; unlock(); free(LIB.pre && LIB.pre.s); LIB.pre = null; LIB.v = v; LIB.bad = 0; LIB.from = i || 0; LIB.list = ab.tracks; try { localStorage.setItem('da.snd.alb', JSON.stringify(v)); } catch (e) { /* none */ } go(i || 0); return true; }
   function step(d) { if (!LIB.v) return; var ab = album(LIB.v); if (ab) LIB.list = ab.tracks; go(LIB.i + d); }
   function libStop() { LIB.g++; LIB.wait = false; free(LIB.pre && LIB.pre.s); LIB.pre = null; if (cur && cur.lib) stop('stop'); else tell(); }
   function now() { var on = !!cur && !!cur.lib && !!el && !el.paused, t = LIB.list[LIB.i]; return { v: LIB.v, i: LIB.i, id: t ? t.id : '', n: t ? t.n : '', on: on, wait: !!LIB.wait, live: on || !!LIB.wait, held: !!cur && !!cur.lib && !!el && el.paused }; }

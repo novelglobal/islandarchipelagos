@@ -328,7 +328,7 @@ $('#s-acts').addEventListener('click', async e => {
   const b = e.target.closest('[data-sa]'); const s = S.issued || S.signals.find(x => x.key === S.sig); if (!b || !s) return; const a = b.dataset.sa; tick(1500);
   if (a === 'remix') remixSignal(s);
   if (a === 'pin' && S.mapReady) map.easeTo({ center: [s.pin.lng, s.pin.lat], zoom: Math.max(map.getZoom(), 16), offset: sheetOffset(), duration: reduced() ? 0 : 600 });
-  if (a === 'remove') { await ledgerAdd({ type: 'redact', ref: s.key }); snd.snap(0); closeRecord(); }
+  if (a === 'remove') { const ev = await ledgerAdd({ type: 'redact', ref: s.key }); snd.snap(0); closeRecord(); toastUndo('DELETED', () => { ledger.local = ledger.local.filter(x => x.key !== ev.key); store.set('da.ledger.v4', ledger.local); derive(); refresh(); }); }
   if (a === 'style' || a === 'conn') { prefs.slip = a === 'conn' ? (isConn() ? 'paper' : 'conn') : isTty() ? 'paper' : 'tty'; savePrefs(); snd.tick(1800);
     $$('#s-acts [data-sa="style"]').forEach(x => x.setAttribute('aria-pressed', String(isTty()))); $$('#s-acts [data-sa="conn"]').forEach(x => x.setAttribute('aria-pressed', String(isConn())));
     const host = $('#s-slip'); host.classList.toggle('tty', isTty()); host.classList.toggle('conn', isConn());

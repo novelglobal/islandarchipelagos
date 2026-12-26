@@ -329,7 +329,7 @@
   /* the hand's turn: 8 s at rest, 4 s (two bars of 120) in El Niño; the notes sound as it crosses them, only while unmuted */
   function songTick() { var S = RS.song; if (!S) return; if (!S.g.isConnected) { songOn(); return; } var now = performance.now() / 1000, T = RS.nino ? SONG_TURN : SONG_TURN * 2;
     if (S.lt) S.ph += Math.min(0.1, now - S.lt) / T; S.lt = now; var f = S.ph % 1, k = Math.floor(f * 32);
-    if (k !== S.lk) { if (!RS.muted && !(AIR.kept && AIR.on) && !(SND && SND.a)) { var c = ac(); if (c && c.state === 'running') S.notes.forEach(function (o) { if (o.k === k) songNote(c, o.f, c.currentTime + 0.02, o.d * (RS.nino ? 1 : 1.6)); }); } S.lk = k; }
+    if (k !== S.lk) { if (!RS.muted && !(AIR.kept && AIR.on) && !(window.NGAWAY && window.NGAWAY.on && window.NGAWAY.on())) { var c = ac(); if (c && c.state === 'running') S.notes.forEach(function (o) { if (o.k === k) songNote(c, o.f, c.currentTime + 0.02, o.d * (RS.nino ? 1 : 1.6)); }); } S.lk = k; }
     var th = f * 360; S.sw.style.animation = 'none'; S.sw.style.transform = 'rotate(' + th.toFixed(1) + 'deg)';
     var rs = S.g.children; for (var i = 0; i < rs.length; i++) { var d = (th - S.notes[i].a + 360) % 360; rs[i].classList.toggle('on', d < 40); } }
   /* the buoy as found things: a jerrycan for its float, a bent pole, a cracked panel tied on, a jar for its lamp, a coat hanger for an aerial; drawn by hand, nothing quite straight */
@@ -576,7 +576,7 @@
     '<section id="hm-x" role="dialog" aria-modal="true" aria-label=""><header><button class="hm-back" aria-label="Back"></button></header><div class="hm-body"></div></section>' +
     '<section id="hm-sb" class="low" aria-label="Switchboard"><button class="grab" aria-label="The switchboard, larger or smaller"></button><span class="cb" aria-hidden="true"></span><button class="rs">RESET</button><ol class="oc" aria-live="polite" hidden></ol><div class="jk"></div><canvas class="cab" aria-hidden="true"></canvas></section>';
   D.body.appendChild(root);
-  var col = $('#hm-col'), xv = $('#hm-x'), cards = $$('.hm-card', col); $('.hm-dots').innerHTML = dotsHTML();
+  var col = $('#hm-col'); col.env = ENV; var xv = $('#hm-x'), cards = $$('.hm-card', col); $('.hm-dots').innerHTML = dotsHTML();
   /* the page dots stand in the middle of the light margin beside the cards, wherever the scrollbar is */
   function dotsAt() { var d = $('.hm-dots'), op = d && d.offsetParent; if (!op) return; var r = col.getBoundingClientRect(), pr = parseFloat(getComputedStyle(col).paddingRight) || 0, mid = r.left + col.clientWidth - pr / 2;
     d.style.right = Math.max(0, op.getBoundingClientRect().right - mid - d.offsetWidth / 2) + 'px'; }
@@ -629,7 +629,13 @@
   function logosCheck() { $$('.hm-pl img', col).forEach(function (im) { var gone = function () { var pl = im.parentNode; im.remove(); if (pl && !pl.children.length) pl.remove(); }; if (im.complete && !im.naturalWidth) gone(); else im.addEventListener('error', gone); }); }
   function backTo() { var id = ''; try { id = sessionStorage.getItem('da.hm.back') || ''; } catch (e) { return; } var c = id && col.querySelector('.hm-card[data-id="' + id + '"]'); if (!c) return;
     try { sessionStorage.removeItem('da.hm.back'); } catch (e) { /* none */ } (c.closest('.hm-trio') || c).scrollIntoView({ block: 'start', behavior: 'instant' }); }
-  function applyCards(text) { setTimeout(backTo, 80);
+  /* the cards drawn again under someone (the settings or the makers' cards arriving late): the page they are on stays under their eyes,
+     and the first card stays on the side they turned it to */
+  function placeHeld() { var y = 0, ids = [], best = 1e9, c0 = col.getBoundingClientRect().top, fl = !!col.querySelector('.sk-intro.flip') && col.env === ENV; col.env = ENV;
+    if (col.scrollTop > 4) pages().forEach(function (el) { var q = el.getBoundingClientRect().top, d = Math.abs(q - c0); if (d < best) { best = d; y = q; ids = (el.dataset.id ? [el] : $$('.hm-card', el)).map(function (c) { return c.dataset.id; }); } });
+    return function () { var k = fl && col.querySelector('.sk-intro'); if (k) k.classList.add('flip');
+      for (var i = 0; i < ids.length; i++) { var c = col.querySelector('.hm-card[data-id="' + ids[i] + '"]'); if (!c) continue; var d = (c.closest('.hm-trio') || c).getBoundingClientRect().top - y; if (Math.abs(d) > 1) col.scrollTop += d; return; } }; }
+  function applyCards(text) { setTimeout(backTo, 80); var held = placeHeld();
     /* the radio listens from this island's own place while its home is the one shown (at.js reads it); the site's own otherwise */
     store.set('da.radio.at', IH && IH.radio ? IH.radio : null); store.set('da.book.shelf', IH && IH.books && IH.books.length ? IH.books.join('.') : '');
     if (text) { var order = [], hide = {};
@@ -648,7 +654,7 @@
       CARDS.sort(function (a, b) { var i = order.indexOf(a.id), j = order.indexOf(b.id); return (i < 0 ? 99 : i) - (j < 0 ? 99 : j); });
       for (var i = CARDS.length - 1; i >= 0; i--) if (hide[CARDS[i].id] && CARDS[i].id !== 'intro') CARDS.splice(i, 1);
       CARDS.forEach(function (c, k) { c.o0 = k; }); }
-    isleSort(); col.innerHTML = colHTML(); devBar(); cards = $$('.hm-card', col); logosCheck(); wlWire(); setTimeout(introArc, 1200); setTimeout(introArc, 4000); if (INTRO_TXT) introCopy(INTRO_TXT); if ('ResizeObserver' in window) { if (introArc.ro) introArc.ro.disconnect(); introArc.ro = new ResizeObserver(function () { requestAnimationFrame(introArc); }); $$('.sk-intro .in-arc', col).forEach(function (cv) { introArc.ro.observe(cv); }); } requestAnimationFrame(introFit); ((D.fonts && D.fonts.ready) || Promise.resolve()).then(introFit); idleWatch(); wxCard(); receipt(); lastPrint(); $('.hm-dots').innerHTML = dotsHTML(); paintAll(); pics(); radars(); lamps(); parallax(); zpStart(); rnStart(); paperEdges(); topo();
+    isleSort(); col.innerHTML = colHTML(); held(); devBar(); cards = $$('.hm-card', col); logosCheck(); wlWire(); setTimeout(introArc, 1200); setTimeout(introArc, 4000); if (INTRO_TXT) introCopy(INTRO_TXT); if ('ResizeObserver' in window) { if (introArc.ro) introArc.ro.disconnect(); introArc.ro = new ResizeObserver(function () { requestAnimationFrame(introArc); }); $$('.sk-intro .in-arc', col).forEach(function (cv) { introArc.ro.observe(cv); }); } requestAnimationFrame(introFit); ((D.fonts && D.fonts.ready) || Promise.resolve()).then(introFit); idleWatch(); wxCard(); receipt(); lastPrint(); $('.hm-dots').innerHTML = dotsHTML(); paintAll(); pics(); radars(); lamps(); parallax(); zpStart(); rnStart(); paperEdges(); topo();
   }
   var CARDS_TXT = null;
   /* cart cards: today on each */
@@ -1280,7 +1286,8 @@
   function home() {
     if (xv.classList.contains('on')) shut(true); if (IN.id === 'wish') { intro(false); IN.id = null; } if (!away) return; away = false; H.classList.remove('hm-away'); var a = AU(); if (a && a.sleep) a.sleep(); lamps(); parallax();
   }
-  addEventListener('popstate', function () { if (xv.classList.contains('on')) shut(true); else if (away) home(); });
+  /* back pressed before a card has finished opening: it does not open */
+  addEventListener('popstate', function () { if (xv.classList.contains('on') || SH.pend) shut(true); else if (away) home(); });
   /* a printed receipt's code (#x=…): opened in DESIGN PRINT, the card that prints it */
   /* /#home: the code's own home, opened */
   /* #keeper (from a ghost's twin): the home opens straight on the island's own keeper section, and no label covers it */
@@ -1313,6 +1320,8 @@
     var c = byId(id); if (!c) return;
     /* a card still being built: a small nudge, nothing opens */
     if (c.opens === 'soon') { beep(520, 0.04); return soonAsk(c); }
+    /* tapped twice while it opens: one opening, one step back */
+    if (IN.id === id && (SH.pend || (away && c.opens === 'aura'))) return;
     H.classList.toggle('hm-nosea', c.sea === 'off'); careEarn(id); beep(660, 0.06); intro(false); IN.id = id; IN.quiet = !!(opt && opt.talk); tkHide(); IN.run = null; TKH.card = c.opens === 'aura' ? null : id; if (TKH.card) tkCount(); warmUp();
     if (c.opens === 'aura') { setTimeout(intro, 1600); return goAway(function () { var a = AU(); if (a && a.home) a.home(); }); }
     if (c.opens === 'radio' && AIR.fr && AIR.kept) return sheet(c.title, function (b) { b.hidden = true; AIR.kept = false; AIR.fr.classList.remove('hm-air'); });
@@ -1336,7 +1345,7 @@
     if (c.opens === 'bench' && c.id === 'space' && !(opt && (opt.mode || opt.bench))) return sheet(c.title, inFrame('archipelagos?in=1#a'));
     if (c.opens === 'bench') { var bm = (opt && opt.mode) || c.mode; return sheet(c.title, inFrame('bench?in=1' + (bm ? '&m=' + bm : '') + (opt && opt.t ? '&t=' + opt.t : '') + '#b')); }
     if (c.opens === 'unlock') return sheet('YOUR PRINTER', unlockIn);
-    if (c.opens === 'play') return sheet(c.title, inFrame('play.html?c=' + encodeURIComponent(c.play) + '#p'));
+    if (c.opens === 'play') return sheet(c.title, inFrame('play?c=' + encodeURIComponent(c.play) + '#p'));
   }
   /* the sheet: an experience in the column's own place, the back key to the card it came from */
   var WARM = [];
@@ -1361,7 +1370,7 @@
     if (d.ng === 'sound' && !(AIR.fr && e.source === AIR.fr.contentWindow)) airSound(d.on, 'f-' + (d.k || 's')); });
   addEventListener('ng-sound', function (e) { var d = e.detail || {}; airSound(d.on, d.k || 'aura'); });
   /* the sheet slides up once its experience has drawn (or after a beat), and the banner goes only once the sheet covers it */
-  var SH = { up: 0, top: 0, gone: [] };
+  var SH = { up: 0, top: 0, gone: [], n: 0, pend: false };
   /* the finder: the islands as a device over the site, pointing at one (a card's own island, or the best one); closed, back where you were.
      ISLAND in it goes to that island: the sheet closes and novel.global opens again as it */
   var FIND_HOME = false;
@@ -1372,19 +1381,19 @@
     noteOut(); xv.setAttribute('aria-label', title); $('#hm-mine').setAttribute('aria-pressed', String(title === 'HOME')); var body = xv.querySelector('.hm-body');
     if (AIR.fr && !AIR.kept) { if (AIR.on) { AIR.kept = true; AIR.fr.classList.add('hm-air'); } else { AIR.fr = null; AIR.on = false; } }
     [].slice.call(xv.children).forEach(function (n) { if (n.tagName === 'IFRAME' && n !== AIR.fr && WARM.indexOf(n) < 0) n.remove(); }); body.hidden = false; body.innerHTML = ''; body.className = 'hm-body';
-    fill(body); var fr = xv.querySelector('iframe:not(.hm-air):not(.hm-warm)'), done = false;
-    var go = function () { if (done) return; done = true; clearTimeout(SH.up); H.classList.add('hm-sheet'); xv.classList.add('on'); SH.top = setTimeout(function () { H.classList.add('hm-up'); intro(); }, 470); };
+    var my = ++SH.n, again = SH.pend; SH.pend = true; fill(body); var fr = xv.querySelector('iframe:not(.hm-air):not(.hm-warm)'), done = false;
+    var go = function () { if (done || my !== SH.n) return; done = true; SH.pend = false; clearTimeout(SH.up); H.classList.add('hm-sheet'); xv.classList.add('on'); SH.top = setTimeout(function () { H.classList.add('hm-up'); intro(); }, 470); };
     if (fr && fr.dataset.ld) go(); else if (fr) { fr.addEventListener('load', function () { setTimeout(go, 80); }); SH.up = setTimeout(go, 1400); } else go();
-    if (SH.swap) { SH.swap = false; history.replaceState({ hm: 'x' }, ''); } else history.pushState({ hm: 'x' }, ''); setTimeout(function () { xv.querySelector('.hm-back').focus(); }, 50);
+    if (SH.swap || again) { SH.swap = false; history.replaceState({ hm: 'x' }, ''); } else history.pushState({ hm: 'x' }, ''); setTimeout(function () { xv.querySelector('.hm-back').focus(); }, 50);
   }
-  function shut(fromPop) { if (FIND_HOME) { FIND_HOME = false; setTimeout(function () { location.reload(); }, 480); } $('#hm-mine').setAttribute('aria-pressed', 'false'); tkHide(); TKH.card = null; clearTimeout(SH.up); clearTimeout(SH.top); intro(false); IN.id = null; xv.classList.remove('on'); H.classList.remove('hm-sheet', 'hm-up', 'hm-nosea');
+  function shut(fromPop) { SH.n++; SH.pend = false; if (FIND_HOME) { FIND_HOME = false; setTimeout(function () { location.reload(); }, 480); } $('#hm-mine').setAttribute('aria-pressed', 'false'); tkHide(); TKH.card = null; clearTimeout(SH.up); clearTimeout(SH.top); intro(false); IN.id = null; xv.classList.remove('on'); H.classList.remove('hm-sheet', 'hm-up', 'hm-nosea');
     var old = [].slice.call(xv.children).filter(function (n) { return n.tagName === 'IFRAME' && WARM.indexOf(n) < 0; });
     if (AIR.fr && old.indexOf(AIR.fr) >= 0) { if (AIR.on) { old = old.filter(function (n) { return n !== AIR.fr; }); var af = AIR.fr; AIR.kept = true; setTimeout(function () { if (AIR.fr === af && AIR.kept) af.classList.add('hm-air'); }, 460); } else { AIR.fr = null; AIR.on = false; AIR.kept = false; } }
     old = old.filter(function (n) { if (n === AIR.fr || !warmable(n)) return true; WARM.push(n); setTimeout(function () { if (WARM.indexOf(n) >= 0) n.classList.add('hm-warm'); }, 460); return false; });
     while (WARM.length > 2) WARM.shift().remove();
     SH.gone = SH.gone.concat(old);
     setTimeout(function () { old.forEach(function (n) { n.remove(); }); SH.gone = SH.gone.filter(function (n) { return old.indexOf(n) < 0; }); }, 460); if (!fromPop) history.back(); }
-  addEventListener('message', function (e) { if (e.origin === location.origin && e.data && e.data.hm === 'panel' && xv.classList.contains('on')) { shut(true); setTimeout(function () { sheet('ISLAND ARCHIPELAGOS', panelIn); }, 480); } });
+  addEventListener('message', function (e) { if (e.origin === location.origin && e.data && e.data.hm === 'panel' && xv.classList.contains('on')) { shut(true); SH.swap = true; setTimeout(function () { sheet('ISLAND ARCHIPELAGOS', panelIn); }, 480); } });
   /* an experience asking to go to another card (the radio's species card sent to the research board): the sheet turns to it */
   /* SOUNDS: one small key in the banner, on every card. What sounds now (the radio on air, El Niño on the buoy) and the site's albums
      (away.js's library: NIGHT FIELD, each mixtape, BLUEPAPER, DIRECT ACTION RADIO), the same albums the radio and the sound desk
@@ -1454,7 +1463,7 @@
   setInterval(function () { var b = $('#hm-snd'); if (b) b.classList.toggle('on', sndOn() || AIR.on || !!RS.nino); if (SND.el && !SND.el.hidden) sndDraw(); }, 1500);
   addEventListener('storage', function (e) { if (/^da\.(loops|tapes)\.v1$|^da\.aura\.songs$|^da\.snd\.alb$/.test(e.key || '')) sndDraw(); });
   addEventListener('message', function (e) { var d = e.data; if (e.origin !== location.origin || !d || d.hm !== 'go' || !/^(research|zine|portfolio)$/.test(d.id) || !byId(d.id)) return; if (xv.classList.contains('on')) { shut(false); setTimeout(function () { open(d.id); }, 480); } else open(d.id); });
-  xv.querySelector('.hm-back').addEventListener('click', function () { beep(330, 0.05);
+  xv.querySelector('.hm-back').addEventListener('click', function () { if (!xv.classList.contains('on')) return; beep(330, 0.05);
     /* inside the archipelagos card, the ghost's twin steps back to the card, not out to the home */
     var fr = xv.querySelector('iframe:not(.hm-air):not(.hm-warm)'); try { var cw = fr && fr.contentWindow; if (cw && /^archipelagos/.test(fr.dataset.src || '') && /^\/twin/.test(cw.location.pathname)) { cw.location.replace(fr.dataset.src.replace(/#.*$/, '') + '#a'); return; } } catch (e) { /* not ours */ }
     shut(false); });
@@ -1548,7 +1557,8 @@
   }
   /* an island's experience (a stack) played in the sheet; wired to W.I.S.H., it starts from W.I.S.H.'s photograph and intention */
   function stackIn(body, id, opt, c) {
-    body.hidden = true; var fr = D.createElement('iframe'); fr.title = id; fr.allow = 'geolocation; accelerometer; gyroscope; magnetometer'; fr.src = 'x.html?in=1' + (c && c.tp ? '&t=' + encodeURIComponent(c.tp) : '') + '#' + id.replace(/[^a-z0-9-]/g, ''); xv.appendChild(fr);
+    /* every stack but the first plays on the cart's own page: straight there, not by way of x */
+    body.hidden = true; var fr = D.createElement('iframe'); fr.title = id; fr.allow = 'geolocation; accelerometer; gyroscope; magnetometer'; fr.src = (id === 'tall' ? 'x' : 'cart') + '?in=1' + (c && c.tp ? '&t=' + encodeURIComponent(c.tp) : '') + '#' + id.replace(/[^a-z0-9-]/g, ''); xv.appendChild(fr);
     if (opt && opt.fill || (wired('wish', 'zine') && carry('wish', 'zine').length)) fr.addEventListener('load', function () { var a = AU(), p = a && a.piece ? a.piece() : null; if (p && (p.photo || p.say)) fr.contentWindow.postMessage({ hm: 'fill', img: p.photo || '', words: (p.say || '').toUpperCase().slice(0, 22) }, location.origin); });
   }
   /* the island kit: the checklist, kept with the aura's, and printed as a slip */
@@ -1831,11 +1841,13 @@
   function needIsle(cb) { if (window.ISLE && window.ISLE.home && window.rough) return cb(); if (ISQ) return ISQ.push(cb); ISQ = [cb];
     var add = function (src, next) { var s = D.createElement('script'); s.src = src; s.onload = next; s.onerror = function () { ISQ = null; }; D.head.appendChild(s); };
     add('/vendor/rough.js', function () { add('/isle-art.js', function () { var q = ISQ; ISQ = null; q.forEach(function (f) { try { f(); } catch (e) { /* drawn next time */ } }); }); }); }
-  function keeperIn(box, key, isle) {
+  var KEYNO = '';   // the saved key, while the site says no to it: another can be typed
+  function keeperIn(box, key, isle, refused) {
     key = key || store.get('da.hm.key', ''); if (!key || !box) return; var own = key.indexOf('.') < 0; HK.test = false; HK.mv = null; HK.at = null; HK.tour = null; HK.pk = null;
-    /* the TEST opens by this island's own key with ?isle=test; a key that fails there never wipes the real one */
+    /* the TEST opens by this island's own key with ?isle=test. A key refused is said to be, and kept: only its keeper takes it off this phone.
+       No answer (no signal, the site down) is not a refusal */
     var q = function () { return isle ? '?id=' + encodeURIComponent(isle) : HK.test ? '?isle=test' : ''; };
-    var call = function (o) { return fetch('/api/island' + q(), Object.assign({ headers: { authorization: 'Bearer ' + key, 'content-type': 'application/json' } }, o || {})).then(function (r) { if (r.status === 401) { if (HK.test) HK.test = false; else if (own) store.set('da.hm.key', ''); throw new Error('key'); } return r.json(); }); };
+    var call = function (o) { return fetch('/api/island' + q(), Object.assign({ headers: { authorization: 'Bearer ' + key, 'content-type': 'application/json' } }, o || {})).catch(function () { throw new Error('offline'); }).then(function (r) { if (r.status === 401) { HK.test = false; throw new Error('key'); } if (!o && !r.ok) throw new Error('offline'); return r.json(); }); };
     var post = function (o) { return call({ method: 'POST', body: JSON.stringify(o) }).then(fill); };
     /* the island, drawn: the same island its twin built, lived in. Each thing it can do stands on it, the thing itself the key, one word
        under it. Tapped, just that opens under the island. Set up, it is inked; not yet, it is pencil where it would go; the small sun is
@@ -1934,7 +1946,11 @@
         fetch('/api/plays?n=9&off=0&q=' + encodeURIComponent(q)).then(function (r) { return r.json(); }).then(function (j) { found = (j.plays || []).filter(function (x) { return !x.first; }); pkDraw(); }); });
       var rnb = $('[data-rn]', box); if (rnb) rnb.addEventListener('click', function () { var n = prompt('Its name', p.name); if (n && n.trim()) call({ method: 'POST', body: JSON.stringify({ name: n.trim() }) }).then(fill); });
       if ($('[data-out]', box)) $('[data-out]', box).addEventListener('click', function () { if (confirm('Remove this island from this phone? Its slip still has the key.')) { store.set('da.hm.key', ''); envKeep(null); box.innerHTML = ''; } }); };
-    box.innerHTML = '<div class="ik"><p class="hm-say">· · ·</p></div>'; call().then(function (p) { fill(p); }, function () { box.innerHTML = '<div class="ik"><p class="hm-say" title="The key did not open it">LOCKED</p></div>'; });
+    box.innerHTML = '<div class="ik"><p class="hm-say">· · ·</p></div>'; call().then(function (p) { if (own && !isle) store.set('da.hm.key.was', ''); fill(p); }, function (e) { var no = e.message === 'key', was = no && own && !isle ? store.get('da.hm.key.was', '') : '';
+      /* the one held before it, kept beside a key the site had not yet answered for: back to it */
+      if (was) { store.set('da.hm.key.was', ''); if (was !== key && key === store.get('da.hm.key', '')) { store.set('da.hm.key', was); return keeperIn(box, was, isle, refused); } }
+      if (no && own && !isle && KEYNO !== key) { KEYNO = key; if (refused) return refused(); }
+      box.innerHTML = '<div class="ik"><p class="hm-say"' + (no ? ' title="The key did not open it"' : '') + '>' + (no ? 'LOCKED' : 'OFFLINE') + '</p></div>'; });
   }
 
   /* one file picker kept in the page (a phone drops the choice of one that never was); the camera first when asked */
@@ -2120,7 +2136,7 @@
   function bellHit(cx, cy) { var r = tcv.getBoundingClientRect(); return Math.hypot(cx - r.left - J.x, cy - r.top - J.y) < 20 * J.s; }
   /* the eye: the fog horn. Held: a quick photograph, printed */
   var hold = null, held = false;
-  top.addEventListener('pointerdown', function (e) { if (e.target.closest('nav') || e.target.closest('#hm-care')) return; held = false; if (bellHit(e.clientX, e.clientY)) hold = setTimeout(function () { held = true; hold = null; J.blink = 0.4; quickPrint(); }, 650);
+  top.addEventListener('pointerdown', function (e) { if (e.target.closest('nav, #hm-env, #hm-care')) return; held = false; if (bellHit(e.clientX, e.clientY)) hold = setTimeout(function () { held = true; hold = null; J.blink = 0.4; quickPrint(); }, 650);
     else if (root.classList.contains('reef')) { var p = pt(e);
       if (CARE.sel && careUse(p[0], p[1])) { if (SW) try { top.setPointerCapture(e.pointerId); } catch (x) { /* none */ } return; }
       var pc = pieceAt(p[0], p[1]);
@@ -2136,7 +2152,7 @@
     else { pc.y = restY(pc); pc.cy = Math.min(ny, pc.y); pc.fall = 1; pc.vy = 0; pc.vx = Math.max(-320, Math.min(320, HELD.vx * 0.5)); }
     beep(330, 0.05); HELD = null; keepReef(); });
   top.addEventListener('pointerleave', function () { if (hold) { clearTimeout(hold); hold = null; } PT.x = PT.y = -999; });
-  top.addEventListener('click', function (e) { if (e.target.closest('nav')) return; if (held) { held = false; return; }
+  top.addEventListener('click', function (e) { if (e.target.closest('nav, #hm-env')) return; if (held) { held = false; return; }
     if (bellHit(e.clientX, e.clientY)) { J.blink = 0.25; horn(); J.vx += Math.cos(J.a) * 6; J.vy += Math.sin(J.a) * 6; return; }
     if (away) { history.back(); return; } if (!root.classList.contains('reef')) reef(true); });
   $('#hm-theme').addEventListener('click', function (e) { e.stopPropagation(); setNight(!NIGHT); });
@@ -2167,10 +2183,10 @@
   function mineIn(body) { body.classList.add('mn');
     var SEC = store.get('da.hm.secs', null) || { code: 1 }, SHOWA = false, PICKA = false, PRINTS = null, ISLE = null, A = (window.NG && NG.animals) || [];
     if (KEEPGO) { KEEPGO = false; SEC = {}; }
-    var who, ok, via, pl, ps, hk, an, mods, ikey; needArt();
+    var who, ok, via, pl, ps, hk, an, mods, ikey, kno; KEYNO = ''; needArt();
     if (window.NG && NG.islesFind) NG.islesFind().then(function (got) { if (got && body.isConnected) draw(); });
     var load = function () { who = store.get('da.who', ''); ok = !!store.get('da.who.ok', 0); via = store.get('da.who.via', ''); pl = store.get('da.who.places', null) || []; ps = store.get('da.pass', null); if (ps && (ps.day !== cartDay() || !ps.code)) ps = null;
-      hk = store.get('da.who.home', ''); an = window.NG && NG.animalOf ? NG.animalOf() : null; mods = store.get('da.who.mods', null) || []; ikey = store.get('da.hm.key', ''); };
+      hk = store.get('da.who.home', ''); an = window.NG && NG.animalOf ? NG.animalOf() : null; mods = store.get('da.who.mods', null) || []; ikey = store.get('da.hm.key', ''); kno = !ikey || ikey === KEYNO; };
     var rows = function () { var h = MINE && MINE.hide; if (h) MINE.hide = null; var l = view().map(function (x) { return x[0]; }).filter(function (c) { return !c.ph; }); if (h) MINE.hide = h; return l; };
     var keep = function (l) { MINE = MINE || {}; if (l) MINE.order = l.map(function (c) { return c.id; }); store.set(mineKey(), MINE); applyCards(null); draw(); };
     var MAN = { code: 'Your login on any phone.', print: 'Today’s print pass.',
@@ -2215,12 +2231,12 @@
         (!ikey && !mods.length ? '<p class="mn-say" title="You don\'t run or help run an island yet">NONE</p>' : '') +
         '<div class="mn-keeper"></div>' +
         (ikey ? '' : '<button type="button" class="mn-isl" data-ghost title="Start an island without a printer">GHOST</button>') +
-        (ikey ? '' : '<p class="mn-say mn-plain">Have an island? Enter its key.</p><form class="mn-row" data-f="key"><input name="k" maxlength="300" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="KEY" aria-label="Island key"><button>OPEN</button></form>'); };
+        (!kno ? '' : '<p class="mn-say mn-plain">Have an island? Enter its key.</p><form class="mn-row" data-f="key"><input name="k" maxlength="300" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="KEY" aria-label="Island key"><button>OPEN</button></form>'); };
     var draw = function () { load();
       var isN = (ikey ? 1 : 0) + mods.length;
       body.innerHTML = (ikey ? '<div class="mn-keeper mn-own"></div>' : '') + '<div class="mn-secs">' + sec('code', 'CODE', who ? esc(who) : '—', codePart()) + sec('print', 'PRINT', ps ? esc(ps.code) : '—', printPart()) +
         (who ? sec('admin', 'LAYOUT', mainPer() + ' · ' + perPage(), adminPart()) : '') + sec('isles', 'ISLANDS', esc(String(homeIsle().name || '').toUpperCase()) + (isN ? ' · ' + isN : ''), islePart()) + sec('man', 'MANUAL', '', manPart()) + '</div>';
-      if (ikey) keeperIn($('.mn-own', body), ikey);
+      if (ikey) keeperIn($('.mn-own', body), ikey, null, function () { if (body.isConnected) draw(); });
       if (ISLE && ISLE !== 'own') keeperIn($('.mn-secs .mn-keeper', body), who + '.' + hk, ISLE);
       if (SEC.print && who && PRINTS == null && window.NG && NG.mine) NG.mine().then(function (l) { PRINTS = l || []; if (body.isConnected) draw(); }, function () { PRINTS = []; }); };
     body.addEventListener('toggle', function (e) { var d = e.target; if (!d.classList || !d.classList.contains('mn-sec')) return; SEC[d.dataset.s] = d.open ? 1 : 0; store.set('da.hm.secs', SEC); if (d.open && d.dataset.s === 'print' && PRINTS == null) draw(); }, true);
@@ -2228,7 +2244,11 @@
     body.addEventListener('submit', function (e) { e.preventDefault(); var f = e.target, say;
       if (f.dataset.f === 'open') { say = { set textContent(t) { OPENSAY = t; var e2 = $('[data-say="open"]'); if (e2) e2.textContent = t; }, set title(t) { var e2 = $('[data-say="open"]'); if (e2) e2.title = t; } }; var c = f.c.value, a = f.a.value; if (!c || a === '') { say.textContent = '×'; return; } say.textContent = '· · ·';
         NG.homeOpen(c, +a).then(function () { OPENSAY = ''; SHOWA = false; PRINTS = null; beep(880, 0.06); applyCards(null); draw(); }, function (er) { say.textContent = er && er.status === 423 ? 'LOCKED' : er && er.status === 429 ? 'WAIT' : 'NO'; say.title = er && er.status === 423 ? 'Too many wrong animals: open again in a week' : ''; beep(220, 0.08); }); }
-      if (f.dataset.f === 'key') { var k = f.k.value.trim(), m = /[#&?]k=([A-Za-z0-9_-]{16,64})/.exec(k); if (m) k = m[1]; if (!/^[A-Za-z0-9_-]{16,64}$/.test(k)) { f.k.value = ''; f.k.placeholder = '×'; beep(220, 0.08); return; } beep(880, 0.06); store.set('da.hm.key', k); ISLE = 'own'; draw(); } });
+      if (f.dataset.f === 'key') { var k = f.k.value.trim(), m = /[#&?]k=([A-Za-z0-9_-]{16,64})/.exec(k); if (m) k = m[1]; if (!/^[A-Za-z0-9_-]{16,64}$/.test(k)) { f.k.value = ''; f.k.placeholder = '×'; beep(220, 0.08); return; } 
+        /* the key held here stays until the site has opened an island with the new one; with none held, an unanswered one is kept to try again */
+        var gb = $('button', f), had = store.get('da.hm.key', ''), take = function () { beep(880, 0.06); KEYNO = ''; store.set('da.hm.key', k); ISLE = 'own'; if (body.isConnected) draw(); }; if (gb.disabled) return; gb.disabled = true;
+        fetch('/api/island', { headers: { authorization: 'Bearer ' + k } }).then(function (r) { return r.status; }, function () { return 0; }).then(function (s) { gb.disabled = false; if (s === 200 || (s !== 401 && !had)) return take();
+          beep(220, 0.08); if (s === 401) { f.k.value = ''; f.k.placeholder = '×'; } else if (NG.toast) NG.toast('OFFLINE'); }); } });
     body.onclick = function (e) { var b = e.target.closest('button'); if (!b || b.closest('.mn-keeper')) return;
       if (b.dataset.find != null) { e.stopPropagation(); SH.swap = true; finder(b.dataset.find); return; }
       if (b.dataset.a === 'show') { SHOWA = !SHOWA; return draw(); }
@@ -2349,6 +2369,7 @@
   function trayDraw(got) { var el = $('#hm-care'); if (!el) return; var S = shown(); if (CARE.sel && !needs(CARE.sel)) CARE.sel = null; trayDraw.k = S.map(function (q) { return q[0]; }).join();
     el.innerHTML = S.map(function (q) { return '<button type="button" data-tool="' + q[0] + '" aria-label="' + q[1] + '" aria-pressed="' + (CARE.sel === q[0]) + '"' + (got === q[0] ? ' class="got"' : '') + '><svg class="cd" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="16" pathLength="100"/></svg><svg viewBox="0 0 24 24">' + q[2] + '</svg><i class="ct" aria-hidden="true">' + (CARE_SAY[q[0]] || '') + '</i></button>'; }).join(''); trayTick(); }
   /* the rest after a use: the tool dimmed, a ring round it filling back; full again, it swells once. After a water test the tools with work to do glow */
+  var TRAYAT = 0, RDT = 0;   // RDT: the time since the last frame as it passed, for what must finish on a slow phone as on a fast one
   function trayTick() { var el = $('#hm-care'); if (!el || el.hidden) return; var nk = shown().map(function (q) { return q[0]; }).join(); if (nk !== trayDraw.k) { var was = (trayDraw.k || '').split(','), nw = nk.split(',').filter(function (k) { return was.indexOf(k) < 0; })[0]; trayDraw(nw); return; } $$('[data-tool]', el).forEach(function (b) { var k = b.dataset.tool, l = coolLeft(k), was = b.classList.contains('rest');
       b.style.setProperty('--cd', (1 - l).toFixed(3)); b.classList.toggle('rest', l > 0); b.setAttribute('aria-disabled', String(l > 0));
       if (was && !l) { b.classList.remove('got'); void b.offsetWidth; b.classList.add('got'); }
@@ -2453,10 +2474,10 @@
     var sn = CARE.wt ? Math.round(CARE.murk * 90) : 0; while (SILT.length < sn) SILT.push({ x: Math.random() * w, y: y0 + 20 + Math.random() * (REEF.sea - y0 - 30), p: Math.random() * 6, to: -1 }); if (SILT.length > sn) SILT.length = sn;
     if (SILT.length) { g.save(); SILT.forEach(function (o) { if (o.to >= 0 && CARE.oys[o.to] != null) { var tx = CARE.oys[o.to] * w, ty = REEF.sea + 5, ex = tx - o.x, ey = ty - o.y, ed = Math.hypot(ex, ey); if (ed < 6) { o.x = Math.random() * w; o.y = y0 + 20; o.to = -1; return; } o.x += ex / ed * 70 * dt; o.y += ey / ed * 70 * dt; }
       else { o.x += Math.sin(t * 0.3 + o.p) * 4 * dt; o.y += Math.cos(t * 0.25 + o.p) * 3 * dt; } g.fillStyle = NIGHT ? 'rgba(200,210,160,.7)' : 'rgba(150,140,86,.8)'; g.beginPath(); g.arc(o.x, o.y, 1.7, 0, 7); g.fill(); }); g.restore(); }
-    CLR = CLR.filter(function (c) { c.t -= dt; CARE.murk = Math.max(0, CARE.murk - dt * 0.04); var cx = CARE.oys[c.i] * w, cr = 30 + (4 - c.t) * 40, cg = g.createRadialGradient(cx, REEF.sea, 0, cx, REEF.sea, cr); cg.addColorStop(0, 'rgba(210,240,255,0)'); cg.addColorStop(0.8, 'rgba(210,240,255,' + (0.1 * Math.min(1, c.t)).toFixed(3) + ')'); cg.addColorStop(1, 'rgba(210,240,255,0)'); g.fillStyle = cg; g.beginPath(); g.arc(cx, REEF.sea, cr, Math.PI, 0); g.fill(); SILT.forEach(function (o) { if (o.to < 0 && Math.abs(o.x - CARE.oys[c.i] * w) < 120 && Math.random() < dt * 0.8) o.to = c.i; });
+    CLR = CLR.filter(function (c) { c.t -= RDT; CARE.murk = Math.max(0, CARE.murk - RDT * 0.04); var cx = CARE.oys[c.i] * w, cr = 30 + (4 - c.t) * 40, cg = g.createRadialGradient(cx, REEF.sea, 0, cx, REEF.sea, cr); cg.addColorStop(0, 'rgba(210,240,255,0)'); cg.addColorStop(0.8, 'rgba(210,240,255,' + (0.1 * Math.min(1, c.t)).toFixed(3) + ')'); cg.addColorStop(1, 'rgba(210,240,255,0)'); g.fillStyle = cg; g.beginPath(); g.arc(cx, REEF.sea, cr, Math.PI, 0); g.fill(); SILT.forEach(function (o) { if (o.to < 0 && Math.abs(o.x - CARE.oys[c.i] * w) < 120 && Math.random() < dt * 0.8) o.to = c.i; });
       if (c.t > 0) return true; if (CARE.murk < 0.08) CARE.wt = 0; careSave(); return false; });
     CARE.oys.forEach(function (u, i) { var x = u * w, y = REEF.sea + 7;
-      if (OYF[i] != null) { OYF[i] += dt * 90; if (OYF[i] < y) { y = OYF[i]; x += Math.sin(t * 3 + i) * 3; } else { OYF[i] = null; land(x, y, 0.3, 200); for (var b2 = 0; b2 < 8; b2++) BUB.push({ x: x + (Math.random() - 0.5) * 10, y: y - 2, vy: -(14 + Math.random() * 16), a: 0.8, r: 0.6 + Math.random() }); CLR.push({ i: i, t: 4 }); CARE.murk = Math.max(0, CARE.murk - 0.04); cheer(x, y - 10, true); } }
+      if (OYF[i] != null) { OYF[i] += RDT * 90; if (OYF[i] < y) { y = OYF[i]; x += Math.sin(t * 3 + i) * 3; } else { OYF[i] = null; land(x, y, 0.3, 200); for (var b2 = 0; b2 < 8; b2++) BUB.push({ x: x + (Math.random() - 0.5) * 10, y: y - 2, vy: -(14 + Math.random() * 16), a: 0.8, r: 0.6 + Math.random() }); CLR.push({ i: i, t: 4 }); CARE.murk = Math.max(0, CARE.murk - 0.04); cheer(x, y - 10, true); } }
       g.beginPath(); g.ellipse(x, y, 7, 3.6, -0.15, 0, 7); g.moveTo(x - 5, y); g.quadraticCurveTo(x, y - 3, x + 5, y + 0.5); g.stroke(); if (Math.sin(t * 0.7 + i * 2) > 0.97) BUB.push({ x: x + 3, y: y - 4, vy: -18, a: 0.7, r: 0.8 }); });
     /* a fish at home round each grown newcomer, four at most */
     var kn0 = Object.keys(counts()).length, hmax = kn0 >= 5 ? 8 : kn0 >= 4 ? 6 : 4, homes = 0; CARE.life.forEach(function (p) { if (p[1] < 1 || homes >= hmax || p[3] === tk) return; homes++; var Hf = KH[p[3]] * REEF.s, oa = t * 0.7 + p[2], cx = p[0] * w, cy = lifeBase(p) - Hf * 0.8, rx = Math.max(16, Hf * 0.5), ry = rx * 0.3;
@@ -2580,7 +2601,7 @@
   function drawReef(dt, t) {
     var g = tx, w = VW, h = CH, y0 = TOPH; g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(RB, 0, 0); g.restore();
     if ((CARE.tk = (CARE.tk || 0) - dt) < 0) { CARE.tk = 5; careTick(); }
-    if ((CARE.tt = (CARE.tt || 0) - dt) < 0) { CARE.tt = 1; trayTick(); }
+    if (t < TRAYAT || t - TRAYAT > 1) { TRAYAT = t; trayTick(); }   /* by the clock: a slow phone draws fewer frames, its tools come as soon */
     giants(g, dt, t, w, h, y0); nightSea(t);
     g.lineCap = 'round'; g.lineJoin = 'round'; PT.vx *= 0.9; PT.vy *= 0.9; var near = function (x, y, d) { return Math.hypot(x - PT.x, y - PT.y) < d || (QK.t > 0 && Math.hypot(x - QK.x, y - QK.y) < d * 1.6); }; QK.t -= dt;
     var gl = FORMS.filter(function (f) { return f.d[0] === 'glass'; })[0]; if (gl) WORMS.forEach(function (o) { var gx = gl.held ? HELD.x + HELD.dx : gl.x, gy = gl.held ? HELD.y + HELD.dy : gl.fall ? gl.cy : gl.y; o.x = gx + o.dx; o.y = gy + o.dy; });
@@ -2858,7 +2879,7 @@
     requestAnimationFrame(frame); if (D.hidden) return; pace(now); if (now - last < PERF.min) return;
     /* behind an open experience only the jellyfish shows: half the frames, and nothing the sheet covers is drawn (the studio shares this thread and its sound) */
     var sheet = xv.classList.contains('on'); if (sheet && (H.classList.contains('hm-nosea') || now - last < 31)) return;
-    var dt = Math.min(0.05, (now - last) / 1000); last = now;
+    var dt = Math.min(0.05, (now - last) / 1000); RDT = Math.min(0.3, (now - last) / 1000); last = now;
     if (Math.round((top.clientWidth || innerWidth) * dpr) !== tcv.width || Math.abs(TOPH + reefH() - CH) > 1) seaSize();
     var open = root.classList.contains('reef') && !away, t = now / 1000;
     var jr = tcv.getBoundingClientRect(), rr = root.getBoundingClientRect();
@@ -2905,5 +2926,17 @@
   requestAnimationFrame(function () { paintAll(); parallax(); board(); zpStart(); rnStart(); paperEdges(); topo(); if (window.__LH && /[?&]panel\b/.test(location.search)) { history.replaceState(null, '', location.pathname); open('space', { bench: 1 }); } });
   (function () { var c = $('#hm-col'), on = false, chk = function () { var e = c.scrollTop + c.clientHeight >= c.scrollHeight - 80; if (e !== on) { on = e; H.classList.toggle('hm-end', e); } };
     c.addEventListener('scroll', chk, { passive: true }); addEventListener('resize', chk); })();
+  /* the home without a signal: its offline copy is asked for once the first view has settled. What this page has shown goes in with it, then
+     the pages its cards open (and the files each names), one small file at a time, only those not kept yet; a phone saving data keeps the home alone */
+  var KEPT = ['cart', 'paper', 'play', 'archipelagos', 'research', 'bookclub', 'class', 'courses', 'wild', 'bench', 'islands', 'art'];
+  if ('serviceWorker' in navigator && window.caches && (location.protocol === 'https:' || /^(localhost|127\.)/.test(location.hostname))) setTimeout(function () {
+    var SW = navigator.serviceWorker, O = location.origin + '/', did = false, own = function (u, i, a) { return u.indexOf(O) === 0 && u.indexOf(O + 'api/') < 0 && a.indexOf(u) === i; };
+    var keep = function (u) { return caches.match(u, { ignoreSearch: true }).then(function (h) { return h || fetch(u); }).catch(function () { return null; }); };
+    var each = function (l, f) { return l.reduce(function (p, u) { return p.then(function () { return f(u); }); }, Promise.resolve()); };
+    var fill = function () { if (did || !SW.controller) return; did = true;
+      each(performance.getEntriesByType('resource').map(function (e) { return e.name.split('#')[0]; }).filter(own), keep).then(function () { if ((navigator.connection || {}).saveData) return;
+        return each(KEPT, function (n) { return keep(O + n).then(function (r) { return r && r.ok ? r.clone().text() : ''; }).then(function (h) {
+          return each((n === 'cart' ? CARDS.filter(function (c) { return /^stack:/.test(c.opens || ''); }).map(function (c) { return O + 'stacks/' + c.opens.slice(6) + '.json'; }) : []).concat([].map.call(new DOMParser().parseFromString(h, 'text/html').querySelectorAll('script[src], link[rel="stylesheet"]'), function (e) { return new URL(e.getAttribute('src') || e.getAttribute('href'), O).href; })).filter(own), keep); }); }); }); };
+    SW.addEventListener('controllerchange', fill); SW.register('/sw.js').then(fill).catch(function () { /* online only is fine */ }); }, 6000);
   window.HOME = { open: open, home: home, wired: wired, find: find, carry: carry, fits: fits, outcomes: outcomes, mix: mix, wires: function () { return WIRES.slice(); }, reef: reef, care: function () { return { c: CARE, tr: TR, sea: REEF.sea }; }, cards: CARDS, night: setNight, J: J, buoy: function (k) { RS.scrap = !!k; RS.drawn = false; } };
 })();

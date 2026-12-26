@@ -31,6 +31,8 @@ var (
 	outboxMu   sync.Mutex
 	outboxNext time.Time // after a failed send, the next try waits
 	outboxSeq  uint32
+	outboxRun  = randomWord(8) // this start of the island, and when it was: a print made in it is dated by how long ago that is
+	outboxFrom = time.Now()
 )
 
 func (a *App) outboxName() string { return filepath.Join(a.shelfDir(), "outbox.jsonl") }
@@ -42,8 +44,8 @@ func (a *App) outbox(code, from string, raw []byte) {
 	defer outboxMu.Unlock()
 	// its id: the print, the second, and a count, so two alike in one second are still two
 	outboxSeq++
-	now := time.Now()
-	line, _ := json.Marshal(map[string]any{"id": hex.EncodeToString(h[:6]) + fmt.Sprintf("%08x%04x", uint32(now.Unix()), outboxSeq&0xffff), "at": now.Unix(), "code": code, "from": from, "n": len(raw), "thumb": th})
+	now := clock.now()
+	line, _ := json.Marshal(map[string]any{"id": hex.EncodeToString(h[:6]) + fmt.Sprintf("%08x%04x", uint32(now.Unix()), outboxSeq&0xffff), "at": now.Unix(), "code": code, "from": from, "n": len(raw), "thumb": th, "run": outboxRun, "up": int64(time.Since(outboxFrom).Seconds())})
 	if err := os.MkdirAll(filepath.Dir(name), 0o755); err != nil {
 		return
 	}
@@ -82,7 +84,7 @@ func (a *App) sendOutbox(l Link) {
 			break // a line still being written
 		}
 		if ln := b[cut : cut+e]; json.Valid(ln) {
-			batch = append(batch, json.RawMessage(ln))
+			batch = append(batch, outboxDate(ln))
 		}
 		cut += e + 1
 	}
@@ -111,6 +113,28 @@ func (a *App) sendOutbox(l Link) {
 	if err := writeAtomic(name, cur[cut:]); err != nil {
 		log.Printf("outbox: %v", err)
 	}
+}
+
+// outboxDate: a line as it is sent. The island knows the time once the site has answered; a print made since it started is dated from then back, so
+// one made while its clock was wrong still has its day. What only the island needs stays here
+func outboxDate(ln []byte) json.RawMessage {
+	var x map[string]json.RawMessage
+	if json.Unmarshal(ln, &x) != nil || x["run"] == nil {
+		return json.RawMessage(ln)
+	}
+	var run string
+	var up int64
+	if json.Unmarshal(x["run"], &run) == nil && json.Unmarshal(x["up"], &up) == nil && run == outboxRun && clock.sure() {
+		ago := time.Since(outboxFrom) - time.Duration(up)*time.Second
+		x["at"] = json.RawMessage(strconv.FormatInt(clock.now().Add(-max(ago, 0)).Unix(), 10))
+	}
+	delete(x, "run")
+	delete(x, "up")
+	b, err := json.Marshal(x)
+	if err != nil {
+		return json.RawMessage(ln)
+	}
+	return b
 }
 
 // thumbOf: a small one-bit picture of a print, "w,h,base64" rows of bits, as the site keeps one for its twin's roll.

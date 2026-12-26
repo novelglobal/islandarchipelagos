@@ -203,9 +203,10 @@
   @keyframes drift { from { transform: translateY(2px); } to { transform: translateY(-4px); } }
   @media (max-width: 420px) { .gsw { padding: 10px 14px; min-height: 72px; gap: 10px; } .gsw .gs { min-width: 48px; } .gsw .gi { height: 40px; } }
   @media (prefers-reduced-motion: reduce) { .gsw[aria-checked="true"] .gg { animation: none; } .gsw .gt i { transition: none; } }
-  .ghost { margin: 30px auto 0; max-width: 1040px; text-align: center; }
-  .ghost .gline { max-width: 34em; margin: 0 auto 14px; }
-  .ghost .gbar { margin: 0 0 14px; }
+  /* the box about the switch only: the page itself wears .ghost too while it is on */
+  div.ghost { margin: 30px auto 0; max-width: 1040px; text-align: center; }
+  div.ghost .gline { max-width: 34em; margin: 0 auto 14px; }
+  div.ghost .gbar { margin: 0 0 14px; }
 </style>
 </head>
 <body>

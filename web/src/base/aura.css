@@ -1141,3 +1141,8 @@ html.aura-dark .au-talkp { background: rgba(20, 21, 24, .96); }
 /* print bar, phone */
 #aura #au-wpress .au-to .au-mw { top: auto; bottom: calc(100% + 3px); }
 @media (max-width: 560px) { #aura #au-wpress .au-mode .au-mw { font-size: 8px; letter-spacing: .02em; max-width: 64px; overflow: hidden; text-overflow: ellipsis; } }
+/* the desk's player under a thumb: #aura's bare buttons had taken the rows' own room (14 px a track). On a short screen the desk scrolls;
+   its album and tracks are never squeezed away */
+#aura .sd-pl button { padding: 7px 8px; } #aura .sd-albs button { height: 28px; padding: 0 8px 0 4px; } #aura .sd-amp button { width: 32px; height: 28px; }
+.sd-amp, .sd-albs, .sd-pl { flex: none; }
+@media (max-height: 720px) { .au-desk canvas { height: 84px; } .sd-pl { max-height: 84px; } }

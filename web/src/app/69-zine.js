@@ -612,7 +612,7 @@ async function openCard(card) {
       close(); buzz([8, 30, 8]); try { window.parent.postMessage({ hm: 'go', id: 'research' }, location.origin); } catch (er) { /* alone */ } return; }
     if (b && b.dataset.tv === 'board') { const u = await thumbOf(await cardURL(card, 3), 260); await addToBoard(u, 'card', 160); toBoardFace(); if (WITH.poster && poster) await addToBoard(await thumbOf(poster.img, 300), 'poster', 180); if (WITH.song && fig) await addToBoard(figArt(fig, '#DCE7EA'), 'chart', 140); close(); flyToTab(1, el); snd.printer(500); buzz([8, 30, 8]); return; }
     if (e.target.closest('.tv-card, .tv-side img')) { const t = e.target.closest('.tv-card, .tv-side img'); zoomArt(t.tagName === 'CANVAS' ? t.toDataURL('image/png') : t.src); return; }
-    if (b && b.dataset.tv === 'png' && poster) { const a = document.createElement('a'); a.href = poster.img; a.download = `poster-${isoDay(new Date(poster.at || Date.now()))}.jpg`; a.click(); tick(1800); return; }
+    if (b && b.dataset.tv === 'png' && poster) { const a = document.createElement('a'); a.href = poster.img; a.download = `poster-${isoDay(new Date(poster.at || Date.now()))}.jpg`; a.target = '_blank'; a.rel = 'noopener'; a.click(); tick(1800); return; }
     if (b || e.target === el) close(); });
 }
 /* a poster's card, from the map */
@@ -690,9 +690,9 @@ async function pressOut(k, given) {
     for (let yy = 0; yy < H; yy++) for (let bx = 0; bx < W / 8; bx++) { let b = 0; for (let i = 0; i < 8; i++) { const p = ((yy * W) + bx * 8 + i) * 4; const on = (d[p] + d[p + 1] + d[p + 2]) / 3 < 128; if (on) b |= 1 << i; const v = on ? 255 : 0; out.data[p] = v; out.data[p + 1] = v; out.data[p + 2] = v; out.data[p + 3] = 255; } bytes.push('0x' + b.toString(16).padStart(2, '0')); }
     x.putImageData(out, 0, 0); const nm = `${s ? s.code : 'sign'}`.replace(/[^A-Za-z0-9]/g, '_');
     const h = `// novel.global · ${nm} · 128x64, 1 bit (XBM order). For U8g2: u8g2.drawXBM(0, 0, 128, 64, ${nm});\nstatic const unsigned char ${nm}[] PROGMEM = {\n` + bytes.map((v, i) => v + (i % 16 === 15 ? ',\n' : ', ')).join('').replace(/,\s*$/, '') + '\n};\n';
-    download(`${nm}-oled.h`, h, 'text/plain;charset=utf-8'); const a = document.createElement('a'); a.href = c.toDataURL('image/png'); a.download = `${nm}-oled.png`; setTimeout(() => a.click(), 300); tick(1800); return;
+    download(`${nm}-oled.h`, h, 'text/plain;charset=utf-8'); const a = document.createElement('a'); a.href = c.toDataURL('image/png'); a.download = `${nm}-oled.png`; a.target = '_blank'; a.rel = 'noopener'; setTimeout(() => a.click(), 300); tick(1800); return;
   }
-  if (k === 'png') { const a = document.createElement('a'); a.href = url; a.download = `${s ? s.code : 'sign'}-${PRESS.fmt}.png`; a.click(); tick(1800); return; }
+  if (k === 'png') { const a = document.createElement('a'); a.href = url; a.download = `${s ? s.code : 'sign'}-${PRESS.fmt}.png`; a.target = '_blank'; a.rel = 'noopener'; a.click(); tick(1800); return; }
   const sg = s || stripSignal();
   /* the printer's own bytes: the strip as drawn, in two inks, banded as the TM-T88 takes it, then a cut */
   const bytesOf = async () => { const dots = (F.dots || 512) - ((F.dots || 512) % 8); const h = Math.round(SH * dots / SW); const cv = await bwCanvas(url, dots, h, 2, 'atk'); return new Uint8Array([0x1B, 0x40, ...rasterOf(cv), 0x0A, 0x1B, 0x64, 0x04, 0x1D, 0x56, 0x42, 0x00]); };
@@ -823,7 +823,7 @@ document.addEventListener('click', async e => {
   if (b.hasAttribute('data-znew')) { if (!b.classList.contains('sure')) { b.classList.add('sure'); b.textContent = 'SURE?'; setTimeout(() => { b.classList.remove('sure'); b.textContent = 'NEW'; }, 2600); return; }
     b.classList.remove('sure'); b.textContent = 'NEW'; store.set(zKey(), null); zFmt = null; await showZine(true); await zineTool('reset'); snd.tear(); return; }
   if (b.hasAttribute('data-zsave')) { if (!zc) return; const blob = new Blob([JSON.stringify({ format: 'design/1', fmt: PRESS.fmt, h: zc.getHeight(), json: zc.toJSON(ZINE_PROPS) })], { type: 'application/json' });
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'design-' + (PRESS.slot + 1) + '.json'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast('SAVED'); return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'design-' + (PRESS.slot + 1) + '.json'; a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); toast('SAVED'); return; }
   if (b.hasAttribute('data-zopen')) $('#zine-json').click();
 });
 document.addEventListener('change', async e => {

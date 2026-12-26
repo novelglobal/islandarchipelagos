@@ -140,6 +140,7 @@
   "MY SHELF",
   "NOTHING TO KEEP",
   "KEPT",
+  "FULL",
   "PRINTING",
   "SENT",
   "NOT SENT",
@@ -413,7 +414,8 @@
   "YEAR",
   "LESS",
   "LAYERS",
-  "MORE"
+  "MORE",
+  "NEXT"
  ],
  "WILD AXIS": [
   "MAKE YOURS",
@@ -876,6 +878,9 @@
   "SHARED",
   "NOT YET SHARED",
   "ON",
-  "OFF"
- ]
+  "OFF",
+  "ME",
+  "WHOLE"
+ ],
+  "ISLAND FINDER": ["ISLANDS", "LOCATE", "ALL", "NONE YET", "GHOST", "ON", "ON ?", "ASLEEP", "OPEN", "CLOSED", "OFFLINE", "HOME ISLAND", "HERE", "UNMAPPED", "MAP", "ISLAND", "HAS PAPER", "NO PAPER", "PAPER ?", "WI-FI", "MESH", "NO MESH", "WAITING", "OFF", "NO FIX", "SLOW", "NO GPS", "Settings › Privacy › Location Services › Safari Websites", "Lock by the address › Permissions › Location", "Lock by the address › Location › Allow", "Turn Location on, or step outside", "Tap to try again", "This browser cannot share a location"]
 }

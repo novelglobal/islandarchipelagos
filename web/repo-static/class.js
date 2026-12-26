@@ -31,7 +31,7 @@
     var k = ownerKey(), done = function () { S.doc.classes.forEach(function (c) { c.wk = c.wk || {}; c.content = c.content || {}; c.dates = c.dates || []; }); show(); };
     fetch('/api/settings', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : {}; }).then(function (j) { try { SAY = j.say ? JSON.parse(j.say) || {} : {}; } catch (e) { SAY = {}; } var o = null; try { o = j.printq ? JSON.parse(j.printq) : null; } catch (e) { o = null; } S.Q = T ? T.settle(o, null) : null; }).catch(function () {});
     var asOwner = k ? fetch('/api/class?own=1', { headers: { authorization: 'Bearer ' + k }, cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }) : Promise.resolve(null);
-    asOwner.then(function (o) { if (o && o.own) { S.own = true; S.key = k; S.isle = o.isle; S.doc = o.doc && o.doc.classes && o.doc.classes.length ? o.doc : Object.assign(blank(), { locked: !!(o.doc && o.doc.locked) }); S.marks = o.marks || []; S.links = o.links || []; S.mode = 'owner'; return done(); }
+    asOwner.then(function (o) { if (o && o.own) { S.own = true; S.key = k; S.isle = o.isle; S.base = JSON.stringify(o.doc || null); S.doc = o.doc && o.doc.classes && o.doc.classes.length ? o.doc : Object.assign(blank(), { locked: !!(o.doc && o.doc.locked) }); S.marks = o.marks || []; S.links = o.links || []; S.mode = 'owner'; var p = keep.get(WAIT, null), back = p && p.isle === S.isle && p.base === S.base && p.doc && Array.isArray(p.doc.classes) && p.doc.classes.length; if (back) S.doc = p.doc; done(); if (back) save(); return; }
       S.isle = isleOf(); return fetch('/api/class?isle=' + S.isle, { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }).then(function (j) {
         if (j && j.locked && j.classes && j.classes.length) { S.doc = j; S.mode = 'class'; keep.set('da.class.pub.' + S.isle, j); return done(); }
         var kept = keep.get('da.class.pub.' + S.isle, null); if (!j && kept) { S.doc = kept; S.mode = 'class'; return done(); }
@@ -39,10 +39,13 @@
   var C = function () { return S.doc.classes[S.ci] || S.doc.classes[0]; };
   var edit = function () { return !S.doc.locked && S.mode !== 'class'; };
   var owner = function () { return S.mode === 'owner' || S.mode === 'phone'; };
-  var saveT = 0;
-  function save() { if (S.mode === 'phone') { keep.set(LOCAL, S.doc); return; } if (S.mode !== 'owner') return; clearTimeout(saveT); say('· · ·');
+  /* a keeper's edit waits on this phone until the site has it: kept as it is made, sent again when there is a signal or the page is next
+     opened (unless the class was changed elsewhere since: later wins) */
+  var saveT = 0, WAIT = 'da.class.wait';
+  function save() { if (S.mode === 'phone') { keep.set(LOCAL, S.doc); return; } if (S.mode !== 'owner') return; clearTimeout(saveT); say('· · ·'); var sent = JSON.stringify(S.doc); keep.set(WAIT, { isle: S.isle, base: S.base, doc: S.doc });
     saveT = setTimeout(function () { fetch('/api/class', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + S.key }, body: JSON.stringify({ doc: S.doc }) })
-      .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); }).then(function (o) { S.marks = o.marks || S.marks; S.links = o.links || S.links; say(w('SAVED')); }, function () { say(w('NOT SAVED')); }); }, 500); }
+      .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); }).then(function (o) { S.marks = o.marks || S.marks; S.links = o.links || S.links; if (o.doc) S.base = JSON.stringify(o.doc); if (sent === JSON.stringify(S.doc)) try { localStorage.removeItem(WAIT); } catch (e) { /* none */ } else keep.set(WAIT, { isle: S.isle, base: S.base, doc: S.doc }); say(w('SAVED')); }, function () { say(w('NOT SAVED')); }); }, 500); }
+  addEventListener('online', function () { var p = keep.get(WAIT, null); if (S.mode === 'owner' && p && p.isle === S.isle) save(); });
   function say(t, undo) { $('#say').innerHTML = esc(t || '') + (undo ? ' <button type="button" class="alt" data-undo>' + esc(w('UNDO')) + '</button>' : ''); }
   $('#say').addEventListener('click', function (e) { if (!e.target.closest('[data-undo]') || !S.undo) return; S.doc.classes.splice(S.undo.i, 0, S.undo.c); S.ci = S.undo.i; S.undo = null; save(); show(); });
 
@@ -61,6 +64,7 @@
 
   /* ───────── the head: the class, its weeks; more than one class, a key each; the tabs and (for its owner) the lock ───────── */
   var LOCK = '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>', OPEN = '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/></svg>';
+  function heads(c) { var b = $('#cls [data-c="' + S.ci + '"]'); D.title = $('#nm').textContent = c.name; $('#when').textContent = span(c) || ' '; if (b) b.textContent = c.name; }
   function show() { var c = C(); if (!c) return; D.title = c.name; $('#nm').textContent = c.name; $('#when').textContent = span(c) || ' ';
     /* locked, only the classes that have students, and no keys at all for just one */
     var cs = S.doc.classes, vis = cs.map(function (x, i) { return [x, i]; }).filter(function (p) { return edit() || p[0].students.length; }); $('#cls').hidden = vis.length < 2 && !edit();
@@ -83,7 +87,7 @@
     if (edit()) return '<div class="ed"><div class="acts"><input class="fi" data-f="name" value="' + esc(c.name) + '" aria-label="' + esc(w('CLASS')) + '" maxlength="80" style="flex:1"><button type="button" class="alt" data-do="cdel" aria-label="Take this class away">×</button></div></div>' +
       c.students.map(function (s, i) { var ln = S.links.filter(function (l) { return l.cls === c.id && l.sid === s.id; })[0] || (S.mode === 'phone' && S.me[c.id + ':' + s.id] && S.me[c.id + ':' + s.id].link ? { link: S.me[c.id + ':' + s.id].link } : null);
         return '<div class="row"><div class="n"><div class="two"><input class="fi" data-s="' + i + '" data-k="name" value="' + esc(s.name) + '" aria-label="Name"><input class="fi up" data-s="' + i + '" data-k="sp" value="' + esc(s.sp || '') + '" aria-label="Species" placeholder="' + esc(w('SPECIES')) + '"></div>' + dots(c, marksOf(c, s.id)) + (ln ? '<span class="sp">· ' + esc(ln.link) + '</span>' : '') + '</div><button type="button" class="x" data-sx="' + i + '" aria-label="Take away">×</button></div>'; }).join('') +
-      '<div class="box"><textarea id="names" rows="4" placeholder="' + esc(w('NAMES, ONE A LINE')) + '"></textarea><div class="acts"><button type="button" class="go" data-do="names">' + esc(w('ADD')) + '</button><button type="button" class="alt" data-do="file">' + esc(w('FILE')) + '</button><button type="button" class="alt" data-do="give">' + esc(w('GIVE SPECIES')) + '</button></div></div>';
+      '<div class="box"><textarea id="names" rows="4" placeholder="' + esc(w('NAMES, ONE A LINE')) + '">' + esc(keep.get('da.class.names', '')) + '</textarea><div class="acts"><button type="button" class="go" data-do="names">' + esc(w('ADD')) + '</button><button type="button" class="alt" data-do="file">' + esc(w('FILE')) + '</button><button type="button" class="alt" data-do="give">' + esc(w('GIVE SPECIES')) + '</button></div></div>';
     if (!c.students.length) return '<p class="none">' + esc(w('NO STUDENTS YET')) + '</p>';
     var wk = nowWeek(c);
     return c.students.map(function (s) { var me = S.me[c.id + ':' + s.id], on = S.open === s.id, mk = marksOf(c, s.id);
@@ -178,10 +182,13 @@
       else if (t.dataset.f === 'breaks') c.breaks = t.value.split(/[,\s]+/).filter(function (x) { return /^\d{4}-\d{2}-\d{2}$/.test(x); }).slice(0, 6);
       else if (t.dataset.wf) { var W = c.wk[S.wk] = c.wk[S.wk] || {}; W[t.dataset.wf] = t.dataset.wf === 'code' ? UP(t.value) : t.value.trim(); }
       else if (t.dataset.s != null) { var s = c.students[+t.dataset.s]; if (s) s[t.dataset.k] = t.dataset.k === 'sp' ? UP(t.value).slice(0, 40) : t.value.trim().slice(0, 60); }
-      else if (t.dataset.i != null) { var it = (c.content[S.wk] || [])[+t.dataset.i]; if (it) it[t.dataset.k] = t.dataset.k === 'l' ? t.value.split(/\n/).map(function (x) { return x.trim(); }).filter(Boolean).slice(0, 20) : t.value.trim(); if (t.dataset.k === 'u') show(); }
+      else if (t.dataset.i != null) { var it = (c.content[S.wk] || [])[+t.dataset.i]; if (it) it[t.dataset.k] = t.dataset.k === 'l' ? t.value.split(/\n/).map(function (x) { return x.trim(); }).filter(Boolean).slice(0, 20) : t.value.trim(); if (t.dataset.k === 'u' && it && it.k === 'file') setTimeout(function () { if (!/^(INPUT|TEXTAREA)$/.test((D.activeElement || {}).tagName)) show(); }, 350); }
       else if (t.dataset.d != null) { var d = c.dates[+t.dataset.d]; if (d) d[t.dataset.k] = t.value; }
       else return;
-      save(); if (/^(name|start|weeks|breaks)$/.test(t.dataset.f || '') || t.dataset.wf === 'n') show(); };
+      /* only the head is drawn again: the page under a finger stays, so a key tapped straight after typing does its work */
+      if (t.dataset.f) t.value = t.dataset.f === 'breaks' ? c.breaks.join(', ') : c[t.dataset.f]; save(); if (t.dataset.f) heads(c); };
+    /* names as they are typed, kept until they are added */
+    pane.oninput = function (e) { if (e.target.id === 'names') keep.set('da.class.names', e.target.value); };
     pane.onclick = function (e) { var b = e.target.closest('button'); if (!b) return; var dd = b.dataset, wl = c.content[S.wk] = c.content[S.wk] || [];
       if (dd.who) { S.open = S.open === dd.who ? null : dd.who; say(''); return show(); }
       if (dd.do === 'in') return checkIn(c, S.open, {});
@@ -195,8 +202,8 @@
       if (dd.dpr) { var dt = c.dates[+dd.dpr]; return printText([dt.t, dt.due ? fmt(dayT(dt.due), true) : '', dt.w ? dt.w + '%' : ''].filter(Boolean).join(' · '), [[null, dt.r || '']]); }
       if (!edit()) return;
       if (dd.do === 'cdel') { if (!confirm(w('TAKE THIS CLASS AWAY?'))) return; S.undo = { c: S.doc.classes.splice(S.ci, 1)[0], i: S.ci }; if (!S.doc.classes.length) S.doc.classes.push(newClass(0)); S.ci = Math.max(0, S.ci - 1); save(); show(); return say(w('TAKEN AWAY'), true); }
-      if (dd.do === 'names') { var n = namesIn(c, $('#names').value); save(); show(); return say(n + ' ' + w('ADDED')); }
-      if (dd.do === 'file') { var f = D.createElement('input'); f.type = 'file'; f.accept = '.csv,.txt,text/csv,text/plain'; f.onchange = function () { var r = new FileReader(); r.onload = function () { var k = namesIn(c, r.result); save(); show(); say(k + ' ' + w('ADDED')); }; if (f.files[0]) r.readAsText(f.files[0]); }; return f.click(); }
+      if (dd.do === 'names') { var n = namesIn(c, $('#names').value); keep.set('da.class.names', ''); save(); show(); return say(n + ' ' + w('ADDED')); }
+      if (dd.do === 'file') { var f = D.createElement('input'); f.type = 'file'; f.accept = '.csv,.txt,text/csv,text/plain'; f.onchange = function () { var r = new FileReader(); r.onload = function () { var k = namesIn(c, r.result); save(); show(); say(k + ' ' + w('ADDED')); }; if (f.files[0]) r.readAsText(f.files[0]); f.remove(); }; f.hidden = true; D.body.appendChild(f); return f.click(); }
       if (dd.do === 'give') { give(c); save(); return show(); }
       if (dd.sx != null) { c.students.splice(+dd.sx, 1); save(); return show(); }
       if (dd.add) { wl.push(dd.add === 'list' ? { k: 'list', t: '', l: [] } : { k: dd.add, t: '' }); save(); return show(); }
@@ -211,7 +218,7 @@
     f.onchange = function () { var file = f.files[0]; if (!file) return; say('· · ·'); it.t = it.t || file.name.replace(/\.pdf$/i, '');
       if (S.mode === 'phone') { var id = 'p' + Date.now().toString(36); return idbPut(id, file).then(function () { it.u = 'idb:' + id; save(); show(); say(w('SAVED')); }, function () { say(w('NOT SAVED')); }); }
       fetch('/api/class/file', { method: 'POST', headers: { authorization: 'Bearer ' + S.key, 'content-type': 'application/pdf' }, body: file }).then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
-        .then(function (j) { it.u = j.u; save(); show(); }, function (s) { say(w('NOT SAVED') + (s === 400 ? ' · PDF' : '')); }); }; f.click(); }
+        .then(function (j) { it.u = j.u; save(); show(); }, function (s) { say(w('NOT SAVED') + (s === 400 ? ' · PDF' : '')); }); }; f.hidden = true; D.body.appendChild(f); f.addEventListener('change', function () { f.remove(); }); f.click(); }
 
   /* ───────── PRINT, as a slip on the island's printer; BOARD, a note on this phone's research board ───────── */
   function itemText(it) { return it.k === 'list' ? (it.l || []).map(function (x) { return '[ ] ' + x; }).join('\n') : it.k === 'book' ? (it.a || '') : it.t; }
@@ -228,7 +235,11 @@
     var o = D.createElement('canvas'); o.width = Wd; o.height = Math.ceil(y / 8) * 8; o.getContext('2d').drawImage(c, 0, 0);
     var opts = Object.assign(T.opts(S.Q || T.settle(null, null)), { grey: false }), code = 'DA-' + Array.from(crypto.getRandomValues(new Uint8Array(4)), function (n) { return '0123456789ABCDEFGHJKMNPQRSTVWXYZ'[n % 32]; }).join('');
     var body = { kind: 'record', code: code, body: JSON.stringify({ type: 'class', n: 1 }), lat: -37.8136, lng: 144.9631, dest: keep.get('da.to', 'novelglobal') || 'novelglobal', escpos: btoa(atob(T.raster(T.solid(o, 150), opts))), thumb: T.thumb(o), from: 'class', stage: 'class' };
-    fetch('/api/stories', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(function (r) { say(r.ok ? w('SENT') : w('NOT SENT')); }, function () { say(w('OFFLINE')); }); }
+    window.NGSEND(body).then(function (r) { say(r.ok ? w('SENT') : w('NOT SENT')); }, function () { say(w('OFFLINE')); }); }
+
+  /* the page put away half way through a line: the line is kept */
+  var half = function () { var t = D.activeElement, p = $('#pane'); if (t && t.classList.contains('fi') && p.contains(t) && p.onchange) p.onchange({ target: t }); };
+  addEventListener('pagehide', half); D.addEventListener('visibilitychange', function () { if (D.hidden) half(); });
 
   load();
 })();

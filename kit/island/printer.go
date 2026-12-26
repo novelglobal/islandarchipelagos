@@ -19,6 +19,7 @@ type Printer struct {
 	mu  sync.Mutex
 	dev string
 	dry string
+	owe int // what a slip that never got through left the printer waiting for, at most
 }
 
 func newPrinter() *Printer {
@@ -89,7 +90,8 @@ func (p *Printer) Print(b []byte) error {
 		return os.WriteFile(name, b, 0o644)
 	}
 	// NULs first: ignored by a printer at rest, they finish any picture a cut-off slip left it waiting on
-	b = append(make([]byte, 8192), b...)
+	slip := b
+	b = append(make([]byte, 8192+p.owe), slip...)
 	var err error
 	for i := 0; i < 5 && len(b) > 0; i++ {
 		if i > 0 {
@@ -120,6 +122,17 @@ func (p *Printer) Print(b []byte) error {
 		if cerr := f.Close(); err == nil {
 			err = cerr
 		}
+		// cut off part way (its cable out, the printer switched off): what was on its way is lost, so the rest alone would print as
+		// noise. The picture it stopped in is finished with NULs, then the slip starts again from its top
+		if err != nil && len(b) > 0 {
+			if len(b) < len(slip) {
+				p.owe = len(b)
+			}
+			b = append(make([]byte, 8192+p.owe), slip...)
+		}
+	}
+	if len(b) == 0 {
+		p.owe = 0
 	}
 	return err
 }

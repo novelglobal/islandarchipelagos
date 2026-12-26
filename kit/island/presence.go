@@ -216,7 +216,7 @@ func (a *App) sendUsed(l Link) {
 
 // the island's page: a pass typed and checked here, once
 func (p *portal) passCheck(w http.ResponseWriter, r *http.Request) {
-	now := time.Now()
+	now := clock.now()
 	code, mark, ok := p.a.usePass(r.URL.Query().Get("c"), now)
 	note := "PASS · NO"
 	if ok {
@@ -234,7 +234,7 @@ func (p *portal) passPrint(w http.ResponseWriter, r *http.Request) {
 		p.passSay(w, r, words("PAUSED."))
 		return
 	}
-	code, mark := p.a.nextPass(time.Now())
+	code, mark := p.a.nextPass(clock.now())
 	if code == "" {
 		p.passSay(w, r, words("PASS · NONE LEFT"))
 		return

@@ -52,6 +52,7 @@ const (
 	shelfOne   = 8 << 20  // one file
 	feedMax    = 2 << 20  // one feed snapshot
 	shelfEvery = 6 * time.Hour
+	shelfRetry = 20 * time.Minute
 	escposMax  = 1400 << 10
 )
 
@@ -112,7 +113,17 @@ func writeAtomic(name string, b []byte) error {
 		return err
 	}
 	tmp := name + ".part"
-	if err := os.WriteFile(tmp, b, 0o644); err != nil {
+	f, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o644)
+	if err != nil {
+		return err
+	}
+	if _, err = f.Write(b); err == nil {
+		err = f.Sync() // an island is switched off by pulling its plug: whole on the card before it takes the old one's place
+	}
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
 		return err
 	}
 	return os.Rename(tmp, name)
@@ -127,7 +138,16 @@ func sumOf(name string) string {
 	return hex.EncodeToString(h[:])
 }
 
-// shelfSync copies the shelf from a site: only what changed, each file checked, the list written last
+func sumOK(h string) bool {
+	b, err := hex.DecodeString(h)
+	return err == nil && len(b) == sha256.Size && strings.ToLower(h) == h
+}
+
+// sumFile: a shelf's file is kept under its sha-256, so two versions of the shelf never touch each other's files
+func (a *App) sumFile(h string) string { return filepath.Join(a.shelfDir(), "sums", h) }
+
+// shelfSync copies the shelf from a site: only what changed, each file checked. The shelf in use is the one its list names, and the new
+// list is written last, once every file it names is here: a copy that stops part way changes nothing, and the next goes on from it
 func (a *App) shelfSync(server string) error {
 	if !shelfBusy.TryLock() {
 		return nil
@@ -145,20 +165,29 @@ func (a *App) shelfSync(server string) error {
 	var total int64
 	keep := map[string]bool{}
 	for _, f := range l.Files {
-		if !shelfPath(f.P) || len(f.H) != 64 || f.N < 0 || f.N > shelfOne {
+		if !shelfPath(f.P) || !sumOK(f.H) || f.N < 0 || f.N > shelfOne {
 			return fmt.Errorf("the shelf lists a file it may not: %q", f.P)
 		}
 		total += f.N
-		keep[filepath.FromSlash(f.P)] = true
+		keep[f.H] = true
 	}
 	if total > shelfMax {
 		return fmt.Errorf("the shelf is too large: %d bytes", total)
 	}
 	got := 0
 	for _, f := range l.Files {
-		name := filepath.Join(dir, "files", filepath.FromSlash(f.P))
+		name := a.sumFile(f.H)
 		if sumOf(name) == f.H {
 			continue
+		}
+		if b, err := os.ReadFile(filepath.Join(dir, "files", filepath.FromSlash(f.P))); err == nil && int64(len(b)) <= shelfOne {
+			// kept by its name, as islands did before
+			if h := sha256.Sum256(b); hex.EncodeToString(h[:]) == f.H {
+				if err := writeAtomic(name, b); err != nil {
+					return err
+				}
+				continue
+			}
 		}
 		b, st, err := fetch(server+"/"+f.P, f.N)
 		if err != nil || st != 200 {
@@ -190,7 +219,8 @@ func (a *App) shelfSync(server string) error {
 	if err := writeAtomic(filepath.Join(dir, "shelf.json"), raw); err != nil {
 		return err
 	}
-	prune(filepath.Join(dir, "files"), keep)
+	prune(filepath.Join(dir, "sums"), keep)
+	prune(filepath.Join(dir, "files"), nil)
 	prune(filepath.Join(dir, "feeds"), kept)
 	log.Printf("the shelf %s: %d carts, %d files new, %d feeds", l.V, len(l.Carts), got, feeds)
 	return nil
@@ -238,19 +268,25 @@ func (p *portal) serveShelf(w http.ResponseWriter, r *http.Request) bool {
 	if l == nil || !shelfPath(rel) {
 		return false
 	}
-	listed := false
+	sum := ""
 	for _, f := range l.Files {
-		listed = listed || f.P == rel
+		if f.P == rel && sumOK(f.H) {
+			sum = f.H
+		}
 	}
-	if !listed {
+	if sum == "" {
 		return false
 	}
-	f, err := os.Open(filepath.Join(p.a.shelfDir(), "files", filepath.FromSlash(rel)))
+	f, err := os.Open(p.a.sumFile(sum))
 	if err != nil {
-		return false
+		// a shelf copied before files were kept by their sums, until the next copy
+		if f, err = os.Open(filepath.Join(p.a.shelfDir(), "files", filepath.FromSlash(rel))); err != nil {
+			return false
+		}
+	} else {
+		w.Header().Set("etag", `"`+sum[:32]+`"`)
 	}
 	defer f.Close()
-	st, _ := f.Stat()
 	ct := shelfTypes[path.Ext(rel)]
 	if ct == "" {
 		ct = mime.TypeByExtension(path.Ext(rel))
@@ -258,7 +294,7 @@ func (p *portal) serveShelf(w http.ResponseWriter, r *http.Request) bool {
 	w.Header().Set("content-type", ct)
 	w.Header().Set("cache-control", "no-cache")
 	w.Header().Set("x-content-type-options", "nosniff")
-	http.ServeContent(w, r, rel, st.ModTime(), f)
+	http.ServeContent(w, r, rel, time.Time{}, f)
 	return true
 }
 

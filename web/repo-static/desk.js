@@ -18,11 +18,11 @@
       for (;;) { c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k)); var g = c.getContext('2d'); if (type === 'image/jpeg') { g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); } g.drawImage(im, 0, 0, c.width, c.height); d = c.toDataURL(type, q); if (d.length <= cap || k < 0.08) break; k *= 0.8; q = Math.max(0.5, q - 0.08); }
       res(d.length <= cap ? d : null); };
     im.onerror = function () { res(null); }; im.src = u; }); }
-  function pickFile(cb) { var f = D.createElement('input'); f.type = 'file'; f.accept = 'image/*'; f.onchange = function () { if (f.files[0]) cb(f.files[0]); }; f.click(); }
+  function pickFile(cb) { var f = D.createElement('input'); f.type = 'file'; f.accept = 'image/*'; f.onchange = function () { if (f.files[0]) cb(f.files[0]); f.remove(); }; f.hidden = true; D.body.appendChild(f); f.click(); }
 
   function logos() { var box = $('#logos'); box.replaceChildren(); (POP.logos || []).forEach(function (lg, i) { var r = D.createElement('div'); r.className = 'lg';
       var im = D.createElement('img'); im.alt = ''; im.src = /^data:/.test(lg.src) ? lg.src : '/' + lg.src; var inp = D.createElement('input'); inp.type = 'url'; inp.placeholder = 'https://'; inp.title = 'Where a tap on it goes'; inp.value = lg.href || ''; inp.oninput = function () { lg.href = inp.value.trim(); };
-      var x = D.createElement('button'); x.type = 'button'; x.textContent = '×'; x.title = 'Take it off'; x.onclick = function () { POP.logos.splice(i, 1); logos(); }; r.append(im, inp, x); box.appendChild(r); });
+      var x = D.createElement('button'); x.type = 'button'; x.textContent = '×'; x.title = 'Take it off'; x.onclick = function () { typed = true; POP.logos.splice(i, 1); logos(); }; r.append(im, inp, x); box.appendChild(r); });
     $('#addlg').hidden = (POP.logos || []).length >= 4; }
   function pim() { var has = /^data:image\//.test(POP.pimg || ''); $('#pim').hidden = !has; if (has) $('#pim').src = POP.pimg; $('#rmpi').hidden = !has; }
   function prints() { var pv = POP.private !== false; [].forEach.call(D.querySelectorAll('[data-pv]'), function (b) { b.setAttribute('aria-pressed', String((b.dataset.pv === '1') === pv)); });
@@ -30,17 +30,20 @@
     var box = $('#posts'); box.replaceChildren(); if (pv) return;
     POSTS.forEach(function (p) { var a = D.createElement('a'), im = D.createElement('img'), t = D.createElement('time'), u = '/api/pop/desk/art/' + encodeURIComponent(p.id) + '?d=' + encodeURIComponent(KEY);
       a.href = u; a.target = '_blank'; a.rel = 'noopener'; im.loading = 'lazy'; im.alt = ''; im.src = u; t.textContent = new Date(p.at).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); a.append(im, t); box.appendChild(a); }); }
-  function fill() { D.title = (POP.name || 'Desk') + ' · desk'; $('#nm').textContent = POP.name || POP.id; $('#name').value = POP.name || ''; $('#promo').value = POP.promo || ''; $('#about').value = POP.about || ABOUT;
+  /* words typed and not yet saved stay as they are while the page looks for news of the printer */
+  var typed = false; D.addEventListener('input', function (e) { if (e.target.closest && e.target.closest('#desk')) typed = true; });
+  function words() { $('#name').value = POP.name || ''; $('#promo').value = POP.promo || ''; $('#about').value = POP.about || ABOUT;
     $('#dlab').value = (POP.donate && POP.donate.label) || ''; $('#durl').value = (POP.donate && POP.donate.url) || ''; $('#ttl').value = (POP.tips && POP.tips.title) || '';
-    var tb = $('#tips'); tb.replaceChildren(); ANIMALS.forEach(function (a) { var l = D.createElement('label'), t = D.createElement('textarea'); l.textContent = a[1]; t.maxLength = 200; t.rows = 2; t.dataset.tip = a[0]; t.value = (POP.tips && POP.tips.by && POP.tips.by[a[0]]) || ''; l.appendChild(t); tb.appendChild(l); });
+    var tb = $('#tips'); tb.replaceChildren(); ANIMALS.forEach(function (a) { var l = D.createElement('label'), t = D.createElement('textarea'); l.textContent = a[1]; t.maxLength = 200; t.rows = 2; t.dataset.tip = a[0]; t.value = (POP.tips && POP.tips.by && POP.tips.by[a[0]]) || ''; l.appendChild(t); tb.appendChild(l); }); }
+  function fill() { D.title = (POP.name || 'Desk') + ' · desk'; $('#nm').textContent = POP.name || POP.id; if (!typed) words();
     $('#open').setAttribute('aria-pressed', String(!!POP.on)); $('#open').textContent = POP.on ? 'OPEN' : 'CLOSED';
     $('#url').textContent = link().replace(/^https:\/\//, ''); var c = qr(link(), 6, 2); $('#qr').replaceChildren(c); logos(); pim(); prints(); }
   function read() { var by = {}; [].forEach.call(D.querySelectorAll('[data-tip]'), function (t) { var v = t.value.trim(); if (v) by[t.dataset.tip] = v; });
     var du = $('#durl').value.trim(), ab = $('#about').value.trim();
     return { name: $('#name').value.trim(), to: POP.to || undefined, on: !!POP.on, private: POP.private !== false, promo: $('#promo').value.trim(), about: ab === ABOUT ? '' : ab, pimg: POP.pimg || '', logos: POP.logos || [],
       donate: du ? { url: du, label: $('#dlab').value.trim() || 'DONATE' } : null, tips: Object.keys(by).length ? { title: $('#ttl').value.trim(), by: by } : null }; }
-  function save(extra) { say('· · ·'); $('#save').disabled = true; return api('/pop/desk', { method: 'POST', body: JSON.stringify(Object.assign({ d: KEY, set: read() }, extra || {})) }).then(function () { return load(); }).then(function () { say('SAVED'); }, function (e) { say(e.status === 413 ? 'TOO LARGE' : e.status === 400 ? '× ' + String(e.message).toUpperCase() : 'UNSAVED'); }).then(function () { $('#save').disabled = false; }); }
-  function load() { return api('/pop/desk?d=' + encodeURIComponent(KEY)).then(function (j) { POP = j.pop; POSTS = j.posts || []; PRS = j.printers || []; NOW = j.now || Date.now(); PAGE = j.page || null; $('#rslip').hidden = !PAGE; fill(); printer(); }); }
+  function save(extra) { say('· · ·'); $('#save').disabled = true; var was = typed, body = JSON.stringify(Object.assign({ d: KEY, set: read() }, extra || {})); typed = false; return api('/pop/desk', { method: 'POST', body: body }).catch(function (e) { typed = was || typed; throw e; }).then(function () { return load(); }).then(function () { say('SAVED'); }, function (e) { say(e.status === 413 ? 'TOO LARGE' : e.status === 400 ? '× ' + String(e.message).toUpperCase() : 'UNSAVED'); }).then(function () { $('#save').disabled = false; }); }
+  function load() { return api('/pop/desk?d=' + encodeURIComponent(KEY)).then(function (j) { if (typed && POP) { j.pop.logos = POP.logos; j.pop.pimg = POP.pimg; } POP = j.pop; POSTS = j.posts || []; PRS = j.printers || []; NOW = j.now || Date.now(); PAGE = j.page || null; $('#rslip').hidden = !PAGE; fill(); printer(); }); }
   /* the printer: which one, whether it is on, its Wi-Fi and how strong, what it has printed; and the two things a place needs: another Wi-Fi, and off */
   function ago(t) { if (!t) return 'never'; var s = Math.max(0, Math.round((NOW - t) / 1000)); return s < 90 ? 'now' : s < 5400 ? Math.round(s / 60) + ' min ago' : s < 129600 ? Math.round(s / 3600) + ' h ago' : Math.round(s / 86400) + ' days ago'; }
   function printer() { var want = POP.to || POP.id, p = PRS.filter(function (q) { return q.id === want; })[0] || PRS[0] || null, on = !!(p && p.seen && NOW - p.seen < 2 * 60e3);
@@ -90,8 +93,8 @@
     $('#off').onclick = function () { act('off', 'Turn the printer off? Unplug it once its green light stops. To start it again, plug it back in.'); };
     [].forEach.call(D.querySelectorAll('[data-pv]'), function (b) { b.onclick = function () { POP.private = b.dataset.pv === '1'; save(); }; });
     $('#wipe').onclick = function () { if (confirm('Delete every print kept here? This cannot be undone.')) save({ wipe: true }); };
-    $('#addlg').onclick = function () { pickFile(function (f) { shrink(f, 360, 'image/png', 88e3).then(function (d) { if (!d) { say('TOO LARGE'); return; } POP.logos = (POP.logos || []).concat([{ src: d, href: '' }]); logos(); }); }); };
-    $('#addpi').onclick = function () { pickFile(function (f) { shrink(f, 900, 'image/jpeg', 150e3).then(function (d) { if (!d) { say('TOO LARGE'); return; } POP.pimg = d; pim(); }); }); };
-    $('#rmpi').onclick = function () { POP.pimg = ''; pim(); };
+    $('#addlg').onclick = function () { pickFile(function (f) { shrink(f, 360, 'image/png', 88e3).then(function (d) { if (!d) { say('TOO LARGE'); return; } typed = true; POP.logos = (POP.logos || []).concat([{ src: d, href: '' }]); logos(); }); }); };
+    $('#addpi').onclick = function () { pickFile(function (f) { shrink(f, 900, 'image/jpeg', 150e3).then(function (d) { if (!d) { say('TOO LARGE'); return; } typed = true; POP.pimg = d; pim(); }); }); };
+    $('#rmpi').onclick = function () { typed = true; POP.pimg = ''; pim(); };
   });
 })();

@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 )
@@ -33,6 +34,10 @@ type App struct {
 	pair      [2]*pairing
 	pairSlips [2]int
 	refused   [2]int
+	unsaid    [2][]string // prints that came out and the site has not been told of yet
+
+	siteTold   atomic.Bool // the site has given the time since this start
+	shelfAgain atomic.Bool // the last copy of the shelf stopped part way
 }
 
 func main() {
@@ -51,6 +56,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("the settings in %s could not be read: %v", *path, err)
 	}
+	clock.keepFrom(cfg.Seen)
 	a := &App{cfg: cfg, path: *path, pr: newPrinter(), asks: make(chan string, 4)}
 	a.fit()
 	a.keepWords()
@@ -76,6 +82,9 @@ func (a *App) update(f func(*Config)) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	f(a.cfg)
+	if clock.sure() {
+		a.cfg.Seen = clock.now().Unix()
+	}
 	if err := a.cfg.save(a.path); err != nil {
 		log.Printf("the settings could not be kept: %v", err)
 	}
@@ -297,12 +306,16 @@ func (a *App) online(ctx context.Context) string {
 			}
 		} else {
 			lost = time.Time{}
+			if a.shelfAgain.Swap(false) {
+				shelfDue = time.Now().Add(shelfRetry)
+			}
 			if time.Now().After(shelfDue) {
 				// the carts, kept for the island's own Wi-Fi; a failed copy tries again sooner
 				shelfDue = time.Now().Add(shelfEvery)
 				go func(server string) {
 					if err := a.shelfSync(server); err != nil {
 						log.Printf("shelf: %v", err)
+						a.shelfAgain.Store(true)
 					}
 				}(a.conf().link(0).Server)
 			}

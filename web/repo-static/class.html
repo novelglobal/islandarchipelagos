@@ -64,6 +64,9 @@ a.alt { display: inline-grid; place-items: center; text-decoration: none; color:
 .wh { margin: 0 0 4px; font-size: 12px; letter-spacing: .14em; }
 .wls { display: grid; gap: 0; } .wl { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--rule); font-size: 11.5px; letter-spacing: .06em; } .wl.now { font-weight: 600; }
 .pdfv { max-height: 75vh; overflow: auto; margin: 0 0 8px; border: 1px solid var(--ink); background: #fff; display: grid; gap: 6px; } .pdfv canvas { display: block; }
+/* easier to press: the touch, not the look */ .cls button { position: relative; } .cls button::after { content: ''; position: absolute; inset: -8px -3px; }
+/* what was answered is held at the foot of the screen, however long the class */
+.say:not(:empty) { position: sticky; bottom: 0; z-index: 2; padding: 12px 0 calc(12px + env(safe-area-inset-bottom)); background: var(--bone); color: var(--ink); }
 </style>
 </head>
 <body>

@@ -45,11 +45,11 @@ One print per phone every 20 seconds; 300 a day. While paused: none, from any ph
 { "entry": "<JSON, exactly the bytes signed>", "sig": "<Ed25519 signature of those bytes, base64url>" }
 ```
 
-The entry holds `v` (`island/entry/0`), `key` (the island's Ed25519 public key, base64url), `name`, `printer`, `greys`, `paper` (`80` or `58`), `cards`, `open`, `at` and `until` (Unix seconds; `until` after `at`, at most 90 days on).
+The entry holds `v` (`island/entry/0`), `key` (the island's Ed25519 public key, base64url), `name`, `printer`, `greys`, `paper` (`80` or `58`), `cards`, `open`, `at` and `until` (Unix seconds; `until` after `at`, at most 90 days on). `open` is what the island's site last answered it with (`x-open: 1` or `0` on each ask for a print); an island with no site is closed.
 
 The key is made on the island the first time it starts and never leaves it. A slip shows it as eight letters: base32 of the first five bytes of its SHA-256, `ABCD-EFGH`.
 
-A valid entry proves only that this key signed these bytes. It does not prove the island exists now, is where it says, or that its keeper is honest. A copy holds until `until`, judged by the checker's own clock (an island's clock can be wrong after time offline).
+A valid entry proves only that this key signed these bytes. It does not prove the island exists now, is where it says, or that its keeper is honest. A copy holds until `until`, judged by the checker's own clock (an island's clock can be wrong after time offline). An island takes its time from its site's answers (`Date`), or with no internet from its keeper's phone at `/setup` (`t`, milliseconds, with the slip key), and never starts again from before the last time it had.
 
 Checked by `kit/island/ident.go` and `spec/tools/entry.mjs`, against the same cases in `spec/fixtures/entry.json`.
 

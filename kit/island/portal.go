@@ -159,6 +159,7 @@ func (p *portal) choose(w http.ResponseWriter, r *http.Request) {
 		p.say(w, r, words("TRY AGAIN."))
 		return
 	}
+	p.a.hearKeeper(r.PostFormValue("t")) // only the slip key joins the setup Wi-Fi
 	c := Choice{Name: strings.ToUpper(clean(r.FormValue("name"), 24)), Mode: r.FormValue("mode"), Server: strings.TrimRight(clean(r.FormValue("server"), 100), "/")}
 	if p := r.FormValue("paper"); p == "58" || p == "80" {
 		c.Paper = p
@@ -215,6 +216,7 @@ func (p *portal) reopen(w http.ResponseWriter, r *http.Request) {
 		p.render(w, view{Done: "ask", Note: words("TYPE THE SLIP KEY, PRINTED ON THE SLIP. YOUR WI-FI PASSWORD GOES ON THE NEXT PAGE.")})
 		return
 	}
+	p.a.hearKeeper(r.PostFormValue("t"))
 	if r.FormValue("do") == "pause" {
 		p.a.update(func(c *Config) { c.Paused = !c.Paused })
 		log.Printf("the keeper: paused %v", p.a.paused())

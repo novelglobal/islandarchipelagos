@@ -52,6 +52,7 @@
     tree: { w: 'TREE DOWN', g: 'FIX', f: [], c: ['CLEAR', 'ON FENCE', 'ON TRACK', 'ON LINES'], j: 2, hot: ['ON LINES'] },
     shed: { w: 'YARDS SHED', g: 'FIX', f: ['thing'], c: ['YARDS', 'SHED', 'MACHINE', 'POWER', 'TOOLS'], j: 2 },
     hazard: { w: 'HAZARD', g: 'FIX', f: [], c: ['HOLE', 'WIRE', 'POWER LINE', 'STEEP', 'BULL', 'SPRAY', 'FIRE', 'SHOOTING', 'WASPS'], j: 1, hot: ['POWER LINE', 'FIRE'] },
+    shut: { w: 'SHUT UP', g: 'LAND', f: [], c: ['HAY', 'SILAGE', 'BALEAGE', 'CROP'] },
     grass: { w: 'GRASS', g: 'LAND', f: ['v:KG DM/HA', 'v2:CM'] },
     feed: { w: 'FEED OUT', g: 'LAND', f: ['mob', 'v:AMOUNT'], c: ['HAY', 'SILAGE', 'BALEAGE', 'NEW BREAK', 'GRAIN', 'MEAL', 'PALM KERNEL', 'SYRUP'] },
     spray: { w: 'SPRAY', g: 'LAND', f: ['prod', 'v:RATE/HA', 'v2:WIND KM/H', 'graze'], c: ['WEEDS', 'PEST', 'CROP', 'SPOT'] },
@@ -114,7 +115,7 @@
         if (+e.milk) q.milk = Math.max(q.milk, e.t + e.milk * DAY);
         if (q.n === 0 && q.pad && e.k !== 'start') { leave(q, e.t); q.pad = ''; }
       }
-      if (e.pad) { const p = pad(e.pad); if (+e.graze) p.hold = Math.max(p.hold, e.t + e.graze * DAY); if (e.k === 'sow' && e.c) p.crop = e.c === 'GRASS' ? '' : e.c; if (e.k === 'harvest' && p.crop) p.crop = ''; if (e.k === 'grass' && +e.v) p.cover = { v: +e.v, t: e.t }; }
+      if (e.pad) { const p = pad(e.pad); if (+e.graze) p.hold = Math.max(p.hold, e.t + e.graze * DAY); if (e.k === 'shut') p.shut = e.t; if (e.k === 'sow' && e.c) p.crop = e.c === 'GRASS' ? '' : e.c; if (e.k === 'harvest' && p.crop) p.crop = ''; if (e.k === 'grass' && +e.v) p.cover = { v: +e.v, t: e.t }; }
     }
     for (const q of Object.values(M)) { q.su = q.n * suOf(q.m); q.days = q.pad ? daysBetween(q.since, now) + 1 : 0; if (q.pad && q.n > 0) pad(q.pad).mobs.push(q); }
     for (const p of Object.values(P)) { p.rest = p.mobs.length ? 0 : p.out ? daysBetween(p.out, now) : null; p.su = p.mobs.reduce((a, q) => a + q.su, 0); }
