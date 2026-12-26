@@ -18,7 +18,8 @@ function now() {
   return {
     cards,
     book: all(cart.slice(cart.indexOf('var book = {'), cart.indexOf('var book = {') + 1200), /\['([a-z]+)', '/g),
-    admin: [...new Set(all(admin, /P\('([a-z0-9-]+)'/g))],
+    /* a page of its own, or an old address that still opens the page its parts moved to (ALIAS) */
+    admin: [...new Set([...all(admin, /P\('([a-z0-9-]+)'/g), ...all(admin.slice(admin.indexOf('const ALIAS = {'), admin.indexOf('};', admin.indexOf('const ALIAS = {'))), /([a-z]+): \['/g)])],
     paper: all(paper, /id="([a-z0-9-]+)"/g),
     home: [...new Set(all(home, /\{ id: '([a-z0-9-]+)', [^}]*?(?:title|skin): /g))],
     bookclub: { modes: all(club.slice(club.indexOf('var MODES'), club.indexOf('var KINDS')), /\['([a-z]+)'/g), genres: all(club.slice(club.indexOf('var GENRES'), club.indexOf('var MODES')), /\['([a-z]+)'/g), kinds: all(club.slice(club.indexOf('var KINDS'), club.indexOf('var NAME')), /'([A-Z ]+)'/g) },
