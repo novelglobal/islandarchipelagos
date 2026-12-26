@@ -11,18 +11,24 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: browser-${{ github.ref }}
+  group: browser-${{ github.run_id }}
   cancel-in-progress: true
 jobs:
   browser:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        only: ['anywhere,outputs,phone,courses,aura', 'radar,share,guide,base', 'smoke,oneboard,offline,notice', 'places,hide,class,home', 'wish,lost,bookclub,keeper', 'portfolio,pair,record', 'ways,board,hot,archi', 'strings,place,paper,bench', 'journey,access,events,static', 'fronts,onesound,night,farm', 'first,sweep,field,cards']
     defaults:
       run:
         working-directory: web
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ab299cced1999208f6f945c02dc85bd9a88bd475
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -31,7 +37,7 @@ jobs:
       - run: node build.mjs
       - name: run
         env:
-          ONLY: ${{ inputs.only }}
+          ONLY: ${{ matrix.only }}
         run: |
           set +e
           node test/run.mjs > run.log 2>&1
@@ -42,7 +48,7 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: browser-${{ github.sha }}
+          name: browser-${{ strategy.job-index }}
           path: |
             web/run.log
             web/test/shots
