@@ -18,6 +18,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        only: ['portfolio,pair,record', 'anywhere,outputs,phone,courses,aura', 'ways,board,hot,archi', 'smoke,oneboard,offline,notice', 'fronts,onesound,night,farm', 'first,sweep,field,cards', 'journey,access,events,static', 'radar,share,guide,base', 'strings,place,paper,bench', 'places,hide,class,home', 'wish,lost,bookclub,keeper']
     defaults:
       run:
         working-directory: web
@@ -28,10 +32,11 @@ jobs:
           node-version: '22'
       - run: npm ci
       - run: npx playwright install --with-deps chromium
+      - run: rm -f repo-static/s-* repo-static/paths.json
       - run: node build.mjs
       - name: run
         env:
-          ONLY: ${{ inputs.only }}
+          ONLY: ${{ inputs.only || matrix.only }}
         run: |
           set +e
           node test/run.mjs > run.log 2>&1
@@ -42,7 +47,7 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: browser-${{ github.sha }}
+          name: browser-${{ strategy.job-index }}
           path: |
             web/run.log
             web/test/shots
