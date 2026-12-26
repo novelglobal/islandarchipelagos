@@ -36,7 +36,7 @@
     go(32768).then(() => { bad = 0; ping(); }, () => { bad++; setTimeout(() => { delete HD[k]; ping(); }, 6000 * Math.min(10, bad)); }); return o; }
   let ping = () => {};
   function square(h, k, l, i) { const id = k + '-' + l + '-' + i; let s = SQ.get(id); if (s) { SQ.delete(id); SQ.set(id, s); return s; } const L = h.L[l]; s = { im: null }; SQ.set(id, s); bytes(h.url, L.at[i], L.at[i] + L.n[i], id, 'image/webp').then(b => { const u = URL.createObjectURL(b), im = new Image(); im.onload = () => { s.im = im; s.t = Date.now(); URL.revokeObjectURL(u); ping(); }; im.onerror = () => { URL.revokeObjectURL(u); }; im.src = u; }, () => { setTimeout(() => { SQ.delete(id); ping(); }, 5000); });
-    if (SQ.size > 220) SQ.delete(SQ.keys().next().value); return s; }
+    if (SQ.size > 260) SQ.delete(SQ.keys().next().value); return s; }
 
   /* drawn under a map: ll(x, y) gives the latitude and longitude at a place on the screen. Says how many squares are still to come */
   function draw(g, W, H, dpr, year, ll) { const Y = YEARS.find(q => q[0] === year) || YEARS[0], set = Y[1], sc = Y[2], [w, h] = SZ[sc], at = (x, y) => nztm(...ll(x, y)), o = at(0, 0), a = at(W, 0), b = at(0, H), c = at(W, H);
@@ -56,6 +56,21 @@
     if (!GR) { GR = document.createElement('canvas'); GR.width = GR.height = 512; const c = GR.getContext('2d'); let r = 7; const R = () => (r = (r * 16807) % 2147483647) / 2147483647; c.lineCap = 'round';
       for (let i = 0; i < 5200; i++) { const x = R() * 512, y = R() * 512, l = 3 + R() * 9, t = -1.57 + (R() - 0.5) * 1.9, d = R() < 0.52; c.strokeStyle = d ? 'rgba(28,38,24,' + (0.10 + R() * 0.16) + ')' : 'rgba(255,252,232,' + (0.10 + R() * 0.17) + ')'; c.lineWidth = 0.8 + R() * 1.3; for (const u of x > 496 ? [0, -512] : x < 16 ? [0, 512] : [0]) for (const w of y < 16 ? [0, 512] : y > 496 ? [0, -512] : [0]) { c.beginPath(); c.moveTo(x + u, y + w); c.lineTo(x + u + Math.cos(t) * l, y + w + Math.sin(t) * l); c.stroke(); } } }
     const k = s / 26, p = g.createPattern(GR, 'repeat'); p.setTransform(new DOMMatrix([k, 0, 0, k, ox, oy])); g.save(); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.globalAlpha = a * 0.85; g.fillStyle = p; g.fillRect(0, 0, W, H); g.restore(); }
-  const AIR = { grain, YEARS: YEARS.map(y => y[0]), nztm, sheet, index, draw, on(f) { ping = f; } };
+  /* between two years: the earlier one whole, the later one coming through it. A year with nothing yet to show never covers one that has */
+  const ASC = YEARS.map(y => y[0]).sort((a, b) => a - b); let OC = null;
+  function mix(g, W, H, dpr, v, ll) { let i = ASC.length - 1; while (i > 0 && ASC[i] > v) i--; const a = ASC[i], b = ASC[i + 1], q = draw(g, W, H, dpr, a, ll); if (!b || v <= a) return q; const t = Math.min(1, (v - a) / (b - a)), w = Math.round(W * dpr), h = Math.round(H * dpr); if (!OC) OC = document.createElement('canvas'); if (OC.width !== w || OC.height !== h) { OC.width = w; OC.height = h; } const c = OC.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, w, h); const z = draw(c, W, H, dpr, b, ll);
+    if (z.got) { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = q.got ? t : 1; g.drawImage(OC, 0, 0); g.restore(); } return { wait: q.wait + z.wait, got: q.got + z.got }; }
+  /* the years on one line, each where it falls in time: slid along by a finger, one photograph giving way to the next, and at rest on a year
+     there is. The year itself, tapped, plays them all once. o: year, name, move(value), rest(year) */
+  function line(el, o) { const A = ASC[0], Z = ASC[ASC.length - 1], pc = y => (y - A) / (Z - A) * 100; let v = o.year, run = 0; const near = x => ASC.reduce((p, y) => Math.abs(y - x) < Math.abs(p - x) ? y : p, ASC[0]);
+    el.innerHTML = '<button type="button" class="yn"></button><div class="yt"><i class="yk"></i>' + ASC.map(y => '<i style="left:' + pc(y).toFixed(1) + '%"></i>').join('') + '<input type="range" min="' + A + '" max="' + Z + '" step="0.05"></div>'; const n = el.querySelector('.yn'), k = el.querySelector('.yk'), r = el.querySelector('input'); r.setAttribute('aria-label', o.name || '');
+    const show = () => { const y = near(v); n.textContent = y; k.style.left = pc(v) + '%'; r.value = v; r.setAttribute('aria-valuetext', y); }, still = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches), stop = () => { if (run) cancelAnimationFrame(run); run = 0; };
+    const glide = (to, ms, end) => { stop(); const a = v, t0 = performance.now(); if (still()) ms = 1; const f = t => { const q = Math.max(0, Math.min(1, (t - t0) / ms)), e = ms > 1000 ? q : 1 - Math.pow(1 - q, 3); v = a + (to - a) * e; show(); if (q < 1) { o.move(v); run = requestAnimationFrame(f); } else { run = 0; v = to; show(); end(); } }; run = requestAnimationFrame(f); }, rest = () => { const y = near(v); glide(y, Math.abs(y - v) < 0.1 ? 1 : 220, () => o.rest(y)); };
+    r.addEventListener('pointerdown', stop); r.addEventListener('input', () => { stop(); v = +r.value; show(); o.move(v); }); r.addEventListener('change', () => { v = +r.value; rest(); });
+    r.addEventListener('keydown', e => { const d = /Right|Up/.test(e.key) ? 1 : /Left|Down/.test(e.key) ? -1 : 0; if (!d) return; e.preventDefault(); const i = ASC.indexOf(near(v)) + d; if (ASC[i]) glide(ASC[i], 400, () => o.rest(ASC[i])); });
+    /* each year held a moment, then on to the next */
+    const play = i => { if (!ASC[i]) return; glide(ASC[i], i ? 900 : 300, () => { o.move(v); run = 1; const t = setTimeout(() => { if (run === 1 && w === t) { if (ASC[i + 1]) play(i + 1); else { run = 0; o.rest(ASC[i]); } } }, 550); w = t; }); }; let w = 0;
+    n.addEventListener('click', () => { if (run) { stop(); w = 0; rest(); return; } play(0); }); show(); return { stop() { if (!run) return; stop(); w = 0; const y = near(v); v = y; show(); o.rest(y); }, set(y) { stop(); v = y; show(); } }; }
+  const AIR = { mix, line, grain, YEARS: YEARS.map(y => y[0]), nztm, sheet, index, draw, on(f) { ping = f; } };
   if (typeof module !== 'undefined' && module.exports) module.exports = AIR; else root.AIR = AIR;
 })(typeof self !== 'undefined' ? self : this);

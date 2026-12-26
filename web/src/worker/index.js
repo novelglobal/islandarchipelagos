@@ -1314,6 +1314,7 @@ async function admin(db, env, req, parts) {
     if (typeof b.who !== 'string' || !WHO.test(b.who)) return fail(400, 'who'); await makerPrinted(db, b.who); return json({ ok: true }); }
   if (what === 'links' && !id && req.method === 'GET') { await linkTable(db); const { results } = await db.prepare('SELECT who, k, v, at FROM links ORDER BY at DESC LIMIT 500').all(); return json({ links: results }); }
   if (what === 'pinetum' && !id) return pinetumAdmin(env, req);
+  if (what === 'farm' && !id) return farmAdmin(env, req);
   if (what === 'notes' && !id && req.method === 'GET') { await noteTable(db); const { results } = await db.prepare('SELECT id, card, t, at FROM notes ORDER BY at DESC LIMIT 500').all(); return json({ notes: results }); }
   if (what === 'notes' && id && req.method === 'DELETE') { await noteTable(db); await db.prepare('DELETE FROM notes WHERE id = ?').bind(id).run(); return json({ ok: true }); }
   if (what === 'links' && id && parts[2] && req.method === 'DELETE') { await linkTable(db); await db.prepare('DELETE FROM links WHERE who = ? AND k = ?').bind(id, parts[2]).run(); return json({ ok: true }); }
@@ -1878,10 +1879,13 @@ const pinWay = w => { if (!w || typeof w !== 'object' || Array.isArray(w) || typ
 const pinCx = c => { if (!c || typeof c !== 'object' || Array.isArray(c) || typeof c.id !== 'string' || !/^[a-z0-9]{2,40}$/i.test(c.id)) return null; const o = { id: c.id, at: +c.at || 0, ed: +c.ed || 0, by: typeof c.by === 'string' ? c.by.slice(0, 8) : '' };
   if (c.x) o.x = 1; if (c.la != null || c.lo != null) { if (!pinIn(+c.la, +c.lo)) return null; o.la = +(+c.la).toFixed(7); o.lo = +(+c.lo).toFixed(7); } if (c.k != null && c.k !== '') { const k = +c.k; if (!(k >= 0.3 && k <= 3)) return null; o.k = +k.toFixed(3); }
   const hx = hxU(c.hx, [], 12); if (hx.length) o.hx = hx; return JSON.stringify(o).length > 8000 ? null : o; };
+const pinFeat = f => { if (!f || typeof f !== 'object' || Array.isArray(f) || typeof f.id !== 'string' || !/^[a-z0-9]{2,40}$/i.test(f.id) || !/^(walk|track|fence|drain|pond|weed|gate|seat|hazard|other)$/.test(f.k) || !Array.isArray(f.g) || !f.g.length || f.g.length > 400 || !f.g.every(p => Array.isArray(p) && pinIn(p[0], p[1]))) return null;
+  const o = { id: f.id, k: f.k, n: String(f.n || '').slice(0, 60), note: String(f.note || '').slice(0, 1200), g: f.g.map(p => [+p[0].toFixed(6), +p[1].toFixed(6)]), at: +f.at || 0, ed: +f.ed || 0, by: typeof f.by === 'string' ? f.by.slice(0, 8) : '' }; for (const k of ['s', 'p', 'c', 'dn']) if (f[k]) o[k] = String(f[k]).slice(0, 20);
+  if (Array.isArray(f.pi)) o.pi = f.pi.slice(0, 400).map(x => (typeof x === 'string' ? x.slice(0, 40) : null)); if (f.ss && typeof f.ss === 'object') o.ss = f.ss; o.ph = (Array.isArray(f.ph) ? f.ph : []).filter(p => p && /^[a-z0-9]{4,24}$/.test(p.id)).slice(0, 24).map(p => ({ id: p.id, tag: String(p.tag || '').slice(0, 20) })); return JSON.stringify(o).length > 40000 ? null : o; };
 const waysMerge = (a, b) => { const m = new Map(); for (const w of [...a, ...b]) { if (!w || typeof w.id !== 'string') continue; const h = m.get(w.id); if (!h) { m.set(w.id, w); continue; } const nw = (+w.ed || 0) > (+h.ed || 0) ? w : h, ol = nw === w ? h : w, hx = hxU(nw.hx, ol.hx, 12); m.set(w.id, hx.length ? { ...nw, hx } : nw); } return [...m.values()].slice(0, 2000); };
-const pinIs = j => { const x = j && typeof j === 'object' ? j : {}, ob = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : {}), ar = v => (Array.isArray(v) ? v : []); return { records: ar(x.records), gone: ob(x.gone), st: ob(x.st), ways: ar(x.ways), cx: ar(x.cx), pk: ob(x.pk), back: ob(x.back), at: +x.at || 0 }; };
+const pinIs = j => { const x = j && typeof j === 'object' ? j : {}, ob = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : {}), ar = v => (Array.isArray(v) ? v : []); return { records: ar(x.records), gone: ob(x.gone), st: ob(x.st), ways: ar(x.ways), cx: ar(x.cx), feat: ar(x.feat), pk: ob(x.pk), back: ob(x.back), at: +x.at || 0 }; };
 async function pinRead(env) { let o = await env.MEDIA.get(PRE + 'pinetum/commons.json'); const own = !!o; if (!o && PRE) o = await env.MEDIA.get('pinetum/commons.json'); let j = {}; if (o) { try { j = await o.json(); } catch (e) { j = {}; } } return { o, own, j: pinIs(j) }; }
-const pinOpen = j => ({ at: j.at, st: Object.fromEntries(Object.entries(j.st || {}).filter(([, v]) => v !== 'HIDDEN')), records: (j.records || []).filter(r => (j.st || {})[r.id] !== 'HIDDEN'), gone: j.gone || {}, ways: Array.isArray(j.ways) ? j.ways : [], cx: Array.isArray(j.cx) ? j.cx : [], back: j.back || {} });
+const pinOpen = j => ({ at: j.at, st: Object.fromEntries(Object.entries(j.st || {}).filter(([, v]) => v !== 'HIDDEN')), records: (j.records || []).filter(r => (j.st || {})[r.id] !== 'HIDDEN'), gone: j.gone || {}, ways: Array.isArray(j.ways) ? j.ways : [], cx: Array.isArray(j.cx) ? j.cx : [], feat: (j.feat || []).filter(f => !f.x && (j.st || {})[f.id] !== 'HIDDEN'), back: j.back || {} });
 /* the long memory: once a month the shared record keeps a copy of itself (and on the approval page whenever asked), never changed after */
 const PSNAP = /^\d{4}-\d\d(-\d\d)?$/;
 async function pinSnap(env, j, k, at = 'snap/') { const key = 'pinetum/' + at + k + '.json'; if (await env.MEDIA.head(PRE + key)) return false; await r2Put(env, key, JSON.stringify({ ...j, k }), 'application/json'); return true; }
@@ -1903,7 +1907,7 @@ function pinBack(cur, old, whole, t) { const m = new Map(cur.records.map(r => [r
     const add = k => { const h = new Set((c[k] || []).map(p => p.id)); return (r[k] || []).filter(p => p && p.id && !h.has(p.id)); }, ph = add('ph'), ob = add('ob'); if (ph.length || ob.length) { m.set(r.id, { ...c, ph: [...(c.ph || []), ...ph], ob: [...(c.ob || []), ...ob] }); n++; } else if (k0) n++; }
   if (whole) for (const id of [...m.keys()]) if (!has.has(id)) { m.delete(id); gone[id] = t; delete back[id]; n++; }
   const lay = (now, then, off) => { const h = new Map(now.map(x => [x.id, x])); for (const x of then) { const c = h.get(x.id); if (!c || (whole && JSON.stringify(c) !== JSON.stringify(x))) { h.set(x.id, { ...x, ed: t }); n++; } } if (whole) { const o = new Set(then.map(x => x.id)); for (const x of now) if (!o.has(x.id)) { h.set(x.id, off(x)); n++; } } return [...h.values()]; };
-  return { n, j: { ...cur, records: [...m.values()], gone, back, st, ways: lay(cur.ways, old.ways, x => ({ ...x, x: 1, ed: t })), cx: lay(cur.cx, old.cx, x => ({ id: x.id, at: x.at, ed: t, by: x.by })) } }; }
+  return { n, j: { ...cur, records: [...m.values()], gone, back, st, ways: lay(cur.ways, old.ways, x => ({ ...x, x: 1, ed: t })), cx: lay(cur.cx, old.cx, x => ({ id: x.id, at: x.at, ed: t, by: x.by })), feat: lay(cur.feat, old.feat, x => ({ ...x, x: 1, ed: t })) } }; }
 /* what one address may do to the record in an hour: how much it may add, how many photographs and observations of other people's it may take away, how
    many phones it may be. More than any walk needs; the rest waits on the phone and goes with a later send. Counted under the daily hash, kept an hour */
 const PURSE = { g: 1.5e6, d: 60, i: 20 };
@@ -1913,7 +1917,7 @@ async function pinPurse(db, env, req) { const ip = req.headers.get('cf-connectin
 /* what a phone sent, laid over the record. Nothing is later than now, so no edit can hold a tree for good; a tree stays the phone's that met it, whatever
    a later edit says; and a tree is taken away only by that phone, which proves itself by a word only it and this site know (kept here as its hash) */
 function pinLay(j, n, o, tight) { const { me, kh, t, left, used } = o, T = x => Math.min(+x || 0, t), late = r => (r && (+r.ed > t || (Array.isArray(r.hx) && r.hx.some(e => e && +e.at > t))) ? { ...r, ed: T(r.ed), ...(Array.isArray(r.hx) ? { hx: r.hx.filter(e => e && +e.at <= t) } : {}) } : r);
-  used.d = used.i = used.x = 0; const was = j.records.map(late), kept = new Map(was.map(r => [r.id, r])), PT = { m: null }, part = () => { if (!PT.m) { PT.m = new Map(); for (const r of was) for (const k of ['ph', 'ob']) if (Array.isArray(r[k])) for (const p of r[k]) if (p && p.id) PT.m.set(p.id, [r, p]); } return PT.m; };
+  used.d = used.i = used.x = 0; const was = j.records.map(late), fw = j.feat.map(late), kept = new Map([...was, ...fw].map(r => [r.id, r])), PT = { m: null }, part = () => { if (!PT.m) { PT.m = new Map(); for (const r of [...was, ...fw]) for (const k of ['ph', 'ob']) if (Array.isArray(r[k])) for (const p of r[k]) if (p && p.id) PT.m.set(p.id, [r, p]); } return PT.m; };
   const pk = { ...j.pk }; if (me && kh && !pk[me] && left.i > 0) { pk[me] = kh; used.i = 1; } const mine = !!me && (!pk[me] || pk[me] === kh);
   const g = {}, G = {}; for (const k in j.gone) G[k] = T(j.gone[k]);
   if (n.gone && typeof n.gone === 'object') for (const k in n.gone) { const at = T(n.gone[k]); if (k.length > 40 || !(at > (G[k] || 0)) || at <= (j.back[k] || 0) || (j.back[k] && +n.gone[k] > t + 300e3)) continue; const r = kept.get(k), p = r ? null : part().get(k); if (!r && !p) continue;
@@ -1923,8 +1927,9 @@ function pinLay(j, n, o, tight) { const { me, kh, t, left, used } = o, T = x => 
   const core = r => JSON.stringify(Object.keys(r).filter(k => !/^(ed|at|by|hx|ph|ob|gx)$/.test(k)).sort().map(k => [k, r[k]]));
   const recs = []; for (const x of n.records) { const r0 = pinTree(x); if (!r0) continue; const h = kept.get(r0.id); let r = late(r0); if (h) { if (h.by && r.by !== h.by) r = { ...r, by: h.by }; /* a phone whose clock is ahead sends the same tree again: not an edit */ if (+r0.ed > t && core(h) === core(r)) r.ed = h.ed; } if (fits(r, h)) recs.push(r); }
   const lay = (now, sent, max, ok) => { const a = now.map(late), h = new Map(a.map(x => [x.id, x])); return waysMerge(a, (Array.isArray(sent) ? sent.slice(0, max) : []).map(ok).filter(x => x && fits(x, h.get(x.id))).map(late)).slice(0, max); };
-  const mm = keepMerge({ records: was, gone: G }, { records: recs, gone: g });
-  return { records: mm.records, gone: mm.gone, st: j.st, ways: lay(j.ways, n.ways, 2000, pinWay), cx: lay(j.cx, n.cx, 4000, pinCx), pk, back: j.back }; }
+  const fs = (Array.isArray(n.feat) ? n.feat.slice(0, 2000) : []).map(pinFeat).filter(Boolean).map(late).map(f => (kept.get(f.id) && kept.get(f.id).by ? { ...f, by: kept.get(f.id).by } : f)).filter(f => fits(f, kept.get(f.id)));
+  const mm = keepMerge({ records: was, feat: fw, gone: G }, { records: recs, feat: fs, gone: g });
+  return { records: mm.records, feat: mm.feat.slice(0, 2000), gone: mm.gone, st: j.st, ways: lay(j.ways, n.ways, 2000, x => { const v = pinWay(x), h = v && j.ways.find(q => q.id === v.id); if (h && h.by) { if (v.x && !h.x && !(mine && h.by === me)) return null; v.by = h.by; } return v; }), cx: lay(j.cx, n.cx, 4000, pinCx), pk, back: j.back }; }
 async function pinetumApi(db, env, req, name) { const m = req.method; if (!env.MEDIA) return fail(503, 'no store');
   if (!name && m === 'GET') { const { o, j } = await pinRead(env); if (o && req.headers.get('if-none-match') === o.httpEtag) return new Response(null, { status: 304, headers: { etag: o.httpEtag, 'cache-control': 'no-store' } });
     return new Response(JSON.stringify(pinOpen(j)), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...(o ? { etag: o.httpEtag } : {}) } }); }
@@ -1959,6 +1964,16 @@ async function pinetumAdmin(env, req) { if (!env.MEDIA) return fail(503, 'no sto
     const { j } = await pinRead(env); await pinBefore(env, j, new Date().toISOString().replace(/T(..):(..):(..).*/, '-$1$2$3')); let k = 0; const w = await pinWrite(env, cur => { const r = pinBack(cur, old, !!b.whole, now()); k = r.n; return k ? r.j : null; }); return typeof w === 'string' ? fail(409, w) : json({ ok: true, n: k }); }
   if (!b || typeof b.id !== 'string' || (b.s && !PIN.st.test(b.s))) return fail(400, 'mark');
   const w = await pinWrite(env, j => { if (b.s) j.st[b.id] = b.s; else delete j.st[b.id]; return j; }); return typeof w === 'string' ? fail(409, w) : json({ ok: true }); }
+/* THE FARM, OPEN: names, shapes and places only, made here from what the farm's KEY keeps. A field not named here never leaves */
+const FKIND = /^(pad|gate|trough|tank|pump|bridge|yard|roof|pond|track|pipe|drain|line|trap|place|road|stream|area|tree|site|plot)$/, FSTR = { c: 12, nm: 60, u: 12, col: 9, sp: 80, tag: 24, from: 60, ap: 80 };
+function farmOpen(S, hide) { const o = {}; for (const [id, v] of Object.entries(S.o || {})) { if (!v || !FKIND.test(v.k) || hide[id]) continue; const w = { id, k: v.k, ed: +v.ed || 0 }; if (v.x) { w.x = 1; o[id] = w; continue; } for (const f in FSTR) if (typeof v[f] === 'string' && v[f]) w[f] = v[f].slice(0, FSTR[f]); for (const f of ['h', 'r', 'par']) if (Number.isFinite(v[f])) w[f] = v[f];
+  for (const f of ['p', 'at']) if (Array.isArray(v[f]) && v[f].length <= 4000 && v[f].every(Number.isFinite)) w[f] = v[f]; o[id] = w; } return { v: 1, nm: String((S.set || {}).nm || '').slice(0, 60), o }; }
+const farmWhich = async env => { const o = await env.MEDIA.get(PRE + 'farm/which.json'); let j = null; try { j = o ? await o.json() : null; } catch (e) { j = null; } return j && KEEPS.key.test(j.key || '') ? { key: j.key, hide: j.hide || {} } : null; };
+const farmPub = (env, S, w) => r2Put(env, 'farm/open.json', JSON.stringify(farmOpen(S, w.hide)), 'application/json');
+async function farmApi(env, req) { if (req.method !== 'GET') return fail(405, 'method'); if (!env.MEDIA) return fail(503, 'no store'); const o = await r2Get(env, 'farm/open.json'), h = { 'content-type': 'application/json', 'cache-control': 'no-store', ...(o ? { etag: o.httpEtag } : {}) }; if (o && req.headers.get('if-none-match') === o.httpEtag) return new Response(null, { status: 304, headers: h }); return new Response(o ? o.body : '{"v":1,"nm":"","o":{}}', { headers: h }); }
+async function farmAdmin(env, req) { if (!env.MEDIA) return fail(503, 'no store'); const w = await farmWhich(env); if (req.method === 'GET') { const o = await r2Get(env, 'farm/open.json'); return json({ key: w ? w.key.slice(0, 5) : '', hide: w ? w.hide : {}, open: o ? await o.json() : null }); }
+  const b = await body(req); let n = w; if (b && b.key === '') { for (const k of ['farm/which.json', 'farm/open.json']) await env.MEDIA.delete(PRE + k); return json({ ok: true }); } if (b && typeof b.key === 'string') { if (!KEEPS.key.test(b.key)) return fail(400, 'key'); n = { key: b.key, hide: w && w.key === b.key ? w.hide : {} }; } else if (b && typeof b.hide === 'string' && w) { n = { ...w, hide: { ...w.hide } }; if (b.on) n.hide[b.hide.slice(0, 60)] = 1; else delete n.hide[b.hide]; } else return fail(400, 'farm');
+  await r2Put(env, 'farm/which.json', JSON.stringify(n), 'application/json'); const f = await env.MEDIA.get(`${PRE}keep/${n.key}/farm.json`); let S = {}; try { S = f ? await f.json() : {}; } catch (e) { S = {}; } await farmPub(env, S, n); return json({ ok: true }); }
 const farmMerge = (a, b) => FARM.merge(a, b);
 async function keepApi(db, env, req, key, name) { const m = req.method;
   if (!KEEPS.key.test(key || '')) return fail(404, 'not found'); if (!env.MEDIA) return fail(503, 'no store'); const base = `${PRE}keep/${key}/`;
@@ -1986,7 +2001,8 @@ async function keepApi(db, env, req, key, name) { const m = req.method;
       for (let i = 0; i < 6; i++) { const { o: cur, own } = await got(name); let old = {}; if (cur) { const raw = await cur.text(); try { old = JSON.parse(raw); if (!ob(old)) throw 0; } catch (e) { old = {}; await env.MEDIA.put(base + 'aside-' + Date.now() + '.json', raw); /* one that cannot be read is put aside whole, never written over */ } }
         const out = JSON.stringify(farm ? farmMerge(old, j) : keepMerge(old, j)); if (out.length > KEEPS.json) return fail(400, 'size');
         const done = await env.MEDIA.put(base + name, out, { httpMetadata: { contentType: 'application/json' }, ...(own ? { onlyIf: { etagMatches: cur.etag } } : {}) });
-        if (done) return new Response(out, { headers: { 'content-type': 'application/json', 'cache-control': 'private, no-store', etag: done.httpEtag } }); }
+        let pub = 0; if (done && farm) try { const w = await farmWhich(env); if (w && w.key === key) { await farmPub(env, JSON.parse(out), w); pub = 1; } } catch (e) { /* the phone asks again */ }
+        if (done) return new Response(out, { headers: { 'content-type': 'application/json', 'cache-control': 'private, no-store', etag: done.httpEtag, ...(pub ? { 'x-farm': '1' } : {}) } }); }
       return fail(409, 'busy'); }
     if (b[0] !== 0xFF || b[1] !== 0xD8) return fail(400, 'jpeg');
     await env.MEDIA.put(base + name, b, { httpMetadata: { contentType: isJ ? 'application/json' : 'image/jpeg' } }); return json({ ok: true }); }
@@ -2609,6 +2625,7 @@ async function api(req, env, url, ctx) {
   if (p[0] === 'notes.csv' && !p[1] && m === 'GET') return notesFeed(db, env, url);
   if (p[0] === 'keep' && p[1] && !p[3]) return keepApi(db, env, req, p[1], p[2]);
   if (p[0] === 'pinetum' && !p[2]) return pinetumApi(db, env, req, p[1]);
+  if (p[0] === 'farm' && !p[1]) return farmApi(env, req);
   if (p[0] === 'places' && !p[1] && m === 'GET') return listPlaces(db);
   if (p[0] === 'places' && !p[1] && m === 'POST') return suggestPlace(db, env, req);
   if (p[0] === 'posts' && !p[1] && m === 'GET') return listPosts(db);

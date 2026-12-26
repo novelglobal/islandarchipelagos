@@ -409,7 +409,11 @@
   "CHANGES",
   "RECORDS",
   "FARM",
-  "LINZ AERIAL 1984–2026 CC BY 4.0"
+  "LINZ AERIAL 1984–2026 CC BY 4.0",
+  "YEAR",
+  "LESS",
+  "LAYERS",
+  "MORE"
  ],
  "WILD AXIS": [
   "MAKE YOURS",
@@ -865,6 +869,13 @@
   "RAIN MM",
   "TITLE",
   "SURVEY",
-  "STATUS"
+  "STATUS",
+  "ADMIN KEY",
+  "WRONG KEY",
+  "YEAR",
+  "SHARED",
+  "NOT YET SHARED",
+  "ON",
+  "OFF"
  ]
 }
