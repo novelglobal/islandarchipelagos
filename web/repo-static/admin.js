@@ -179,7 +179,7 @@
   }
   async function talk() {
     const j = await (await api('talk')).json(), all = j.talk || [], secs = [...new Set(all.map(t => t.sec))].sort(), list = talkSec ? all.filter(t => t.sec === talkSec) : all;
-    const pick = el('select', { onchange: e => { talkSec = e.target.value; talk().catch(() => {}); } }, el('option', { value: '', text: 'EVERY TALK' }), ...secs.map(sc => { const o = el('option', { value: sc, text: (sc.startsWith('p.') ? 'POSTER ' + sc.slice(2) : sc).toUpperCase() }); o.selected = sc === talkSec; return o; }));
+    const pick = el('select', { onchange: e => { talkSec = e.target.value; show('talk'); } }, el('option', { value: '', text: 'EVERY TALK' }), ...secs.map(sc => { const o = el('option', { value: sc, text: (sc.startsWith('p.') ? 'POSTER ' + sc.slice(2) : sc).toUpperCase() }); o.selected = sc === talkSec; return o; }));
     const row = t => el('li', { class: 'said' + (t.hidden ? ' soft' : '') }, el('div', { class: 'note', text: [(t.sec.startsWith('p.') ? 'POSTER ' + t.sec.slice(2) : t.sec).toUpperCase(), t.who, kinName(t.kin).toUpperCase(), when(t.at), t.hidden ? 'HIDDEN' : ''].filter(Boolean).join(' · ') }), el('p', { text: (t.k === 'swap' ? '⇄ ' : t.k === 'share' ? '↗ ' : '') + (t.re ? '↳ ' : '') + t.text }),
       el('div', { class: 'acts' }, el('button', { type: 'button', text: t.hidden ? 'SHOW' : 'HIDE', onclick: async () => { await api('talk/' + t.id, { method: 'POST', body: JSON.stringify({ action: t.hidden ? 'show' : 'hide' }) }); show('talk'); } }),
         el('button', { type: 'button', class: 'no', text: 'DELETE', onclick: async () => { if (!confirm('Delete this for good?')) return; await api('talk/' + t.id, { method: 'POST', body: JSON.stringify({ action: 'delete' }) }); show('talk'); } })));
@@ -444,8 +444,8 @@
       /* how it is, at a glance: each part ✓ or ✗, and the last slip sent here with what became of it */
       (() => { let L = null; try { L = p.last ? JSON.parse(p.last) : null; } catch (e) { /* none */ } const ok = b => b ? '✓' : '✗';
         const pi = `${ok(fresh(p.seen))} PI ${p.seen ? 'HEARD ' + when(p.seen) : 'NEVER HEARD'}`;
-        const scr = p.touch ? `${ok(fresh(p.touch_seen))} SCREEN ${p.touch_seen ? 'ASKED ' + when(p.touch_seen) : 'NEVER ASKED (its three lines, or its site?)'}` : '· NO SCREEN';
-        const mesh = MESH_ON ? `  ·  ${p.mesh ? '✓ MESH ON' : '· MESH OFF'}` : '';
+        const scr = p.touch ? `${ok(fresh(p.touch_seen))} SCREEN ${p.touch_seen ? 'ASKED ' + when(p.touch_seen) : 'NEVER ASKED (its three lines, or its site?)'}` : 'NO SCREEN';
+        const mesh = MESH_ON ? `  ·  ${p.mesh ? '✓ MESH ON' : 'MESH OFF'}` : '';
         const last = L ? `LAST SLIP ${L.code || ''} ${String(L.status).toUpperCase()} ${when(L.at)}${L.paper ? '' : ' (RADIO ONLY)'}${L.mesh ? ' · WITH A MESH LINE' : ''}${L.error ? ' · ' + L.error : ''}` : '✗ NO SLIP HAS BEEN SENT TO THIS PRINTER';
         const hint = !L ? 'Pieces go to the printer chosen on the site; make one on this site and print it here.' : L.status === 'held' ? (p.touch ? 'Waiting for a press on the touch screen.' : 'Waiting for approval below.') : L.status === 'queued' ? (fresh(p.seen) ? 'The Pi will take it in a moment.' : 'Waiting for the Pi to ask.') : L.status === 'failed' ? 'The Pi could not print it: see the error (printd answered 500 means the printer is off or unplugged).' : '';
         let R = null; try { R = p.refused ? JSON.parse(p.refused) : null; } catch (e) { /* none */ } const ref = R && (!L || R.at > L.at) ? `  ·  ✗ LAST SEND REFUSED ${when(R.at)}: ${R.why}` : '';
@@ -1599,7 +1599,7 @@
   const NAV = [
     ['today', 'TODAY', 'What wants a look, and how it is going', [P('overview', 'STATUS', overview, null, 'overview free allowance visits snapshot units activity'), P('use', 'USE', use, null, 'journey counted insights')]],
     ['inbox', 'INBOX', 'What was sent, said and suggested', [P('waiting', 'WAITING', () => stories('waiting'), 'waiting', 'approve show refuse drafts posters'), P('shown', 'SHOWN', () => stories('shown')), P('refused', 'REFUSED', () => stories('refused')), P('deleted', 'ARCHIVE', () => stories('deleted'), null, 'bring back deleted'),
-      P('places', 'PLACES', places, 'places', 'suggested add a place'), P('talk', 'TALK', talk), P('makers', 'MAKERS', makers, null, 'codes kin')]],
+      P('places', 'PLACES', places, 'places', 'suggested add a place'), P('talk', 'TALK', [talk, [site, ['NOTES']]], null, 'notes feedback hide delete'), P('makers', 'MAKERS', makers, null, 'codes kin')]],
     ['access', 'ACCESS', 'Who sees what, and who can print and join', [P('showing', 'SHOWING', [made, [site, ['SENT WITHOUT A PRINT', 'MAKING']], [stations, ['THE EXAMPLE · ITS POSTER AND BOARD 00']]], null, 'who sees what people make everyone approval sent without a print straight sandbox maker links example board 00'),
       P('opening', 'OPENING', [[site, ['WHO CAN PRINT']], [printers, ['OPEN JOINING', 'CODES']]], null, 'all open free printing pass codes length ghosts joining mesh access wipe code words presence')]],
     ['islands', 'ISLANDS', 'Printers, pop-ups and the finder', [P('printers', 'PRINTERS', [[printers, ['PAIR AN ISLAND']]], null, 'pair an island slip token test print photo test passes turn off keeper gang', 1),
@@ -1626,7 +1626,7 @@
     site: '<rect x="3" y="3" width="8" height="8"/><rect x="13" y="3" width="8" height="8"/><rect x="3" y="13" width="8" height="8"/><rect x="13" y="13" width="8" height="8"/>', projects: '<path d="M4 6h12v14H4z"/><path d="M8 3h12v14"/>', keep: '<path d="M3 7h18v4H3z"/><path d="M5 11v9h14v-9M10 15h4"/>' };
   /* a line on what each page is for, under its heading */
   const ABOUT = { overview: 'What is waiting for you, and the jobs you do most.', use: 'How far visitors get, step by step. Counts only, never who.',
-    waiting: 'What people sent. Show it, or refuse it and it stays here unseen.', shown: 'On the map and the board. Star a piece to hold it up first.', refused: 'Kept here with their photographs, and never shown.', deleted: 'Archived or reset, and kept for a year. Bring a piece back to waiting, or delete it for good.', places: 'Places visitors suggest, and the ones you have added to the map.', talk: 'Everything said on the site. Hide a line, or delete it.', makers: 'Everyone who has made something, by their code. Press one to see what they sent.',
+    waiting: 'What people sent. Show it, or refuse it and it stays here unseen.', shown: 'On the map and the board. Star a piece to hold it up first.', refused: 'Kept here with their photographs, and never shown.', deleted: 'Archived or reset, and kept for a year. Bring a piece back to waiting, or delete it for good.', places: 'Places visitors suggest, and the ones you have added to the map.', talk: 'What people say on the site, and the feedback they send from a card.', makers: 'Everyone who has made something, by their code. Press one to see what they sent.',
     showing: 'Who can see what people make.', opening: 'Who can print, who can start an island, and what makes a code real.',
     printers: 'Pair an island, then test, rename or turn off each printer.', builds: 'What the keeper of an island can change from their own home.', touch: 'The small screen beside a printer.', slip: 'What a printer prints when it joins a Wi-Fi.', popups: 'A page for one place and one weekend, with its own link, QR and desk.', finder: 'Where each island is, for people sent to find one at novel.global/islands.',
     quality: 'How dark, sharp and grey every print is.', tune: 'Lighter or darker prints, and test slips to compare.', styles: 'The looks a visitor can choose for a receipt.', timing: 'How long one person waits between prints.',
@@ -1668,7 +1668,7 @@
   const OPENED = {};
   function fold(id) { const ss = [...main.querySelectorAll(':scope > section.ed, :scope > section.printer')]; if (ss.length < 5 || id === 'printers') return; const was = OPENED[id] || (OPENED[id] = new Set());
     ss.forEach(x => { const h = x.querySelector(':scope > h3'); if (!h) return; const t = h.textContent.trim(), n = h.nextElementSibling; x.classList.add('fold'); if (n && n.matches('.hint, .note')) n.classList.add('tease');
-      const k = el('button', { type: 'button', class: 'fk', 'aria-label': t }); h.append(k); const set = on => { x.classList.toggle('open', on); k.setAttribute('aria-expanded', on ? 'true' : 'false'); }; set(was.has(t));
+      const k = el('button', { type: 'button', class: 'fk', 'aria-label': 'Show or hide' }); h.append(k); const set = on => { x.classList.toggle('open', on); k.setAttribute('aria-expanded', on ? 'true' : 'false'); }; set(was.has(t));
       x._fold = on => { set(on); was[on ? 'add' : 'delete'](t); if (on) x.querySelectorAll('textarea').forEach(grow); };
       x.addEventListener('click', e => { if (x.classList.contains('open') ? !h.contains(e.target) || onSec(e, h) : e.target.closest('h3') === h && onSec(e, h)) return; e.stopPropagation(); x._fold(!x.classList.contains('open')); }); }); }
   /* the § beside a heading is the manual's */

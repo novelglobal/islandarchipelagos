@@ -352,6 +352,8 @@
   button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
   .seg { display: inline-flex; } .seg button { border-radius: 0; } .seg button:first-child { border-radius: 5px 0 0 5px; } .seg button:last-child { border-radius: 0 5px 5px 0; margin-left: -1px; }
   .tools .no { margin-left: auto; }
+  .printer .acts input, .printer .acts select, .ed .acts select, .tools input:not([type=file]), .tools select { padding: 7px 9px; border: 1px solid #A7B1BF; border-radius: 5px; background: #fff; color: var(--ink); font: 500 13px var(--sans); max-width: 100%; }
+  .ed .acts select, .ed .acts input[type=text] { width: auto; }
   /* TODAY */
   .start { display: grid; gap: 14px; margin: 0 0 22px; }
   .wants { display: flex; flex-wrap: wrap; gap: 10px; } .wants p { margin: 0; padding: 14px 16px; width: 100%; background: var(--sheet); border-radius: 10px; border: 1px solid var(--line); font: 500 14px var(--sans); }
