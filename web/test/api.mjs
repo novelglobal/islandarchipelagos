@@ -42,6 +42,8 @@ const call = async (p, { method = 'GET', body, key, token, origin = O, raw, ip, 
 };
 const SIG = Buffer.from(JSON.stringify({ c: 'DA-7K2Q', t: 'hs0d7', p: [-37.77, 144.96, 'bird', 'Noisy Miner', 'Manorina melanocephala', 'BRUNSWICK', 0], l: ['A line', '', '', ''], k: [], e: [] })).toString('base64url');
 const JPEG_B = Buffer.from([0xFF, 0xD8, 0xFF, 0xE0, 0, 16, 74, 70, 73, 70, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0, 0xFF, 0xD9]), JPEG = 'data:image/jpeg;base64,' + JPEG_B.toString('base64');
+/* a print's bytes: started, what is given, fed and cut */
+const SLIP = (...p) => Buffer.concat([Buffer.from([0x1B, 0x40]), ...p.map(x => Buffer.from(x)), Buffer.from([0x1B, 0x64, 4, 0x1D, 0x56, 0x42, 0])]);
 const story = (code, extra = {}) => ({ kind: 'story', code, body: SIG, lat: -37.77, lng: 144.96, ...extra });
 
 try {
@@ -778,7 +780,7 @@ try {
     const pl = await call('/api/plays'); check('as built, the cards people make are in the nine for everyone only when starred here (each still opens by its own code)', (pl.json.plays || []).every(x => x.first || x.star), JSON.stringify((pl.json.plays || []).map(x => [x.c, !!x.star])));
     await call('/api/admin/settings', { method: 'POST', key: KEY, body: { madeShow: true } }); }
   /* a pop-up is private until its place says otherwise: the print waits for the printer and nothing else is written; its place looks after it at its desk */
-  { const K = 'abcdefghjkmn', DK = 'deskdeskdeskdesk22', raster = Buffer.alloc(600, 1).toString('base64');
+  { const K = 'abcdefghjkmn', DK = 'deskdeskdeskdesk22', raster = SLIP([0x1D, 0x76, 0x30, 0, 8, 0, 64, 0], Buffer.alloc(512, 1)).toString('base64');
     await call('/api/admin/settings', { method: 'POST', key: KEY, body: { pops: JSON.stringify({ pops: [{ id: 'cafe', name: 'Cafe', on: true, key: K, desk: DK, to: 'novelglobal' }], tpl: [] }) } });
     const before = (await call('/api/admin/stories?status=waiting', { key: KEY })).json.stories.length;
     const send = extra => call('/api/stories', { method: 'POST', body: { kind: 'record', code: 'DA-P0P1', body: JSON.stringify({ type: 'stack', stack: 'cafe' }), lat: -37.78, lng: 144.97, dest: 'novelglobal', escpos: raster, from: 'pop', stage: 'stack', pop: K, popId: 'cafe', ...extra } });
@@ -896,6 +898,26 @@ try {
       ob.map(o => o.id).sort().join() === 'o1,o2' && b.json.records.some(r => r.id === 'q2') && !b.json.records.some(r => r.id === 'q3') && !c.json.records.some(r => r.id === 'q2') && !('gx' in b.json.records[0]) && v.status === 200 && bad.status === 400 && g1.json.st.q1 === 'VERIFIED' &&
       !g2.json.records.some(r => r.id === 'q1') && ad.json.records.some(r => r.id === 'q1') && ad.json.st.q1 === 'HIDDEN' && [401, 429].includes(anon.status) && cp.status === 200 && cg.json.items[0].l === 'Pinus pinea' && pj.status === 400,
       JSON.stringify({ ob, b: b.json.records.map(r => r.id), c: c.json.records.map(r => r.id), v: v.status, bad: bad.status, st: g1.json.st, g2: g2.json.records.length, anon: anon.status, cp: cp.status, pj: pj.status })); }
+  /* the pinetum held safe: a phone's four letters are shown to all, so once it has sent its own word only that word takes its trees away; an edit from the
+     future holds nothing; one address cannot fill the record; what is taken away can be put back, for every phone, and the record stood as it was */
+  { const put = (d, ip) => call('/api/pinetum', { method: 'PUT', ip, raw: JSON.stringify(d) }), adm = body => call('/api/admin/pinetum', { method: 'POST', key: KEY, body }), T = (id, x = {}) => ({ id, by: 'eeee', l: 'Real ' + id, lat: -39.878, lon: 175.965, ed: 100, ...x });
+    const A = 'a'.repeat(26), B = 'b'.repeat(26), of = (r, id) => (r.json.records || []).find(x => x.id === id), far = 9e15;
+    const p0 = await put({ me: 'eeee', key: A, records: [T('s1'), T('s2', { ph: [{ id: 'ph1' }] }), T('s3')] }, '10.9.6.1');
+    const f1 = await put({ me: 'eeee', key: B, records: [], gone: { s1: far } }, '10.9.6.2'), f2 = await put({ me: 'eeee', records: [], gone: { s1: far } }, '10.9.6.2'), f3 = await put({ me: 'ffff', key: B, records: [T('s1', { by: 'ffff', ed: 200 })], gone: {} }, '10.9.6.2'), f4 = await put({ me: 'ffff', key: B, records: [], gone: { s1: far } }, '10.9.6.2');
+    check('PINETUM: a stranger quoting a phone\'s letters, or putting their own on its tree, takes nothing away; the word is never told', !!of(p0, 's1') && [f1, f2, f3, f4].every(r => of(r, 's1')) && of(f3, 's1').by === 'eeee' && !/"pk"/.test(JSON.stringify([f1.json, (await call('/api/pinetum')).json, (await call('/api/admin/pinetum', { key: KEY })).json])), JSON.stringify([f1, f2, f3, f4].map(r => of(r, 's1'))));
+    const v = await put({ me: 'ffff', key: B, records: [T('s3', { l: 'HELD', ed: far })] }, '10.9.6.2'), v2 = await put({ me: 'eeee', key: A, records: [T('s3', { l: 'Mine again', ed: Date.now() + 40 })] }, '10.9.6.1'), v3 = await put({ me: 'ffff', key: B, records: [T('s3', { l: 'Mine again', ed: far })] }, '10.9.6.2');
+    check('PINETUM: an edit from the future counts as now, so the next edit wins', of(v, 's3').ed <= Date.now() && of(v2, 's3').l === 'Mine again' && of(v3, 's3').ed <= Date.now(), JSON.stringify([of(v, 's3'), of(v2, 's3'), of(v3, 's3')]));
+    const big = 'x'.repeat(39000); let k = 0; for (let n = 0; n < 6; n++) await put({ me: 'gggg', records: Array.from({ length: 50 }, () => T('v' + k++, { by: 'gggg', note: big })) }, '10.9.6.3');
+    const full = await call('/api/admin/pinetum', { key: KEY }), ok = await put({ me: 'eeee', key: A, records: [T('s4', { note: 'y'.repeat(20000) })] }, '10.9.6.1');
+    check('PINETUM: one address may add only so much in an hour, and everyone else still can', full.json.size < 3e6 && full.json.size > 1e6 && full.json.max === 8 * 1024 * 1024 && ok.status === 200 && !!of(ok, 's4'), JSON.stringify([full.json.size, ok.status]));
+    const m0 = (await call('/api/pinetum/snaps')).json.snaps[0].k; await adm({ back: m0 });   /* putting a copy back keeps the record as it stands first */
+    const g = await put({ me: 'eeee', key: A, records: [T('s2', { ed: 300, ph: [] })], gone: { s1: Date.now(), ph1: Date.now() } }, '10.9.6.1'), ad = (await call('/api/admin/pinetum', { key: KEY })).json, bk = (ad.before || []).map(x => x.k).pop(), hid = await call('/api/pinetum/before/' + bk + '.json');
+    const pub = await adm({ back: bk, before: true }), g2 = await call('/api/pinetum'), again = await put({ me: 'eeee', key: A, records: [], gone: { s1: g.json.gone.s1, ph1: g.json.gone.ph1 } }, '10.9.6.1');
+    check('PINETUM: what a phone takes away is kept as it stood, seen only on the approval page; PUT BACK returns the tree and the photograph, and a phone that remembers them gone does not take them again',
+      !of(g, 's1') && !(of(g, 's2').ph || []).length && !!bk && hid.status === 404 && pub.status === 200 && pub.json.n >= 2 && of(g2, 's1') && of(g2, 's2').ph.length === 1 && g2.json.back.s1 > 0 && of(again, 's1') && of(again, 's2').ph.length === 1, JSON.stringify({ g: g.json.gone, bk, hid: hid.status, n: pub.json, again: !!of(again, 's1') }));
+    const g3 = await put({ me: 'eeee', key: A, records: [], gone: { s4: Date.now() + 1 } }, '10.9.6.1'), wh = await adm({ back: bk, before: true, whole: true }), g4 = await call('/api/pinetum'), nob = await adm({ back: '1999-01', whole: true }), late = await put({ me: 'hhhh', records: [T('s9', { by: 'hhhh' })] }, '10.9.6.4'), wh2 = await adm({ back: bk, before: true, whole: true }), g5 = await call('/api/pinetum'), re = await put({ me: 'hhhh', records: [T('s9', { by: 'hhhh' })] }, '10.9.6.4');
+    check('PINETUM: AS IT WAS stands the whole record as the copy has it: a tree met since goes, for the phones holding it too; no such copy, nothing done',
+      wh.status === 200 && nob.status === 404 && !!of(late, 's9') && !of(g5, 's9') && !of(re, 's9') && !!of(g5, 's1') && wh2.json.n >= 1, JSON.stringify({ g3: g3.status, wh: wh.json, n4: g4.json.records.length, nob: nob.status, wh2: wh2.json, re: !!of(re, 's9') })); }
   /* the ways (road, tracks, paths) shared and shaped by anyone: the later edit wins, both histories kept, a way outside the pinetum or too big refused;
      a tree's history from two phones joined; a copy of the record kept each month and on asking, read by all, never changed */
   { const put = (d, ip) => call('/api/pinetum', { method: 'PUT', ip, raw: JSON.stringify(d) }), g = [[-39.8790, 175.9650], [-39.8795, 175.9660]];
@@ -960,10 +982,20 @@ try {
     check('a new manual takes the old one\'s place whole (its files gone with it); REMOVE leaves none; LOCK takes the cookie away',
       d2.n === 1 && /<title>Two/.test(two) && gone.status === 404 && drop.status === 200 && after.status === 404 && m2.on === false && /^ng_man=; Path=\/admin\/manual; Max-Age=0/.test(out.headers.get('set-cookie') || ''),
       JSON.stringify([d2, gone.status, drop.status, after.status, m2.on, out.status])); }
+  /* a phone's bytes reach a printer only if they are a print and nothing else: every kept print of the site's own engine goes, and a QR slip, and a picture
+     whose own dots look like a setting; a setting stored, a picture stored in the printer, a command not known, or paper by the kilometre does not */
+  { const send = (code, b, extra = {}) => call('/api/stories', { method: 'POST', body: story(code, { kind: 'record', body: JSON.stringify(WISH), dest: 'elsie', escpos: b.toString('base64'), ...extra }) });
+    const eng = path.join(ROOT, '..', 'spec', 'fixtures', 'engine'), own = fs.existsSync(eng) ? ['greys.bin', 'dots.bin', 'art.bin'].map(f => fs.readFileSync(path.join(eng, f))) : [];
+    const set = [0x1D, 0x28, 0x45, 3, 0, 1, 0x49, 0x4E], looks = Buffer.alloc(512); for (let i = 0; i + 8 <= 512; i += 8) looks.set(set, i);
+    const qr = [0x1B, 0x74, 0, 0x1D, 0x28, 0x6B, 4, 0, 0x31, 0x41, 0x32, 0, 0x1D, 0x28, 0x6B, 3, 0, 0x31, 0x43, 6, 0x1D, 0x28, 0x6B, 5, 0, 0x31, 0x50, 0x30, 65, 66, 0x1D, 0x28, 0x6B, 3, 0, 0x31, 0x51, 0x30];
+    const yes = [], no = []; let i = 0; for (const b of [...own, SLIP([0x1D, 0x76, 0x30, 0, 8, 0, 64, 0], looks), SLIP(qr)]) yes.push((await send('DA-W' + i++ + 'KA', b)).status);
+    for (const [b, x] of [[SLIP(set)], [SLIP(set), { stage: 'stack' }], [SLIP([0x1C, 0x71, 1, 1, 0, 1, 0], Buffer.alloc(8))], [SLIP([0x1D, 0x28, 0x4C, 2, 0, 0x30, 0x43])], [SLIP([0x10, 0x14, 1, 0, 5])], [SLIP([0x1D, 0x76, 0x30, 0, 8, 0, 64, 0], Buffer.alloc(20))], [SLIP(Buffer.alloc(9000, 10))], [Buffer.from(set)]]) no.push((await send('DA-W' + i++ + 'KA', b, x)).status);
+    check('a print and nothing else reaches a printer: the engine\'s own prints, a QR code and a picture that only looks like a setting go; settings, stored pictures, unknown commands, a cut-short picture and paper by the kilometre are refused, a stack\'s too',
+      own.length === 3 && yes.every(x => x === 201) && no.every(x => x === 400), JSON.stringify({ yes, no })); }
   let last = 0; for (let i = 0; i < 21; i++) last = (await call('/api/stories', { method: 'POST', body: story('DA-2' + 'ABCDEFGHJKMNPQRSTVWXY'[i] + 'QR') })).status;
   check('a visitor sending too many in ten minutes is asked to wait', last === 429, String(last));
   /* last of all, the fresh start: every maker, code, print, pass, like and gang gone, phones told to let go; printers, pop-ups, islands, posts, places and settings stay */
-  { const ex0 = (await call('/api/admin/export', { key: KEY })).json, ep0 = (await call('/api/settings')).json.epoch, pr0 = (ex0.printers || []).filter(p => p.paired).length, set0 = Object.keys(ex0.settings || {}).length;
+  let EX = null; { const ex0 = EX = (await call('/api/admin/export', { key: KEY })).json, ep0 = (await call('/api/settings')).json.epoch, pr0 = (ex0.printers || []).filter(p => p.paired).length, set0 = Object.keys(ex0.settings || {}).length;
     const lk0 = ((await call('/api/admin/links', { key: KEY })).json.links || []).length;
     const fr = await call('/api/admin/reset', { method: 'POST', key: KEY, body: { fresh: true } }), ex1 = (await call('/api/admin/export', { key: KEY })).json, ep1 = (await call('/api/settings')).json.epoch;
     const lk1 = ((await call('/api/admin/links', { key: KEY })).json.links || []).length, pl1 = (await call('/api/plays?o=fresh&n=9&off=0')).json, is1 = (await call('/api/isles')).json;
@@ -971,6 +1003,15 @@ try {
     check('a fresh start wipes every maker, code, print, talk, link and play, and tells every phone to let go; the printers, islands, species met and settings stay',
       fr.status === 200 && (ex0.makers || []).length > 0 && (ex0.stories || []).length > 0 && Object.values(left).every(n => n === 0) && (ex1.species || []).length === (ex0.species || []).length && ep1 && ep1 !== ep0 && (ex1.printers || []).filter(p => p.paired).length === pr0 && Object.keys(ex1.settings || {}).length >= set0 && Array.isArray(is1.isles) && is1.isles.length === pr0,
       JSON.stringify({ status: fr.status, body: fr.json, before: { makers: (ex0.makers || []).length, stories: (ex0.stories || []).length, links: lk0 }, left, ep0, ep1 })); }
+  /* the backup brought back after all of it is gone: every table as it was, a code with its printed proof, its home, animal and stamps, and a month from today
+     however old the backup; a code already back is given only what it has none of; the pinetum's record too */
+  { const had = EX, t0 = Date.now(), old = { ...had, makers: had.makers.map(m => ({ ...m, keep: 1000 })) }, one = had.makers.find(m => m.printed && m.claimed) || {};
+    const up = await call('/api/admin/restore', { method: 'POST', key: KEY, body: old }), now2 = (await call('/api/admin/export', { key: KEY })).json, twice = await call('/api/admin/restore', { method: 'POST', key: KEY, body: old }), now3 = (await call('/api/admin/export', { key: KEY })).json;
+    const T = ['makers', 'talk', 'stories', 'stamps', 'gifts', 'links', 'play_likes', 'play_stats', 'isle_plays', 'notes', 'classes', 'class_marks', 'class_links', 'species', 'cardpics', 'cardset', 'posts', 'places'], n = (x, t) => (x[t] || []).length, less = T.filter(t => n(now2, t) < n(had, t)), more = T.filter(t => n(now3, t) !== n(now2, t));
+    const m2 = now2.makers.find(m => m.who === one.who) || {}, same = ['printed', 'claimed', 'animal', 'via', 'kin', 'posts', 'lv'].filter(c => (m2[c] ?? null) !== (one[c] ?? null)), pics = now2.stories.filter(s => s.has_photo).length;
+    check('a backup brought back brings back everything it holds: each code with its proof, home, animal and stamps, kept a month from today; the talk, classes, links and likes; photographs whose files are still there; twice is no more than once',
+      up.status === 200 && n(had, 'makers') > 0 && n(had, 'stamps') > 0 && !!one.who && less.length === 0 && more.length === 0 && same.length === 0 && now2.makers.every(m => m.keep > t0 + 29 * 864e5) && now2.pinetum.record.records.length > 0 && twice.status === 200,
+      JSON.stringify({ up: up.json, less, more, same, one, m2, pics, zero: T.filter(t => !n(had, t)) })); }
   { const pd = ((await call('/api/admin/export', { key: KEY })).json.printers || []).filter(p => p.paired).map(p => p.id).filter(id => !ISLES.includes(id));
     check('every island the run pairs is one the day\'s passes were chosen for (ISLES, at the top)', pd.length === 0, JSON.stringify(pd)); }
 } catch (e) { results.push(`FAIL  api: ${e.stack || e.message}`); }

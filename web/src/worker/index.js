@@ -196,7 +196,7 @@ async function upgrade(db, was = 0) {
 async function numberPrinters(db) {
   await db.prepare("UPDATE printers SET number = 1 WHERE id = 'novelglobal' AND number IS NULL").run();
   const { results } = await db.prepare("SELECT id FROM printers WHERE number IS NULL AND token IS NOT NULL AND id != 'novelglobal' ORDER BY created, id").all(); if (!results.length) return;
-  let n = Math.max(1, (await db.prepare('SELECT max(number) AS n FROM printers').first()).n || 0);
+  let n = Math.max(1, (await db.prepare("SELECT max(COALESCE((SELECT max(number) FROM printers), 0), COALESCE((SELECT CAST(v AS INTEGER) FROM settings WHERE k = '~number'), 0)) AS n").first()).n || 0);
   await db.batch(results.map(r => db.prepare('UPDATE printers SET number = ? WHERE id = ?').bind(++n, r.id)));
 }
 /* a preview keeps to its own database, so testing never reaches real stories or a real printer */
@@ -239,6 +239,32 @@ const rid = (n = 16) => { const a = crypto.getRandomValues(new Uint8Array(n)); r
 async function same(a, b) { const [x, y] = await Promise.all([sha256(String(a)), sha256(String(b))]); return crypto.subtle.timingSafeEqual ? crypto.subtle.timingSafeEqual(enc.encode(x), enc.encode(y)) : x === y; }
 const bearer = req => (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '').trim();
 const b64ok = (s, max) => typeof s === 'string' && s.length <= max && /^[A-Za-z0-9+/=_-]*$/.test(s);
+/* a print and nothing else, the same rule as the island program's own (kit/island/shelf.go), QR codes and the code page beside it: pictures (GS v 0, or
+   the greys of GS ( L kept in working memory and printed), text, feeds, alignment, speed and head parts, a cut. Never stored settings, never a stored
+   picture, never a command it does not know; and never more than about five metres of paper. Read command by command, never searched: a picture's own
+   dots can look like anything */
+const PAPER_MAX = 40000, CUTS_MAX = 60;
+function slipOk(s) { let b; try { b = atob(s); } catch (e) { return false; } const n = b.length, c = i => b.charCodeAt(i), le = i => c(i) | c(i + 1) << 8;
+  let i = 0, rows = 0, cuts = 0, h = 1, w = 1, wait = 0, mod = 3;
+  while (i < n) { const x = c(i);
+    if (x === 0x0A || x === 0x0D) { rows += 30 * h; i++; }
+    else if (x >= 0x20 && x !== 0x7F) { rows += 0.7 * h * w; i++; }
+    else if (x === 0x1B) { const k = c(i + 1); if (k === 0x40) { h = w = 1; i += 2; continue; }
+      if (![0x61, 0x64, 0x4D, 0x45, 0x21, 0x2D, 0x4A, 0x74].includes(k) || i + 2 >= n) return false; const v = c(i + 2);
+      if (k === 0x64) rows += 30 * h * v; else if (k === 0x4A) rows += v; else if (k === 0x21) { h = v & 0x10 ? 2 : 1; w = v & 0x20 ? 2 : 1; } i += 3; }
+    else if (x === 0x1D) { const k = c(i + 1);
+      if (k === 0x76) { const m = c(i + 3); if (i + 8 > n || c(i + 2) !== 0x30 || !(m <= 3 || (m >= 0x30 && m <= 0x33))) return false; const bw = le(i + 4), y = le(i + 6); if (!bw || bw > 128 || !y) return false; rows += y * (m & 2 ? 2 : 1); i += 8 + bw * y; if (i > n) return false; }
+      else if (k === 0x56) { const m = c(i + 2); if ([0, 1, 0x30, 0x31].includes(m)) i += 3; else if (m === 0x41 || m === 0x42) { if (i + 3 >= n) return false; rows += c(i + 3); i += 4; } else return false; if (++cuts > CUTS_MAX) return false; }
+      else if (k === 0x21) { if (i + 2 >= n) return false; h = (c(i + 2) & 7) + 1; w = (c(i + 2) >> 4 & 7) + 1; i += 3; }
+      else if (k === 0x28) { if (i + 5 > n) return false; const f = c(i + 2), len = le(i + 3), p = i + 5; if (len < 2 || p + len > n) return false;
+        if (f === 0x4B) { if (len !== 2 || (c(p) !== 0x32 && c(p) !== 0x61)) return false; }
+        else if (f === 0x4C) { if (c(p) !== 0x30) return false; if (c(p + 1) === 0x70) { if (len < 10) return false; wait = Math.max(wait, le(p + 8) * Math.max(1, c(p + 4))); } else if (c(p + 1) === 0x32) { rows += wait; wait = 0; } else return false; }
+        else if (f === 0x6B) { const g = c(p + 1); if (c(p) !== 0x31 || ![0x41, 0x43, 0x45, 0x50, 0x51].includes(g)) return false; if (g === 0x43) mod = c(p + 2) || 3; if (g === 0x51) rows += 60 * mod; }
+        else return false; i = p + len; }
+      else return false; }
+    else return false;
+    if (rows > PAPER_MAX) return false; }
+  return n > 0; }
 /* an upload's original file, as it came (a photograph of any of the usual kinds), with its kind */
 function dataFile(s, max) { const m = typeof s === 'string' && s.match(/^data:(image\/(?:jpeg|png|webp|heic|heif|gif|avif));base64,([A-Za-z0-9+/=]+)$/); if (!m || m[2].length > max) return null; const bin = atob(m[2]); const out = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i); return { bytes: out, type: m[1] }; }
 function dataURL(s, max = LIMIT.photo) { const m = typeof s === 'string' && s.match(/^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/); if (!m || m[1].length > max) return null; const bin = atob(m[1]); const out = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i); return out[0] === 0xFF && out[1] === 0xD8 ? out : null; }
@@ -351,6 +377,14 @@ async function human(env, req, tok) {
   const f = new FormData(); f.append('secret', env.TURNSTILE_SECRET); f.append('response', tok); const ip = req.headers.get('cf-connecting-ip'); if (ip) f.append('remoteip', ip);
   try { const r = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body: f }); return !!(await r.json()).success; } catch (e) { return false; }
 }
+/* a preview writes and deletes only under its own preview/ in R2; what it has none of its own of, it reads from the live site's */
+const PRE = PREVIEW ? 'preview/' : '';
+const r2Get = async (env, key, opt) => { const o = await env.MEDIA.get(PRE + key, opt); return o || !PRE ? o : env.MEDIA.get(key, opt); };
+const r2Head = async (env, key) => { const o = await env.MEDIA.head(PRE + key); return o || !PRE ? o : env.MEDIA.head(key); };
+const r2Put = (env, key, b, type, opt) => env.MEDIA.put(PRE + key, b, { httpMetadata: { contentType: type }, ...opt });
+const r2Del = (env, k) => env.MEDIA.delete(Array.isArray(k) ? k.map(x => PRE + x) : PRE + k);
+/* everything under a beginning, this copy's own alone, or with the live site's beside it: { k: the key, n: its size } */
+async function r2Keys(env, prefix, both) { const out = new Map(); for (const p of both && PRE ? ['', PRE] : [PRE]) { let cursor; do { const l = await env.MEDIA.list({ prefix: p + prefix, cursor, limit: 1000 }); l.objects.forEach(o => out.set(o.key.slice(p.length), o.size)); cursor = l.truncated ? l.cursor : null; } while (cursor && out.size < 20000); } return [...out].map(([k, n]) => ({ k, n })); }
 /* where a story's full photograph is kept in R2; a preview build keeps its own apart */
 const mediaKey = id => `${PREVIEW ? 'preview/' : ''}full/${id}.jpg`;
 const photoKey = id => `${PREVIEW ? 'preview/' : ''}photo/${id}.jpg`, coverKey = id => `${PREVIEW ? 'preview/' : ''}cover/${id}.jpg`;
@@ -464,6 +498,7 @@ async function send(db, env, req) {
   if (gp === 'off') return refuse(403, 'novel.global is not taking prints from ghost islands');
   if (toMesh && !(typeof b.mesh === 'string' && b.mesh)) return fail(400, 'mesh');
   if (dest && b.escpos != null && !b64ok(b.escpos, LIMIT.escpos)) return refuse(400, 'the print is too long');
+  if (dest && b.escpos && !slipOk(b.escpos)) return refuse(400, 'not a print');
   /* a private pop-up (as each is, until its place chooses to keep its prints): the print waits for its printer and nothing else is written:
      no story, no picture, no maker, no place, no approval. The print itself is wiped the moment it is printed, or after six hours unprinted */
   if (popP && b.from === 'pop' && (popP.private !== false || b.keep === false)) {
@@ -899,7 +934,10 @@ async function pairAsk(db, env, req) {
   await db.batch([db.prepare('DELETE FROM pairs WHERE created < ?').bind(t - PAIR_FOR), db.prepare('INSERT INTO pairs (code, device, name, paper, created) VALUES (?, ?, ?, ?, ?)').bind(code, await sha256(device), name, paper, t)]);
   return json({ code, device, every: 5, expires: t + PAIR_FOR }, 201);
 }
-const ISLANDS_MAX = 160;
+/* the places are for islands in use: a real one heard from, or paired, in the last month. Ghosts have their own; one never heard from lets its place go */
+const ISLANDS_MAX = 160, IN_USE = 30 * DAY;
+const islesIn = async db => (await db.prepare('SELECT count(*) AS n FROM printers WHERE token IS NOT NULL AND COALESCE(ghost, 0) = 0 AND COALESCE(seen, created) > ?').bind(now() - IN_USE).first()).n;
+const ghostsIn = async db => (await db.prepare('SELECT count(*) AS n FROM printers WHERE ghost = 1 AND COALESCE(seen, created) > ?').bind(now() - IN_USE).first()).n;
 /* the connections a printer can switch on: each lets one kind of thing from the network work on it, or its own be shared out.
    wish: W.I.S.H. pieces and their codes print here; radio: songs; art: styles, stamps and icons; words: copy; cards: its experiences
    shown and wired on the switchboard; codes: its find-codes open the other islands in the same connections */
@@ -917,8 +955,8 @@ async function pairPoll(db, env, req) {
   const r = await db.prepare('SELECT * FROM pairs WHERE device = ? AND created > ?').bind(await sha256(b.device), now() - PAIR_FOR).first();
   if (!r) return fail(404, 'gone');
   if (!r.printer) {
-    const open = (await settingsOf(db)).openJoin, n = await db.prepare('SELECT count(*) AS n FROM printers').first();
-    if (!open || (n && n.n >= ISLANDS_MAX)) return json({ waiting: true, every: 5 }, 202);
+    const open = (await settingsOf(db)).openJoin;
+    if (!open || (await islesIn(db)) >= ISLANDS_MAX) return json({ waiting: true, every: 5 }, 202);
     r.printer = await newPrinter(db, r.name || 'island', r.paper, true);
   }
   const tok = rid(32), key = rid(32), g = await db.prepare('SELECT ghost, owner FROM printers WHERE id = ?').bind(r.printer).first(), adopt = !!(g && g.ghost && g.owner);
@@ -939,11 +977,11 @@ async function cardSet(db, card, b) {
 }
 async function cardPut(db, env, req, card, slot) {
   const n = +slot; if (!/^\d$/.test(String(slot)) || n >= PICS) return fail(400, 'slot');
-  if (req.method === 'DELETE') { if (env.MEDIA) await env.MEDIA.delete(`card/${card}/${n}`).catch(() => {}); await db.prepare('DELETE FROM cardpics WHERE card = ? AND slot = ?').bind(card, n).run(); return json({ ok: true }); }
+  if (req.method === 'DELETE') { if (env.MEDIA) await r2Del(env, `card/${card}/${n}`).catch(() => {}); await db.prepare('DELETE FROM cardpics WHERE card = ? AND slot = ?').bind(card, n).run(); return json({ ok: true }); }
   if (!env.MEDIA) return fail(503, 'no media');
   const b = new Uint8Array(await req.arrayBuffer()); if (!b.length || b.length > PIC_MAX) return fail(413, 'too big'); const type = picType(b); if (!type) return fail(415, 'not a picture');
   if ((await r2Bytes(db)) + b.length >= CAP.r2 * 0.8) return fail(507, 'full');
-  await env.MEDIA.put(`card/${card}/${n}`, b, { httpMetadata: { contentType: type } });
+  await r2Put(env, `card/${card}/${n}`, b, type);
   await db.prepare('INSERT INTO cardpics (card, slot, type, bytes, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(card, slot) DO UPDATE SET type = excluded.type, bytes = excluded.bytes, at = excluded.at').bind(card, n, type, b.length, now()).run();
   return json({ ok: true, card, slot: n });
 }
@@ -965,7 +1003,7 @@ async function cardPic(db, env, card, slot, url) {
   if (!CARD_ID.test(card) || !/^\d$/.test(slot) || !env.MEDIA) return fail(404, 'not found');
   const g = await db.prepare('SELECT p.ghost, c.at FROM printers p LEFT JOIN cardpics c ON c.card = p.id AND c.slot = ? WHERE p.id = ?').bind(+slot, card).first(), ghost = !!(g && g.ghost);
   if (ghost && (!url || g.at == null || url.searchParams.get('s') !== await picSig(env, card, slot, g.at))) return fail(404, 'not found');
-  const o = await env.MEDIA.get(`card/${card}/${slot}`); if (!o) return fail(404, 'not found');
+  const o = await r2Get(env, `card/${card}/${slot}`); if (!o) return fail(404, 'not found');
   return new Response(o.body, { headers: { 'content-type': (o.httpMetadata && o.httpMetadata.contentType) || 'image/jpeg', 'cache-control': ghost ? 'private, max-age=3600' : 'public, max-age=31536000, immutable', 'x-content-type-options': 'nosniff' } });
 }
 async function keeperPic(db, env, req, slot) {
@@ -1016,7 +1054,7 @@ const GHOSTS_MAX = 40;
 async function ghostNew(db, env, req) {
   if (await tooMany(db, env, req, 'ghost', 3, DAY)) return fail(429, 'too many');
   if (!(await settingsOf(db)).ghostOn) return fail(403, 'closed');
-  const { n } = await db.prepare('SELECT count(*) AS n FROM printers WHERE ghost = 1').first(); if (n >= GHOSTS_MAX) return json({ waiting: true }, 202);
+  if ((await ghostsIn(db)) >= GHOSTS_MAX) return json({ waiting: true }, 202);
   const b = await body(req, 1024), name = String(b.name || '').replace(/[^\w .·'&-]/g, '').trim().slice(0, 40) || 'ghost';
   const id = await newPrinter(db, name, String(b.paper) === '58' ? '58' : '80', true), key = rid(32);
   await db.prepare("UPDATE printers SET ghost = 1, owner = ?, links = 'wish,radio,art,words,cards,codes' WHERE id = ?").bind(await sha256(key), id).run();
@@ -1033,7 +1071,7 @@ async function testNew(db, env, req, p, k) {
   if (await db.prepare('SELECT 1 FROM printers WHERE test_of = ?').bind(p.id).first()) return fail(409, 'one test');
   if (await tooMany(db, env, req, 'ghost', 3, DAY)) return fail(429, 'too many');
   if (!(await settingsOf(db)).ghostOn) return fail(403, 'closed');
-  const { n } = await db.prepare('SELECT count(*) AS n FROM printers WHERE ghost = 1').first(); if (n >= GHOSTS_MAX) return json({ waiting: true }, 202);
+  if ((await ghostsIn(db)) >= GHOSTS_MAX) return json({ waiting: true }, 202);
   const id = await newPrinter(db, String(p.name || p.id).slice(0, 34) + ' test', p.paper === '58' ? '58' : '80', true);
   await db.prepare("UPDATE printers SET ghost = 1, test_of = ?, owner = ?, links = 'wish,radio,art,words,cards,codes' WHERE id = ?").bind(p.id, await sha256(await testKey(k)), id).run();
   return null;
@@ -1062,7 +1100,7 @@ async function moveDo(db, env, p, b, has) {
   if (w === 'build') { m.was = p.bench || null; const nb = benchOf(T.bench); await db.prepare('UPDATE printers SET bench = ? WHERE id = ?').bind(T.bench ? JSON.stringify({ p: nb.p, j: nb.j, f: nb.f, m: 0 }) : null, p.id).run(); }
   if (w === 'card') { if (!env.MEDIA) return fail(503, 'no media');
     const was = { pics: (await db.prepare('SELECT slot, type, bytes, at FROM cardpics WHERE card = ? ORDER BY slot').bind(p.id).all()).results, set: await db.prepare('SELECT speed, shade FROM cardset WHERE card = ?').bind(p.id).first() || null };
-    for (const r of was.pics) { const o = await env.MEDIA.get(`card/${p.id}/${r.slot}`); if (o) await env.MEDIA.put(`move/${p.id}/${m.at}/${r.slot}`, await o.arrayBuffer(), { httpMetadata: { contentType: r.type } }); }
+    for (const r of was.pics) { const o = await r2Get(env, `card/${p.id}/${r.slot}`); if (o) await r2Put(env, `move/${p.id}/${m.at}/${r.slot}`, await o.arrayBuffer(), r.type); }
     const its = { pics: (await db.prepare('SELECT slot, type, bytes FROM cardpics WHERE card = ? ORDER BY slot').bind(T.id).all()).results.map(r => ({ ...r, at: m.at })), set: await db.prepare('SELECT speed, shade FROM cardset WHERE card = ?').bind(T.id).first() || null };
     await cardOnto(db, env, p.id, its, `card/${T.id}`); m.was = was; }
   L.push(m); for (const g of L.splice(0, Math.max(0, L.length - MOVES_KEPT))) await cardDrop(env, p.id, g);
@@ -1071,13 +1109,13 @@ async function moveDo(db, env, p, b, has) {
 /* a card's pictures and speed laid on an island's card, exactly: each picture from <from>/<slot> in R2, its other slots cleared */
 async function cardOnto(db, env, id, c, from) {
   const { results: had } = await db.prepare('SELECT slot FROM cardpics WHERE card = ?').bind(id).all();
-  for (const r of had) if (!c.pics.some(x => x.slot === r.slot)) await env.MEDIA.delete(`card/${id}/${r.slot}`);
-  for (const r of c.pics) { const o = await env.MEDIA.get(`${from}/${r.slot}`); if (o) await env.MEDIA.put(`card/${id}/${r.slot}`, await o.arrayBuffer(), { httpMetadata: { contentType: r.type } }); }
+  for (const r of had) if (!c.pics.some(x => x.slot === r.slot)) await r2Del(env, `card/${id}/${r.slot}`);
+  for (const r of c.pics) { const o = await r2Get(env, `${from}/${r.slot}`); if (o) await r2Put(env, `card/${id}/${r.slot}`, await o.arrayBuffer(), r.type); }
   await db.batch([db.prepare('DELETE FROM cardpics WHERE card = ?').bind(id), ...c.pics.map(r => db.prepare('INSERT INTO cardpics (card, slot, type, bytes, at) VALUES (?, ?, ?, ?, ?)').bind(id, r.slot, r.type, r.bytes, r.at)),
     c.set ? db.prepare('INSERT INTO cardset (card, speed, shade) VALUES (?, ?, ?) ON CONFLICT(card) DO UPDATE SET speed = excluded.speed, shade = excluded.shade').bind(id, c.set.speed, c.set.shade) : db.prepare('DELETE FROM cardset WHERE card = ?').bind(id)]);
 }
 /* a card move no longer kept lets go of the pictures it kept */
-async function cardDrop(env, id, m) { if (m.w !== 'card' || !env.MEDIA || !m.was) return; for (const r of m.was.pics || []) await env.MEDIA.delete(`move/${id}/${m.at}/${r.slot}`).catch(() => {}); }
+async function cardDrop(env, id, m) { if (m.w !== 'card' || !env.MEDIA || !m.was) return; for (const r of m.was.pics || []) await r2Del(env, `move/${id}/${m.at}/${r.slot}`).catch(() => {}); }
 /* the twin: an island's paper as a page. Any keeper sees their island's last prints (each print's bytes only while it waits, as on the
    printer; a print's small picture after). A ghost's twin takes what waits and prints it: on screen, or on a USB printer beside it */
 async function twin(db, env, req, url) {
@@ -1157,7 +1195,7 @@ async function ghostAdopt(db, p, code) {
   const r = code.length === 8 && await db.prepare('SELECT code, printer FROM pairs WHERE code = ? AND created > ?').bind(code, now() - PAIR_FOR).first();
   if (!r) return fail(404, 'no such code');
   if (r.printer && r.printer !== p.id) return fail(409, 'taken');
-  const { n } = await db.prepare('SELECT count(*) AS n FROM printers WHERE token IS NOT NULL').first(); if (n >= ISLANDS_MAX) return json({ waiting: true }, 202);
+  if ((await islesIn(db)) >= ISLANDS_MAX) return json({ waiting: true }, 202);
   await db.prepare('UPDATE pairs SET printer = ? WHERE code = ?').bind(p.id, code).run();
   return json({ ok: true, printer: p.id });
 }
@@ -1166,7 +1204,7 @@ async function passDo(db, env, p, b) {
   if (!codeKey(env)) return fail(503, 'passes');
   if (b.action === 'look') return json({ island: p.id, name: p.name || p.id, mark: await markOf(env, p.id) });
   if (b.action === 'passes') { const n = Math.max(1, Math.min(10, Math.round(+b.n || 1)));
-    let head = null; if (b.escpos != null) { if (!b64ok(b.escpos, LIMIT.escpos)) return fail(400, 'head'); const h = [...atob(b.escpos)].map(c => c.charCodeAt(0)); if (h[0] !== 0x1B || h[1] !== 0x40) return fail(400, 'head'); head = h.slice(-7).join() === '27,100,4,29,86,66,0' ? h.slice(0, -7) : h; }
+    let head = null; if (b.escpos != null) { if (!b64ok(b.escpos, LIMIT.escpos)) return fail(400, 'head'); const h = [...atob(b.escpos)].map(c => c.charCodeAt(0)); if (h[0] !== 0x1B || h[1] !== 0x40 || !slipOk(b.escpos)) return fail(400, 'head'); head = h.slice(-7).join() === '27,100,4,29,86,66,0' ? h.slice(0, -7) : h; }
     const { q } = await db.prepare("SELECT count(*) AS q FROM jobs WHERE printer = ? AND status IN ('held', 'queued', 'printing')").bind(p.id).first(); if (q + n > LIMIT.perPrinter) return fail(503, 'its queue is full');
     const m = await passMake(db, env, p.id, n), t = now();
     await db.batch([...m.passes.map((c, i) => db.prepare("INSERT INTO jobs (id, printer, code, escpos, status, created) VALUES (?, ?, 'DA-PASS', ?, 'queued', ?)").bind(rid(), p.id, passSlip(p.name || p.id, m.mark, c, head), t + i)), db.prepare('UPDATE printers SET warm = ? WHERE id = ?').bind(t, p.id)]);
@@ -1202,7 +1240,7 @@ const MAN_CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-sr
 let MANV = { at: 0, meta: null };
 async function manMeta(env, fresh) {
   if (!env.MEDIA) return null; if (!fresh && Date.now() - MANV.at < 30e3) return MANV.meta;
-  const o = await env.MEDIA.get(MAN.meta); let m = null; try { m = o ? JSON.parse(await o.text()) : null; } catch (e) { m = null; }
+  const o = await r2Get(env, MAN.meta); let m = null; try { m = o ? JSON.parse(await o.text()) : null; } catch (e) { m = null; }
   MANV = { at: Date.now(), meta: m && MAN_V.test(m.v || '') ? m : null }; return MANV.meta; }
 const manSig = async (env, exp) => btoa(String.fromCharCode(...await mac(env.ADMIN_KEY, 'manual:' + exp))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 async function manTicket(env, req) { const exp = Math.floor(Date.now() / 1000) + MAN.life, sec = new URL(req.url).protocol === 'https:' ? '; Secure' : '';
@@ -1211,9 +1249,7 @@ async function manSigned(env, req) { if (!env.ADMIN_KEY) return false;
   const c = (req.headers.get('cookie') || '').split(/;\s*/).find(x => x.startsWith(MAN.cookie + '=')), v = c ? c.slice(MAN.cookie.length + 1) : '', [exp, sig] = v.split('.');
   if (!/^\d{10}$/.test(exp || '') || +exp < Date.now() / 1000 || +exp > Date.now() / 1000 + MAN.life + 60 || !sig) return false;
   return same(sig, await manSig(env, exp)); }
-/* every key under manual/, a page of R2's list at a time */
-async function manKeys(env, prefix) { const out = []; let cursor; do { const l = await env.MEDIA.list({ prefix, cursor, limit: 1000 }); l.objects.forEach(o => out.push({ k: o.key, n: o.size })); cursor = l.truncated ? l.cursor : null; } while (cursor && out.length < 20000); return out; }
-async function manDrop(env, keep) { const gone = (await manKeys(env, 'manual/')).map(o => o.k).filter(k => !keep || !k.startsWith(`manual/${keep}/`)); for (let i = 0; i < gone.length; i += 1000) await env.MEDIA.delete(gone.slice(i, i + 1000)); return gone.length; }
+async function manDrop(env, keep) { const gone = (await r2Keys(env, 'manual/')).map(o => o.k).filter(k => !keep || !k.startsWith(`manual/${keep}/`)); for (let i = 0; i < gone.length; i += 1000) await r2Del(env, gone.slice(i, i + 1000)); return gone.length; }
 /* the approval page's side: what is kept (and the cookie to read it), a new version begun, each file sent, the new version made the one read, or none */
 async function manualApi(env, req, rest) {
   if (!env.MEDIA) return fail(503, 'no R2 bucket (MEDIA)');
@@ -1222,16 +1258,16 @@ async function manualApi(env, req, rest) {
   if (!rest.length && m === 'POST') { const b = await body(req);
     if (b.action === 'start') { const live = await manMeta(env, true); await manDrop(env, live && live.v); const v = [...crypto.getRandomValues(new Uint8Array(12))].map(x => 'abcdefghijklmnopqrstuvwxyz0123456789'[x % 36]).join(''); return json({ v }); }
     if (b.action === 'done') { const v = String(b.v || ''); if (!MAN_V.test(v)) return fail(400, 'v');
-      const files = await manKeys(env, `manual/${v}/`); if (!files.some(f => f.k === `manual/${v}/index.html`)) return fail(400, 'no index.html');
-      let title = ''; try { const h = await (await env.MEDIA.get(`manual/${v}/index.html`)).text(); title = ((/<title[^>]*>([^<]{0,160})<\/title>/i.exec(h) || [])[1] || '').trim(); } catch (e) { title = ''; }
+      const files = await r2Keys(env, `manual/${v}/`); if (!files.some(f => f.k === `manual/${v}/index.html`)) return fail(400, 'no index.html');
+      let title = ''; try { const h = await (await r2Get(env, `manual/${v}/index.html`)).text(); title = ((/<title[^>]*>([^<]{0,160})<\/title>/i.exec(h) || [])[1] || '').trim(); } catch (e) { title = ''; }
       const meta = { v, at: now(), n: files.length, bytes: files.reduce((a, f) => a + f.n, 0), title: title.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'") };
-      await env.MEDIA.put(MAN.meta, JSON.stringify(meta), { httpMetadata: { contentType: 'application/json' } }); MANV = { at: Date.now(), meta }; await manDrop(env, v); return json({ on: true, ...meta }); }
-    if (b.action === 'drop') { await env.MEDIA.delete(MAN.meta); MANV = { at: Date.now(), meta: null }; return json({ ok: true, gone: await manDrop(env, null) }); }
+      await r2Put(env, MAN.meta, JSON.stringify(meta), 'application/json'); MANV = { at: Date.now(), meta }; await manDrop(env, v); return json({ on: true, ...meta }); }
+    if (b.action === 'drop') { await r2Del(env, MAN.meta); MANV = { at: Date.now(), meta: null }; return json({ ok: true, gone: await manDrop(env, null) }); }
     return fail(400, 'action'); }
   if (rest.length >= 2 && m === 'PUT') { const v = rest[0], p = manPath(rest.slice(1)); if (!MAN_V.test(v)) return fail(400, 'v'); if (!p) return fail(400, 'path'); const type = manType(p); if (!type) return fail(415, 'kind');
     const live = await manMeta(env, true); if (live && live.v === v) return fail(409, 'that version is the one read');
     if (+(req.headers.get('content-length') || 0) > MAN.file) return fail(413, 'too big'); const buf = await req.arrayBuffer(); if (buf.byteLength > MAN.file) return fail(413, 'too big');
-    await env.MEDIA.put(`manual/${v}/${p}`, buf, { httpMetadata: { contentType: type } }); return json({ ok: true, n: buf.byteLength }); }
+    await r2Put(env, `manual/${v}/${p}`, buf, type); return json({ ok: true, n: buf.byteLength }); }
   return fail(404, 'not found');
 }
 /* the book's own web fonts are the site's (Poppins and IBM Plex Mono, kept here), so it reads with no font service asked */
@@ -1251,7 +1287,7 @@ async function manualFile(req, env, url) {
   const meta = await manMeta(env); if (!meta) return no(404, 'NO MANUAL YET');
   const html = /^text\/html/.test(type), suf = html ? '.' + BUILD : '', inm = (req.headers.get('if-none-match') || '').replace(/^W\//, '').replace(/"/g, '');
   const want = inm && (!suf || inm.endsWith(suf)) ? inm.slice(0, inm.length - suf.length) : '';
-  const o = await env.MEDIA.get(`manual/${meta.v}/${p}`, want ? { onlyIf: { etagDoesNotMatch: want } } : undefined); if (!o) return no(404, 'NOT FOUND');
+  const o = await r2Get(env, `manual/${meta.v}/${p}`, want ? { onlyIf: { etagDoesNotMatch: want } } : undefined); if (!o) return no(404, 'NOT FOUND');
   const tag = `"${o.etag}${suf}"`; if (!o.body) return new Response(null, { status: 304, headers: { ...H, etag: tag } });
   const h = { ...H, 'content-type': type, etag: tag };
   if (html) { const t = manFonts(await o.text()); return new Response(req.method === 'HEAD' ? null : t, { headers: h }); }
@@ -1370,8 +1406,8 @@ async function admin(db, env, req, parts) {
   if ((what === 'overview' || what === 'traffic') && req.method === 'GET') await settle(env, null, true);
   if (what === 'overview' && req.method === 'GET') { await movePhotos(db, env).catch(() => 0); return overview(db); }
   if (what === 'traffic' && req.method === 'GET') { const { results } = await db.prepare('SELECT day, k, n FROM traffic WHERE day >= ? ORDER BY day DESC, k').bind(new Date(now() - 60 * DAY).toISOString().slice(0, 10)).all(); return json({ traffic: results }); }
-  if (what === 'export' && req.method === 'GET') return exportAll(db);
-  if (what === 'restore' && req.method === 'POST') return restoreAll(db, req);
+  if (what === 'export' && req.method === 'GET') return exportAll(db, env);
+  if (what === 'restore' && req.method === 'POST') return restoreAll(db, env, req);
   if (what === 'reset' && req.method === 'POST') return resetSite(db, env, req);
   if (what === 'pair' && id && (req.method === 'GET' || req.method === 'POST')) return adminPair(db, req, id);
   if (what === 'film' && !id && req.method === 'GET') { const f = await filmOf(db); return json({ today: await filmToday(db), bucket: !!env.FILMS, found: !!(f && env.FILMS && await env.FILMS.head(f.file)) }); }
@@ -1387,7 +1423,7 @@ async function admin(db, env, req, parts) {
         (SELECT count(*) FROM jobs j WHERE j.printer = p.id AND j.status = 'printed') AS printed,
         (SELECT count(*) FROM jobs j WHERE j.printer = p.id AND j.status = 'failed') AS failed FROM printers p ORDER BY p.created`).all();
     const rolls = {}; for (const p of results) { const u = useOf(p); if (u && u.kind === 'class') rolls[p.id] = await rollOf(db, p.id); }
-    return json({ printers: results.map(p => ({ ...p, joins: joinsOf(p), ghost: !!p.ghost, home: homeOfIsle(p.home), pack: p.pack || 'full', ways: waysOf(p), mods: modsOf(p), use: useOf(p), ...(rolls[p.id] ? { roll: rolls[p.id] } : {}) })), packs: Object.keys(PACKS), allWays: WAYS, gaps: CHOICES.printGap });
+    return json({ printers: results.map(p => ({ ...p, joins: joinsOf(p), ghost: !!p.ghost, ...(PARTNERS.some(x => x.id === p.id) ? { starts: true } : {}), home: homeOfIsle(p.home), pack: p.pack || 'full', ways: waysOf(p), mods: modsOf(p), use: useOf(p), ...(rolls[p.id] ? { roll: rolls[p.id] } : {}) })), packs: Object.keys(PACKS), allWays: WAYS, gaps: CHOICES.printGap });
   }
   if (what === 'printers' && id && req.method === 'POST') {
     const b = await body(req); const p = await db.prepare('SELECT id FROM printers WHERE id = ?').bind(id).first(); if (!p) return fail(404, 'not found');
@@ -1400,6 +1436,11 @@ async function admin(db, env, req, parts) {
     if (b.action === 'touch') { if (!b.on) { await db.prepare('UPDATE printers SET touch = NULL WHERE id = ?').bind(id).run(); return json({ ok: true }); } const tok = rid(24); await db.prepare('UPDATE printers SET touch = ?, auto = 0 WHERE id = ?').bind(await sha256(tok), id).run(); return json({ token: tok }); }
     if (b.action === 'setup') { await isleSet(db, id, isleSetup(b, true)); const q = await db.prepare('SELECT gap, pack, ways, mods, use FROM printers WHERE id = ?').bind(id).first(); return q ? json({ ...isleOut(q), mods: modsOf(q) }) : fail(404, 'not found'); }
     if (b.action === 'unpair') { await db.prepare('UPDATE printers SET token = NULL, seen = NULL, can = NULL, off = NULL WHERE id = ?').bind(id).run(); return json({ ok: true }); }
+    /* DELETE: only an island not in use (never heard from, or not for a month), never novel.global's nor a starting place. What was made there stays; its number is never given again */
+    if (b.action === 'drop') { const r = await db.prepare('SELECT seen, number FROM printers WHERE id = ?').bind(id).first(); if (PARTNERS.some(x => x.id === id) || (r.seen && r.seen > now() - IN_USE)) return fail(409, 'in use');
+      const { results: pics } = await db.prepare('SELECT slot FROM cardpics WHERE card = ?').bind(id).all(); if (env.MEDIA && pics.length) await r2Del(env, pics.map(x => `card/${id}/${x.slot}`)).catch(() => {});
+      await db.batch([db.prepare("INSERT INTO settings (k, v) VALUES ('~number', ?) ON CONFLICT(k) DO UPDATE SET v = max(CAST(v AS INTEGER), CAST(excluded.v AS INTEGER))").bind(String(r.number || 0)),
+        ...['jobs WHERE printer', 'cardpics WHERE card', 'cardset WHERE card', 'printers WHERE id'].map(q => db.prepare(`DELETE FROM ${q} = ?`).bind(id))]); return json({ ok: true }); }
     /* TURN OFF: the receiver is handed it the next time it asks, if that is within two minutes */
     if (b.action === 'wifi') { await db.prepare('UPDATE printers SET wifi = ? WHERE id = ? AND token IS NOT NULL').bind(now(), id).run(); return json({ ok: true }); }
     if (b.action === 'update') { await db.prepare('UPDATE printers SET upd = ? WHERE id = ? AND token IS NOT NULL').bind(now(), id).run(); return json({ ok: true }); }
@@ -1665,11 +1706,11 @@ async function classApi(req, env, url, db, ctx) {
   const p = url.pathname.split('/').filter(Boolean).slice(2), m = req.method, day = melDay();
   /* a file kept for a class: a PDF its owner put up */
   if (p[0] === 'file' && m === 'GET') { if (!env.MEDIA || !/^[a-z0-9-]{1,40}$/.test(p[1] || '') || !/^[a-z0-9]{8,16}$/.test(p[2] || '')) return fail(404, 'not found');
-    const o = await env.MEDIA.get(`class/${p[1]}/${p[2]}.pdf`); if (!o) return fail(404, 'not found');
+    const o = await r2Get(env, `class/${p[1]}/${p[2]}.pdf`); if (!o) return fail(404, 'not found');
     return new Response(o.body, { headers: { 'content-type': 'application/pdf', 'content-disposition': 'inline', 'cache-control': 'public, max-age=86400', 'x-content-type-options': 'nosniff' } }); }
   if (p[0] === 'file' && m === 'POST') { const isle = await clsOwner(db, env, req); if (!isle) return fail(401, 'key'); if (!env.MEDIA) return fail(503, 'no store');
     const b = new Uint8Array(await req.arrayBuffer()); if (!b.length || b.length > CLS.file) return fail(400, 'size'); if (String.fromCharCode(...b.slice(0, 5)) !== '%PDF-') return fail(400, 'pdf');
-    const id = rid(12).toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 12).padEnd(8, '0'); await env.MEDIA.put(`class/${isle}/${id}.pdf`, b, { httpMetadata: { contentType: 'application/pdf' } });
+    const id = rid(12).toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 12).padEnd(8, '0'); await r2Put(env, `class/${isle}/${id}.pdf`, b, 'application/pdf');
     return json({ u: `/api/class/file/${isle}/${id}` }, 201); }
   /* a student opens their name: their species, then this week ticked (only this week), and a code or a ghost island linked if they like */
   if (p[0] === 'in' && m === 'POST') { if (await tooMany(db, env, req, 'class', 30, 10 * 60e3)) return fail(429, 'slow down');
@@ -1838,57 +1879,100 @@ const pinCx = c => { if (!c || typeof c !== 'object' || Array.isArray(c) || type
   if (c.x) o.x = 1; if (c.la != null || c.lo != null) { if (!pinIn(+c.la, +c.lo)) return null; o.la = +(+c.la).toFixed(7); o.lo = +(+c.lo).toFixed(7); } if (c.k != null && c.k !== '') { const k = +c.k; if (!(k >= 0.3 && k <= 3)) return null; o.k = +k.toFixed(3); }
   const hx = hxU(c.hx, [], 12); if (hx.length) o.hx = hx; return JSON.stringify(o).length > 8000 ? null : o; };
 const waysMerge = (a, b) => { const m = new Map(); for (const w of [...a, ...b]) { if (!w || typeof w.id !== 'string') continue; const h = m.get(w.id); if (!h) { m.set(w.id, w); continue; } const nw = (+w.ed || 0) > (+h.ed || 0) ? w : h, ol = nw === w ? h : w, hx = hxU(nw.hx, ol.hx, 12); m.set(w.id, hx.length ? { ...nw, hx } : nw); } return [...m.values()].slice(0, 2000); };
-async function pinRead(env) { const o = await env.MEDIA.get('pinetum/commons.json'); let j = {}; if (o) { try { j = await o.json(); } catch (e) { j = {}; } } return { o, j: { records: Array.isArray(j.records) ? j.records : [], gone: j.gone && typeof j.gone === 'object' ? j.gone : {}, st: j.st && typeof j.st === 'object' ? j.st : {}, ways: Array.isArray(j.ways) ? j.ways : [], cx: Array.isArray(j.cx) ? j.cx : [], at: +j.at || 0 } }; }
-const pinOpen = j => ({ at: j.at, st: Object.fromEntries(Object.entries(j.st || {}).filter(([, v]) => v !== 'HIDDEN')), records: (j.records || []).filter(r => (j.st || {})[r.id] !== 'HIDDEN'), gone: j.gone || {}, ways: Array.isArray(j.ways) ? j.ways : [], cx: Array.isArray(j.cx) ? j.cx : [] });
+const pinIs = j => { const x = j && typeof j === 'object' ? j : {}, ob = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : {}), ar = v => (Array.isArray(v) ? v : []); return { records: ar(x.records), gone: ob(x.gone), st: ob(x.st), ways: ar(x.ways), cx: ar(x.cx), pk: ob(x.pk), back: ob(x.back), at: +x.at || 0 }; };
+async function pinRead(env) { let o = await env.MEDIA.get(PRE + 'pinetum/commons.json'); const own = !!o; if (!o && PRE) o = await env.MEDIA.get('pinetum/commons.json'); let j = {}; if (o) { try { j = await o.json(); } catch (e) { j = {}; } } return { o, own, j: pinIs(j) }; }
+const pinOpen = j => ({ at: j.at, st: Object.fromEntries(Object.entries(j.st || {}).filter(([, v]) => v !== 'HIDDEN')), records: (j.records || []).filter(r => (j.st || {})[r.id] !== 'HIDDEN'), gone: j.gone || {}, ways: Array.isArray(j.ways) ? j.ways : [], cx: Array.isArray(j.cx) ? j.cx : [], back: j.back || {} });
 /* the long memory: once a month the shared record keeps a copy of itself (and on the approval page whenever asked), never changed after */
 const PSNAP = /^\d{4}-\d\d(-\d\d)?$/;
-async function pinSnap(env, j, k) { const key = 'pinetum/snap/' + k + '.json'; if (await env.MEDIA.head(key)) return false; await env.MEDIA.put(key, JSON.stringify({ ...j, k }), { httpMetadata: { contentType: 'application/json' } }); return true; }
-async function pinSnaps(env) { const out = []; let cur; do { const l = await env.MEDIA.list({ prefix: 'pinetum/snap/', limit: 1000, cursor: cur }); for (const o of l.objects || []) { const k = o.key.slice(13, -5); if (PSNAP.test(k)) out.push({ k, b: o.size }); } cur = l.truncated ? l.cursor : null; } while (cur); return out.sort((a, b) => a.k < b.k ? -1 : 1); }
-async function pinWrite(env, fn) { for (let i = 0; i < 6; i++) { const { o, j } = await pinRead(env); const n = fn(j); if (!n) return null; n.at = Date.now(); const out = JSON.stringify(n); if (out.length > PIN.json) return 'size';
-    const done = await env.MEDIA.put('pinetum/commons.json', out, { httpMetadata: { contentType: 'application/json' }, ...(o ? { onlyIf: { etagMatches: o.etag } } : {}) }); if (done) return { j: n, etag: done.httpEtag }; } return 'busy'; }
+async function pinSnap(env, j, k, at = 'snap/') { const key = 'pinetum/' + at + k + '.json'; if (await env.MEDIA.head(PRE + key)) return false; await r2Put(env, key, JSON.stringify({ ...j, k }), 'application/json'); return true; }
+async function pinSnaps(env, at = 'snap/') { const p = 'pinetum/' + at; return (await r2Keys(env, p, true)).map(o => ({ k: o.k.slice(p.length, -5), b: o.n })).filter(x => (at === 'snap/' ? PSNAP : PBEF).test(x.k)).sort((a, b) => (a.k < b.k ? -1 : 1)); }
+/* and before anything is taken away: once an hour, and each time a copy is put back, the record as it stood. Only the approval page sees these; the newest 60 are kept */
+const PBEF = /^\d{4}-\d\d-\d\d-\d{6}$/;
+async function pinBefore(env, j, k) { if (!(await pinSnap(env, j, k, 'before/'))) return; const all = (await r2Keys(env, 'pinetum/before/')).map(o => o.k).sort(); if (all.length > 60) await r2Del(env, all.slice(0, all.length - 60)); }
+/* fn makes the new record from the old. room: how much larger it may grow; past that it is made again, tight, leaving out what does not fit */
+async function pinWrite(env, fn, room = Infinity) { for (let i = 0; i < 6; i++) { const { o, own, j } = await pinRead(env), was = o ? o.size : 0; let n = fn(j, 0); if (!n) return null; n.at = Date.now(); let out = JSON.stringify(n);
+    if (out.length - was > Math.max(room, 0) || out.length > PIN.json) { n = fn(j, 1); n.at = Date.now(); out = JSON.stringify(n); } if (out.length > was && (out.length > PIN.json || out.length - was > Math.max(room, 0) + 500)) return 'size';
+    const done = await r2Put(env, 'pinetum/commons.json', out, 'application/json', own ? { onlyIf: { etagMatches: o.etag } } : {}); if (done) return { j: n, etag: done.httpEtag, was: j, grew: Math.max(0, out.length - was) }; } return 'busy'; }
+/* a copy put back: what it holds and the record has none of (trees, photographs, observations) returns; with whole, everything stands as it was in the
+   copy. An id put back is told to every phone (back), or a phone that still remembers it gone would take it away again */
+function pinBack(cur, old, whole, t) { const m = new Map(cur.records.map(r => [r.id, r])), gone = { ...cur.gone }, back = { ...cur.back }, st = { ...cur.st }; let n = 0;
+  const free = id => { if (id && gone[id]) { delete gone[id]; back[id] = t; } }, ids = r => [...(r.ph || []), ...(r.ob || [])].map(p => p && p.id), has = new Set(old.records.map(r => r && r.id));
+  for (const r0 of old.records) { const r = pinTree(r0); if (!r) continue; const c = m.get(r.id); free(r.id); const k0 = ids(r).filter(id => gone[id]).length; ids(r).forEach(free);
+    if (!c) { m.set(r.id, { ...r, ed: t }); if (old.st[r.id] && !st[r.id]) st[r.id] = old.st[r.id]; n++; continue; }
+    if (whole) { if (JSON.stringify(c) !== JSON.stringify(r)) { m.set(r.id, { ...r, ed: t, hx: hxU(r.hx, c.hx) }); n++; } continue; }
+    const add = k => { const h = new Set((c[k] || []).map(p => p.id)); return (r[k] || []).filter(p => p && p.id && !h.has(p.id)); }, ph = add('ph'), ob = add('ob'); if (ph.length || ob.length) { m.set(r.id, { ...c, ph: [...(c.ph || []), ...ph], ob: [...(c.ob || []), ...ob] }); n++; } else if (k0) n++; }
+  if (whole) for (const id of [...m.keys()]) if (!has.has(id)) { m.delete(id); gone[id] = t; delete back[id]; n++; }
+  const lay = (now, then, off) => { const h = new Map(now.map(x => [x.id, x])); for (const x of then) { const c = h.get(x.id); if (!c || (whole && JSON.stringify(c) !== JSON.stringify(x))) { h.set(x.id, { ...x, ed: t }); n++; } } if (whole) { const o = new Set(then.map(x => x.id)); for (const x of now) if (!o.has(x.id)) { h.set(x.id, off(x)); n++; } } return [...h.values()]; };
+  return { n, j: { ...cur, records: [...m.values()], gone, back, st, ways: lay(cur.ways, old.ways, x => ({ ...x, x: 1, ed: t })), cx: lay(cur.cx, old.cx, x => ({ id: x.id, at: x.at, ed: t, by: x.by })) } }; }
+/* what one address may do to the record in an hour: how much it may add, how many photographs and observations of other people's it may take away, how
+   many phones it may be. More than any walk needs; the rest waits on the phone and goes with a later send. Counted under the daily hash, kept an hour */
+const PURSE = { g: 1.5e6, d: 60, i: 20 };
+async function pinPurse(db, env, req) { const ip = req.headers.get('cf-connecting-ip') || 'local', day = new Date().toISOString().slice(0, 10), h = `pinb:${(await sha256(`${ip}|${day}|${env.ADMIN_KEY || ''}|pinb`)).slice(0, 24)}:`;
+  const { results } = await db.prepare('SELECT k FROM hits WHERE k > ? AND k < ? AND t > ?').bind(h, h + '~', now() - H).all(), left = { ...PURSE }; for (const r of results) { const x = r.k.slice(h.length); left[x[0]] -= +x.slice(1).split('.')[0] || 0; }
+  return { left, spend: async o => { const q = Object.entries(o).filter(([, n]) => n > 0).map(([k, n]) => db.prepare('INSERT INTO hits (k, t) VALUES (?, ?)').bind(h + k + n, now())); if (q.length) await db.batch(q); } }; }
+/* what a phone sent, laid over the record. Nothing is later than now, so no edit can hold a tree for good; a tree stays the phone's that met it, whatever
+   a later edit says; and a tree is taken away only by that phone, which proves itself by a word only it and this site know (kept here as its hash) */
+function pinLay(j, n, o, tight) { const { me, kh, t, left, used } = o, T = x => Math.min(+x || 0, t), late = r => (r && (+r.ed > t || (Array.isArray(r.hx) && r.hx.some(e => e && +e.at > t))) ? { ...r, ed: T(r.ed), ...(Array.isArray(r.hx) ? { hx: r.hx.filter(e => e && +e.at <= t) } : {}) } : r);
+  used.d = used.i = used.x = 0; const was = j.records.map(late), kept = new Map(was.map(r => [r.id, r])), PT = { m: null }, part = () => { if (!PT.m) { PT.m = new Map(); for (const r of was) for (const k of ['ph', 'ob']) if (Array.isArray(r[k])) for (const p of r[k]) if (p && p.id) PT.m.set(p.id, [r, p]); } return PT.m; };
+  const pk = { ...j.pk }; if (me && kh && !pk[me] && left.i > 0) { pk[me] = kh; used.i = 1; } const mine = !!me && (!pk[me] || pk[me] === kh);
+  const g = {}, G = {}; for (const k in j.gone) G[k] = T(j.gone[k]);
+  if (n.gone && typeof n.gone === 'object') for (const k in n.gone) { const at = T(n.gone[k]); if (k.length > 40 || !(at > (G[k] || 0)) || at <= (j.back[k] || 0) || (j.back[k] && +n.gone[k] > t + 300e3)) continue; const r = kept.get(k), p = r ? null : part().get(k); if (!r && !p) continue;
+    if (r) { if (r.by && !(mine && r.by === me)) continue; if (!r.by && !me) continue; used.x++; }
+    else if (!(mine && (p[0].by === me || p[1].by === me))) { if (used.d >= left.d) continue; used.d++; } g[k] = at; if (p) used.x++; }
+  let add = 0; const size = x => (x ? JSON.stringify(x).length : 0), fits = (x, h) => { if (!tight) return true; const d = Math.max(size(x) - size(h), [...(x.ph || []), ...(x.ob || [])].reduce((a, p) => a + (p && !part().has(p.id) ? size(p) : 0), 0)); if (d <= 0) return true; if (add + d > left.g) return false; add += d; return true; };
+  const core = r => JSON.stringify(Object.keys(r).filter(k => !/^(ed|at|by|hx|ph|ob|gx)$/.test(k)).sort().map(k => [k, r[k]]));
+  const recs = []; for (const x of n.records) { const r0 = pinTree(x); if (!r0) continue; const h = kept.get(r0.id); let r = late(r0); if (h) { if (h.by && r.by !== h.by) r = { ...r, by: h.by }; /* a phone whose clock is ahead sends the same tree again: not an edit */ if (+r0.ed > t && core(h) === core(r)) r.ed = h.ed; } if (fits(r, h)) recs.push(r); }
+  const lay = (now, sent, max, ok) => { const a = now.map(late), h = new Map(a.map(x => [x.id, x])); return waysMerge(a, (Array.isArray(sent) ? sent.slice(0, max) : []).map(ok).filter(x => x && fits(x, h.get(x.id))).map(late)).slice(0, max); };
+  const mm = keepMerge({ records: was, gone: G }, { records: recs, gone: g });
+  return { records: mm.records, gone: mm.gone, st: j.st, ways: lay(j.ways, n.ways, 2000, pinWay), cx: lay(j.cx, n.cx, 4000, pinCx), pk, back: j.back }; }
 async function pinetumApi(db, env, req, name) { const m = req.method; if (!env.MEDIA) return fail(503, 'no store');
   if (!name && m === 'GET') { const { o, j } = await pinRead(env); if (o && req.headers.get('if-none-match') === o.httpEtag) return new Response(null, { status: 304, headers: { etag: o.httpEtag, 'cache-control': 'no-store' } });
     return new Response(JSON.stringify(pinOpen(j)), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...(o ? { etag: o.httpEtag } : {}) } }); }
   if (!name && m === 'PUT') { if (await tooMany(db, env, req, 'pinetum', 600, 10 * 60e3)) return fail(429, 'slow down');
     const b = await req.text(); if (!b || b.length > PIN.json) return fail(400, 'size'); let n; try { n = JSON.parse(b); } catch (e) { return fail(400, 'json'); } if (!n || !Array.isArray(n.records)) return fail(400, 'json');
     const me = typeof n.me === 'string' && /^[a-z0-9]{4}$/.test(n.me) ? n.me : '';
-    const w = await pinWrite(env, j => { const own = {}; for (const r of j.records) own[r.id] = r.by;
-      /* a phone takes away only its own trees */
-      const g = {}; if (n.gone && typeof n.gone === 'object') for (const k in n.gone) if (typeof k === 'string' && k.length <= 40 && (!(k in own) || own[k] === me || !own[k])) g[k] = +n.gone[k] || 0;
-      const mm = keepMerge({ records: j.records, gone: j.gone }, { records: n.records.map(pinTree).filter(Boolean), gone: g }); return { records: mm.records, gone: mm.gone, st: j.st, ways: waysMerge(j.ways, Array.isArray(n.ways) ? n.ways.slice(0, 2000).map(pinWay).filter(Boolean) : []), cx: waysMerge(j.cx || [], Array.isArray(n.cx) ? n.cx.slice(0, 4000).map(pinCx).filter(Boolean) : []).slice(0, 4000) }; });
-    if (w === 'size' || w === 'busy') return fail(w === 'size' ? 400 : 409, w); try { await pinSnap(env, w.j, new Date().toISOString().slice(0, 7)); } catch (e) { /* the next one keeps it */ } return new Response(JSON.stringify(pinOpen(w.j)), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store', etag: w.etag } }); }
+    const kh = typeof n.key === 'string' && /^[a-z0-9]{20,40}$/.test(n.key) ? (await sha256('pin|' + n.key)).slice(0, 24) : '', purse = await pinPurse(db, env, req), used = { d: 0, i: 0, x: 0 }, t = now();
+    const w = await pinWrite(env, (j, tight) => pinLay(j, n, { me, kh, t, left: purse.left, used }, tight), purse.left.g);
+    if (w === 'size' || w === 'busy') return fail(w === 'size' ? 400 : 409, w); await purse.spend({ g: w.grew, d: used.d, i: used.i });
+    try { if (used.x) await pinBefore(env, w.was, new Date().toISOString().replace(/T(..).*/, '-$10000')); await pinSnap(env, w.j, new Date().toISOString().slice(0, 7)); } catch (e) { /* the next one keeps it */ }
+    return new Response(JSON.stringify(pinOpen(w.j)), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store', etag: w.etag } }); }
   if (name === 'snaps' && m === 'GET') return json({ snaps: await pinSnaps(env) });
   /* every open tree as rows, for a spreadsheet that reads it by itself (=IMPORTDATA): the pinetum's live master list, newest seen first */
   if (name === 'trees.csv' && m === 'GET') { const { j } = await pinRead(env), o = pinOpen(j), q = v => { const x = String(v == null ? '' : v).replace(/\r?\n/g, ' '); if (/^-?\d+(\.\d+)?$/.test(x)) return x; return /[",]/.test(x) || /^[=+\-@]/.test(x) ? '"' + (/^[=+\-@]/.test(x) ? "'" : '') + x.replace(/"/g, '""') + '"' : x; }, d = t => t ? new Date(+t).toISOString().slice(0, 10) : '';
     const seen = r => Math.max(+r.at || 0, ...(r.ob || []).map(x => +x.at || 0), ...(r.ph || []).map(x => +x.at || 0)), rows = o.records.filter(r => r && r.lat != null).sort((a, b) => seen(b) - seen(a));
     return new Response(['NO.,NAME,HEIGHT M,GIRTH CM,STATUS,HEALTH,LABEL,ID,MARK,LAT,LON,FIRST,LAST SEEN,SEEN,PHOTOS,PHOTO,CHANGES'].concat(rows.map(r => [r.no, r.l, r.hm || (r.ch ? Math.round(r.ch) : ''), r.gi, r.st, r.cd, r.lb, r.vf, o.st[r.id] || '', (+r.lat).toFixed(6), (+r.lon).toFixed(6), d(r.at), d(seen(r)), (r.ob || []).length, (r.ph || []).length, (r.ph || [])[0] ? new URL(req.url).origin + '/api/pinetum/p-' + r.ph[0].id + '.jpg' : '', (r.hx || []).length].map(q).join(','))).join('\n') + '\n', { headers: { 'content-type': 'text/csv; charset=utf-8', 'cache-control': 'no-store' } }); }
-  { const sm = /^snap-(\d{4}-\d\d(?:-\d\d)?)\.json$/.exec(name || ''); if (sm && m === 'GET') { const o = await env.MEDIA.get('pinetum/snap/' + sm[1] + '.json'); if (!o) return fail(404, 'not found'); let j = {}; try { j = await o.json(); } catch (e) { return fail(404, 'not found'); } return new Response(JSON.stringify({ k: sm[1], ...pinOpen(j) }), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=31536000, immutable' } }); } }
-  if (name === 'companion.json' && m === 'GET') { const o = await env.MEDIA.get('pinetum/companion.json'); return o ? new Response(o.body, { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } }) : json({ blocks: [], items: [] }); }
+  { const sm = /^snap-(\d{4}-\d\d(?:-\d\d)?)\.json$/.exec(name || ''); if (sm && m === 'GET') { const o = await r2Get(env, 'pinetum/snap/' + sm[1] + '.json'); if (!o) return fail(404, 'not found'); let j = {}; try { j = await o.json(); } catch (e) { return fail(404, 'not found'); } return new Response(JSON.stringify({ k: sm[1], ...pinOpen(j) }), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=31536000, immutable' } }); } }
+  if (name === 'companion.json' && m === 'GET') { const o = await r2Get(env, 'pinetum/companion.json'); return o ? new Response(o.body, { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } }) : json({ blocks: [], items: [] }); }
   if (!PIN.photo.test(name || '')) return fail(404, 'not found');
-  if (m === 'GET') { const o = await env.MEDIA.get('pinetum/' + name); if (!o) return fail(404, 'not found'); return new Response(o.body, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=31536000, immutable', 'x-content-type-options': 'nosniff' } }); }
+  if (m === 'GET') { const o = await r2Get(env, 'pinetum/' + name); if (!o) return fail(404, 'not found'); return new Response(o.body, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=31536000, immutable', 'x-content-type-options': 'nosniff' } }); }
   if (m === 'PUT') { if (await tooMany(db, env, req, 'pinetum-p', 300, 10 * 60e3)) return fail(429, 'slow down'); const u8 = new Uint8Array(await req.arrayBuffer()); if (!u8.length || u8.length > PIN.jpg || u8[0] !== 0xFF || u8[1] !== 0xD8) return fail(400, 'jpeg');
-    if (await env.MEDIA.head('pinetum/' + name)) return json({ ok: true }); await env.MEDIA.put('pinetum/' + name, u8, { httpMetadata: { contentType: 'image/jpeg' } }); return json({ ok: true }); }
+    if (await r2Head(env, 'pinetum/' + name)) return json({ ok: true }); await r2Put(env, 'pinetum/' + name, u8, 'image/jpeg'); return json({ ok: true }); }
   return fail(405, 'method'); }
 /* the approval page: every tree (the hidden too), a tree's mark, and the pinetum's own lists (blocks, sections, species, numbered trees) */
 async function pinetumAdmin(env, req) { if (!env.MEDIA) return fail(503, 'no store');
-  if (req.method === 'GET') { const { j } = await pinRead(env); const c = await env.MEDIA.get('pinetum/companion.json'); let cj = null; try { cj = c ? await c.json() : null; } catch (e) { cj = null; } return json({ ...j, companion: cj, snaps: await pinSnaps(env) }); }
+  if (req.method === 'GET') { const { j } = await pinRead(env); const c = await r2Get(env, 'pinetum/companion.json'); let cj = null; try { cj = c ? await c.json() : null; } catch (e) { cj = null; } const { pk, back, ...open } = j; return json({ ...open, companion: cj, snaps: await pinSnaps(env), before: await pinSnaps(env, 'before/'), size: JSON.stringify(j).length, max: PIN.json }); }
   if (req.method !== 'POST') return fail(405, 'method'); const b = await body(req);
   if (b && b.snap) { const { j } = await pinRead(env), k = new Date().toISOString().slice(0, 10); return json({ ok: true, k, made: await pinSnap(env, j, k) }); }
-  if (b && b.companion) { const t = JSON.stringify(b.companion); if (t.length > PIN.comp || typeof b.companion !== 'object') return fail(400, 'size'); await env.MEDIA.put('pinetum/companion.json', t, { httpMetadata: { contentType: 'application/json' } }); return json({ ok: true }); }
+  if (b && b.companion) { const t = JSON.stringify(b.companion); if (t.length > PIN.comp || typeof b.companion !== 'object') return fail(400, 'size'); await r2Put(env, 'pinetum/companion.json', t, 'application/json'); return json({ ok: true }); }
+  /* PUT BACK: what a copy holds and the record has lost returns. AS IT WAS (whole): the record stands as it did in the copy. The record as it is now is kept first, so either can be undone */
+  if (b && typeof b.back === 'string') { const at = b.before ? 'before/' : 'snap/'; if (!(b.before ? PBEF : PSNAP).test(b.back)) return fail(400, 'copy'); const c = await r2Get(env, 'pinetum/' + at + b.back + '.json'); let old = null; try { old = c ? pinIs(await c.json()) : null; } catch (e) { old = null; } if (!old || !old.records.length) return fail(404, 'no copy');
+    const { j } = await pinRead(env); await pinBefore(env, j, new Date().toISOString().replace(/T(..):(..):(..).*/, '-$1$2$3')); let k = 0; const w = await pinWrite(env, cur => { const r = pinBack(cur, old, !!b.whole, now()); k = r.n; return k ? r.j : null; }); return typeof w === 'string' ? fail(409, w) : json({ ok: true, n: k }); }
   if (!b || typeof b.id !== 'string' || (b.s && !PIN.st.test(b.s))) return fail(400, 'mark');
   const w = await pinWrite(env, j => { if (b.s) j.st[b.id] = b.s; else delete j.st[b.id]; return j; }); return typeof w === 'string' ? fail(409, w) : json({ ok: true }); }
 const farmMerge = (a, b) => FARM.merge(a, b);
 async function keepApi(db, env, req, key, name) { const m = req.method;
-  if (!KEEPS.key.test(key || '')) return fail(404, 'not found'); if (!env.MEDIA) return fail(503, 'no store'); const base = `${PREVIEW && /^f/.test(name || '') ? 'preview/' : ''}keep/${key}/`;
-  if (!name && m === 'GET') { const l = await env.MEDIA.list({ prefix: base, limit: 1000 }); return json({ files: (l.objects || []).map(o => ({ n: o.key.slice(base.length), b: o.size })) }); }
+  if (!KEEPS.key.test(key || '')) return fail(404, 'not found'); if (!env.MEDIA) return fail(503, 'no store'); const base = `${PRE}keep/${key}/`;
+  /* a preview's farm starts empty; its conifer list starts from the live one, and is kept apart from there on */
+  const got = async n => { const o = await env.MEDIA.get(base + n); return o || !PRE || /^f/.test(n) ? { o, own: !!o } : { o: await env.MEDIA.get(`keep/${key}/${n}`), own: false }; };
+  if (!name && m === 'GET') { return json({ files: (await r2Keys(env, `keep/${key}/`, true)).map(o => ({ n: o.k.slice(key.length + 6), b: o.n })) }); }
   /* the notes of a list, as rows a spreadsheet can read (=IMPORTDATA of this address): newest first */
-  if (name === 'notes.csv' && m === 'GET') { const o = await env.MEDIA.get(base + 'conifers.json'); let j = null; try { j = o ? JSON.parse(await o.text()) : null; } catch (e) { j = null; }
+  if (name === 'notes.csv' && m === 'GET') { const { o } = await got('conifers.json'); let j = null; try { j = o ? JSON.parse(await o.text()) : null; } catch (e) { j = null; }
     const q = v => { if (typeof v === 'number') return String(v); const t = String(v == null ? '' : v).replace(/\r?\n/g, ' '); return /[",]/.test(t) || /^[=+\-@]/.test(t) ? '"' + (/^[=+\-@]/.test(t) ? "'" : '') + t.replace(/"/g, '""') + '"' : t; };
     const rows = (Array.isArray(j && j.notes) ? j.notes : []).filter(n => n && typeof n.t === 'string').sort((x, y) => (+y.at || 0) - (+x.at || 0))
       .map(n => [new Date(+n.at || 0).toISOString().slice(0, 16).replace('T', ' '), n.by || '', Array.isArray(n.v) ? n.v[0] || '' : '', Array.isArray(n.v) ? n.v[1] || '' : '', Array.isArray(n.v) ? n.v[2] || '' : '', n.t].map(q).join(','));
     return new Response(['DATE,PHONE,VIEW,LAT,LON,NOTE'].concat(rows).join('\n') + '\n', { headers: { 'content-type': 'text/csv; charset=utf-8', 'cache-control': 'private, no-store' } }); }
   if (!KEEPS.name.test(name || '')) return fail(404, 'not found'); const isJ = name.endsWith('.json');
-  if (m === 'GET') { const o = await env.MEDIA.get(base + name); if (!o) return fail(404, 'not found'); if (isJ && req.headers.get('if-none-match') === o.httpEtag) return new Response(null, { status: 304, headers: { etag: o.httpEtag, 'cache-control': 'private, no-store' } });
+  if (m === 'GET') { const { o } = await got(name); if (!o) return fail(404, 'not found'); if (isJ && req.headers.get('if-none-match') === o.httpEtag) return new Response(null, { status: 304, headers: { etag: o.httpEtag, 'cache-control': 'private, no-store' } });
     if (isJ) return new Response(o.body, { headers: { 'content-type': 'application/json', 'cache-control': 'private, no-store', etag: o.httpEtag } }); return new Response(o.body, { headers: { 'content-type': isJ ? 'application/json' : 'image/jpeg', 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' } }); }
   if (m === 'PUT') { if (await tooMany(db, env, req, 'keep', 600, 10 * 60e3)) return fail(429, 'slow down');
     const b = new Uint8Array(await req.arrayBuffer()); if (!b.length || b.length > (isJ ? KEEPS.json : KEEPS.jpg)) return fail(400, 'size');
@@ -1899,9 +1983,9 @@ async function keepApi(db, env, req, key, name) { const m = req.method;
       if (farm) j = { v: 1, set: ob(j.set) ? j.set : {}, o: tidy(j.o), e: tidy(j.e) };
       /* several phones on one KEY: what comes in is laid over what is kept, the newer of each tree winning, and kept only if no other phone
          kept in between (else read again and laid again); the whole goes back, so each phone has everyone's */
-      for (let i = 0; i < 6; i++) { const cur = await env.MEDIA.get(base + name); let old = {}; if (cur) { const raw = await cur.text(); try { old = JSON.parse(raw); if (!ob(old)) throw 0; } catch (e) { old = {}; await env.MEDIA.put(base + 'aside-' + Date.now() + '.json', raw); /* one that cannot be read is put aside whole, never written over */ } }
+      for (let i = 0; i < 6; i++) { const { o: cur, own } = await got(name); let old = {}; if (cur) { const raw = await cur.text(); try { old = JSON.parse(raw); if (!ob(old)) throw 0; } catch (e) { old = {}; await env.MEDIA.put(base + 'aside-' + Date.now() + '.json', raw); /* one that cannot be read is put aside whole, never written over */ } }
         const out = JSON.stringify(farm ? farmMerge(old, j) : keepMerge(old, j)); if (out.length > KEEPS.json) return fail(400, 'size');
-        const done = await env.MEDIA.put(base + name, out, { httpMetadata: { contentType: 'application/json' }, ...(cur ? { onlyIf: { etagMatches: cur.etag } } : {}) });
+        const done = await env.MEDIA.put(base + name, out, { httpMetadata: { contentType: 'application/json' }, ...(own ? { onlyIf: { etagMatches: cur.etag } } : {}) });
         if (done) return new Response(out, { headers: { 'content-type': 'application/json', 'cache-control': 'private, no-store', etag: done.httpEtag } }); }
       return fail(409, 'busy'); }
     if (b[0] !== 0xFF || b[1] !== 0xD8) return fail(400, 'jpeg');
@@ -1975,31 +2059,51 @@ async function overview(db) {
   const r2 = await r2Bytes(db), use = { req: (today['~req'] || 0) + USE.req, w: (today['~w'] || 0) + USE.w, r2, cap: CAP, level: levelOf() };
   return json({ use, stories, places, posts, jobs, printers: pr, week: Object.fromEntries(tr.map(r => [r.k, r.n])), today, at: now() });
 }
-async function exportAll(db) {
+/* the tables a backup holds whole, each with its columns. Not in it: prints waiting, counts of visits an hour, the day's passes, map tiles (all short-lived), and the printers' secrets */
+const KEPT = { species: 'id, n, cn, ic, g, ph, first', traffic: 'day, k, n', stamps: 'pass, who, island, day, at', gifts: 'k, n, at', links: 'who, k, v, at', play_likes: 'code, who, at', play_stats: 'code, opens', isle_plays: 'isle, code, at', notes: 'id, card, t, at',
+  classes: 'isle, doc, at', class_marks: 'isle, cls, sid, week, at', class_links: 'isle, cls, sid, link, at', cardpics: 'card, slot, type, bytes, at', cardset: 'card, speed, shade', tapes: 'id, who, name, type, bytes, at' };
+const STORY_KEPT = 'id, code, kind, status, body, lat, lng, dest, created, decided, star, who, gone, origin, here, grp, quiet';
+const lateTables = db => Promise.all([stampTable(db), giftTable(db), linkTable(db), playTable(db), islePlayTable(db), noteTable(db)]);
+async function exportAll(db, env) {
+  await lateTables(db);
   const q = async s => (await db.prepare(s).all()).results;
   const out = { site: 'novel.global', build: BUILD, at: new Date().toISOString(),
     talk: await q('SELECT * FROM talk ORDER BY at DESC'), makers: await q('SELECT * FROM makers ORDER BY first'),
-    stories: await q('SELECT id, code, kind, status, body, lat, lng, dest, created, decided, star, who, gone, origin, full, (photo IS NOT NULL OR pic IS NOT NULL) AS has_photo FROM stories ORDER BY created DESC'),
-    places: await q(`SELECT ${PLACE_COLS} FROM places ORDER BY created DESC`), posts: await q('SELECT id, slug, title, summary, body, cat, links, day, status, created, updated FROM posts ORDER BY created DESC'),
-    printers: await q('SELECT id, name, paper, mesh, auto, live, seen, token IS NOT NULL AS paired FROM printers ORDER BY id'), settings: await settingsOf(db).then(x => { delete x.note; delete x.noteKey; delete x.noteSlip; delete x.notePub; return x; }), species: await q('SELECT * FROM species ORDER BY first'), traffic: await q('SELECT day, k, n FROM traffic ORDER BY day DESC, k') };
+    stories: await q(`SELECT ${STORY_KEPT}, full, pic, art, (photo IS NOT NULL OR pic IS NOT NULL) AS has_photo FROM stories ORDER BY created DESC`),
+    places: await q(`SELECT ${PLACE_COLS} FROM places ORDER BY created DESC`), posts: await q('SELECT id, slug, title, summary, body, cat, links, day, status, created, updated, cov FROM posts ORDER BY created DESC'),
+    printers: await q('SELECT id, name, paper, mesh, auto, live, seen, token IS NOT NULL AS paired FROM printers ORDER BY id'), settings: await settingsOf(db).then(x => { delete x.note; delete x.noteKey; delete x.noteSlip; delete x.notePub; return x; }), };
+  for (const t in KEPT) out[t] = await q(`SELECT ${KEPT[t]} FROM ${t}${t === 'species' ? ' ORDER BY first' : t === 'traffic' ? ' ORDER BY day DESC, k' : ''}`);
+  /* the pinetum's own record, which is not in the database: its trees, ways, crowns and marks, and its lists */
+  if (env && env.MEDIA) { const { j } = await pinRead(env), c = await r2Get(env, 'pinetum/companion.json'); let cj = null; try { cj = c ? await c.json() : null; } catch (e) { cj = null; } out.pinetum = { record: j, companion: cj }; }
   return new Response(JSON.stringify(out, null, 1), { headers: { ...JSON_H, 'content-disposition': `attachment; filename="novel-global-${out.at.slice(0, 10)}.json"` } });
 }
 /* a backup brought back (the file DATA downloads): settings set as they were; places, posts, makers, the talk and the stories put back
-   where they are missing, nothing here overwritten. Photographs stay in the backup's zip; printers are paired again, by hand */
-async function restoreAll(db, req) {
+   where they are missing, nothing here overwritten (a code that is back already is only given what it has none of). A code brought back is kept
+   a month from today, however old the backup. A photograph is shown again if its file is still in R2; one that is not stays in the backup's
+   zip; printers are paired again, by hand */
+async function restoreAll(db, env, req) {
   const t = await req.text(); if (t.length > 60e6) return fail(413, 'too large'); let j; try { j = JSON.parse(t); } catch (e) { return fail(400, 'not json'); }
-  if (!j || j.site !== 'novel.global') return fail(400, 'not a backup');
+  if (!j || j.site !== 'novel.global') return fail(400, 'not a backup'); await lateTables(db);
   const v = x => (typeof x === 'string' || typeof x === 'number' ? x : x === true ? 1 : x === false ? 0 : null), ops = [], n = {};
   const put = (tab, cols, rows) => { const ok = (Array.isArray(rows) ? rows : []).filter(r => r && typeof r === 'object' && v(r[cols[0]]) != null).slice(0, 20000); n[tab] = ok.length;
     for (const r of ok) ops.push(db.prepare(`INSERT OR IGNORE INTO ${tab} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`).bind(...cols.map(c => v(r[c])))); };
   const set = (k, x) => ops.push(db.prepare('INSERT INTO settings (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v').bind(k, x));
   for (const [k, x] of Object.entries(j.settings || {})) { if (k in SETTINGS && typeof x === 'boolean') set(k, x ? '1' : '0'); else if (k in CHOICES && CHOICES[k].some(c => String(c) === String(x))) set(k, String(x)); else if (k in TEXTS && typeof x === 'string') set(k, x.slice(0, TEXTS[k])); }
   put('places', PLACE_COLS.split(', '), j.places);
-  put('posts', ['id', 'slug', 'title', 'summary', 'body', 'cat', 'links', 'day', 'status', 'created', 'updated'], j.posts);
-  put('makers', ['who', 'first', 'last', 'posts', 'stage', 'lv', 'kin'], j.makers);
-  put('talk', ['id', 'sec', 'who', 'text', 're', 'at', 'hidden'], j.talk);
-  put('stories', ['id', 'code', 'kind', 'status', 'body', 'lat', 'lng', 'dest', 'created', 'decided', 'star', 'who', 'gone', 'origin'], j.stories);
+  /* which files are there: a row says it has one only if it does */
+  const rows = x => (Array.isArray(x) ? x.filter(r => r && typeof r === 'object') : []), files = async (p, any, end = '') => new Set(env && env.MEDIA && any ? (await r2Keys(env, p, p === 'art/')).map(o => o.k.slice(p.length, end ? -end.length : undefined)) : []);
+  const S = rows(j.stories), F = { pic: await files('photo/', S.some(r => r.has_photo || r.pic), '.jpg'), full: await files('full/', S.some(r => r.full), '.jpg'), art: await files('art/', S.some(r => r.art)) }, C = await files('cover/', rows(j.posts).some(r => r.cov), '.jpg'), K = await files('card/', rows(j.cardpics).length), T = await files('tape/', rows(j.tapes).length);
+  put('posts', ['id', 'slug', 'title', 'summary', 'body', 'cat', 'links', 'day', 'status', 'created', 'updated', 'cov'], rows(j.posts).map(r => ({ ...r, cov: C.has(r.id) ? r.cov : null })));
+  const until = now() + KEEP.made, mk = ['who', 'first', 'last', 'posts', 'stage', 'lv', 'kin', 'printed', 'keep', 'claimed', 'animal', 'via'];
+  { const ok = rows(j.makers).filter(r => typeof r.who === 'string' && v(r.first) != null).slice(0, 20000); n.makers = ok.length;
+    for (const r of ok) ops.push(db.prepare(`INSERT INTO makers (${mk.join(', ')}) VALUES (${mk.map(() => '?').join(', ')}) ON CONFLICT(who) DO UPDATE SET first = min(first, excluded.first), lv = max(COALESCE(lv, 0), COALESCE(excluded.lv, 0)), keep = max(COALESCE(keep, 0), excluded.keep), ${['printed', 'claimed', 'animal', 'via'].map(c => `${c} = COALESCE(${c}, excluded.${c})`).join(', ')}`)
+      .bind(...mk.map(c => c === 'keep' ? Math.max(+r.keep || 0, until) : c === 'last' ? v(r.last) || v(r.first) : c === 'posts' ? +r.posts || 0 : v(r[c])))); }
+  put('talk', ['id', 'sec', 'who', 'text', 're', 'at', 'hidden', 'k'], j.talk);
+  put('stories', [...STORY_KEPT.split(', '), 'pic', 'full', 'art'], S.map(r => ({ ...r, pic: F.pic.has(r.id) ? +r.pic || 1 : null, full: F.full.has(r.id) ? r.full : null, art: F.art.has(r.id) ? r.art : null })));
+  for (const t in KEPT) put(t, KEPT[t].split(', '), t === 'cardpics' ? rows(j.cardpics).filter(r => K.has(`${r.card}/${r.slot}`)) : t === 'tapes' ? rows(j.tapes).filter(r => T.has(r.id)) : j[t]);
   for (let i = 0; i < ops.length; i += 50) await db.batch(ops.slice(i, i + 50));
+  if (env && env.MEDIA && j.pinetum && typeof j.pinetum === 'object') { let k = 0; const w = await pinWrite(env, cur => { const b = pinBack(cur, pinIs(j.pinetum.record), false, now()); k = b.n; return k ? b.j : null; }); n.trees = typeof w === 'string' ? 0 : k;
+    if (j.pinetum.companion && !(await r2Head(env, 'pinetum/companion.json'))) await r2Put(env, 'pinetum/companion.json', JSON.stringify(j.pinetum.companion), 'application/json'); }
   return json({ ok: true, ...n });
 }
 async function importPlaces(db, req) {

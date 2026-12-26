@@ -27,6 +27,7 @@
 | `repo-static/sw.js` | service worker: bump `V` on every change |
 | `receiver/` | the Python receiver (`pull.py`) |
 | `test/api.mjs` | API checks (wrangler test harness) |
+| `test/apart.mjs` | A preview beside the live site on one bucket, and the islands' places |
 | `test/run.mjs` | browser checks (Playwright) |
 | `dist/` | build output: never edit |
 

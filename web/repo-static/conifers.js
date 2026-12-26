@@ -228,6 +228,8 @@
       if (prev.lat !== undefined || prev.lon !== undefined) { prev.lat = o.lat; prev.lon = o.lon; } if (Object.keys(prev).length) hxAdd(r, prev); }); }
   /* which phone made a tree: four letters of its own, so five phones on one KEY can be told apart in the table */
   var ME = get('da.conifers.me.v1', ''); if (!/^[a-z0-9]{4}$/.test(ME)) { ME = Math.random().toString(36).slice(2, 6).padEnd(4, '0'); put('da.conifers.me.v1', ME); }
+  /* and a word only this phone and novel.global know, never shown: it proves the four letters are this phone's when it takes one of its own trees away */
+  var MW = get('da.conifers.mw.v1', ''); if (!/^[a-z0-9]{26}$/.test(MW)) { MW = Array.prototype.map.call(crypto.getRandomValues(new Uint8Array(26)), function (x) { return 'abcdefghijklmnopqrstuvwxyz0123456789'[x % 36]; }).join(''); put('da.conifers.mw.v1', MW); }
   var NOTES = get('da.conifers.notes.v1', []); if (!Array.isArray(NOTES)) NOTES = [];
   var uid = function () { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); };
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* kept as the browser sees fit */ }
@@ -1398,11 +1400,13 @@
      everyone's comes back here; only trees, what was seen on them and their photographs: never notes, walks or ticks, and nothing met elsewhere ───────── */
   var PETAG = '', PKEPT = get('da.conifers.pkept.v1', {}), pining = 0; PST = get('da.conifers.pst.v1', {}) || {};
   var inPin = function (r) { return r && r.lat != null && metres(HOME0, [r.lat, r.lon]) < 700; };
-  function pinTook(j) { if (!j || !Array.isArray(j.records) || PAST) return; if (Array.isArray(j.ways) || Array.isArray(j.cx)) { MERGING = 1; try { wayMerge(j.ways); cxMerge(j.cx); } finally { MERGING = 0; } } PST = j.st && typeof j.st === 'object' ? j.st : {}; put('da.conifers.pst.v1', PST); MERGING = 1; var need; try { need = merge({ records: j.records, gone: j.gone }); } finally { MERGING = 0; }
+  function pinTook(j) { if (!j || !Array.isArray(j.records) || PAST) return; if (Array.isArray(j.ways) || Array.isArray(j.cx)) { MERGING = 1; try { wayMerge(j.ways); cxMerge(j.cx); } finally { MERGING = 0; } } PST = j.st && typeof j.st === 'object' ? j.st : {}; put('da.conifers.pst.v1', PST); MERGING = 1; var need; try { need = merge({ records: j.records, gone: j.gone, back: j.back }); } finally { MERGING = 0; }
     draw(); MAP.dirty = 1; if (CUR) drawSheet(); if (need.length) pull(need, '@').then(function () { draw(); MAP.dirty = 1; }); }
+  /* a phone whose clock is ahead: once the record has its edits, their times are the record's own, so it never outranks a later edit by someone else */
+  function clockSet(j) { var lim = (+j.at || 0) + 300000; if (!+j.at) return; (j.records || []).forEach(function (r) { var m = recOf(r.id); if (m && (m.ed || 0) > lim) m.ed = r.ed || 0; }); var g = goneM(), n = 0; Object.keys(g).forEach(function (id) { if (g[id] > lim) { g[id] = +j.at; n++; } }); if (n) put('da.conifers.gone.v2', g); }
   function pinNow() { if (pining || navigator.onLine === false) return; pining = 1; var mine = REC.filter(inPin);
-    fetch('/api/pinetum', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ me: ME, records: mine, gone: goneM(), ways: WAYS, cx: CX }) })
-      .then(function (r) { if (!r.ok) throw r.status; PETAG = r.headers.get('etag') || ''; return r.json(); }).then(function (j) { pinTook(j);
+    fetch('/api/pinetum', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ me: ME, key: MW, records: mine, gone: goneM(), ways: WAYS, cx: CX }) })
+      .then(function (r) { if (!r.ok) throw r.status; PETAG = r.headers.get('etag') || ''; return r.json(); }).then(function (j) { clockSet(j); pinTook(j);
         var want = []; REC.filter(inPin).forEach(function (o) { (o.ph || []).forEach(function (p) { if (!PKEPT[p.id]) want.push(p.id); }); });
         return want.slice(0, 30).reduce(function (pr, id) { return pr.then(function () { return one('f', id).then(function (v) { if (!v) { PKEPT[id] = 1; return; } return fetch('/api/pinetum/p-' + id + '.jpg', { method: 'PUT', headers: { 'content-type': 'image/jpeg' }, body: b64(v.src) }).then(function (r2) { if (r2.ok) PKEPT[id] = 1; }); }); }); }, Promise.resolve()).then(function () { put('da.conifers.pkept.v1', PKEPT); }); })
       .catch(function () {}).then(function () { pining = 0; }); }
@@ -1421,7 +1425,10 @@
   $('#kf').addEventListener('submit', function (e) { e.preventDefault(); var v = $('#ki').value.trim().toLowerCase(), m = /([a-z0-9]{26})\s*$/.exec(v), k = m ? m[1] : ''; if (!k) { $('#ki').value = ''; $('#ki').placeholder = say('KEY') + ' ?'; return; } join(k); this.hidden = true; });
   (function () { var m = /^#k=([a-z0-9]{26})$/.exec(location.hash); if (!m) return; try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* file:// */ } join(m[1]); })();
   /* what came in (a file, or what was kept) laid over what is here: the newer of each tree and each thing wins; the photographs it needs, by id */
-  function merge(j) { var need = [], gn = goneM(), jg = j.gone && typeof j.gone === 'object' && !Array.isArray(j.gone) ? j.gone : {}; Object.keys(jg).forEach(function (id) { if (+jg[id] > (gn[id] || 0)) gn[id] = +jg[id]; }); put('da.conifers.gone.v2', gn);
+  function merge(j) { var need = [], gn = goneM(), jg = j.gone && typeof j.gone === 'object' && !Array.isArray(j.gone) ? j.gone : {}; Object.keys(jg).forEach(function (id) { if (+jg[id] > (gn[id] || 0)) gn[id] = +jg[id]; });
+    /* put back on the approval page: no longer gone, here or from any older keep */
+    var bk = get('da.conifers.back.v1', {}); if (!bk || typeof bk !== 'object' || Array.isArray(bk)) bk = {}; var jb = j.back && typeof j.back === 'object' ? j.back : {}; Object.keys(jb).forEach(function (id) { if (+jb[id] > (bk[id] || 0)) bk[id] = +jb[id]; }); if (Object.keys(jb).length) put('da.conifers.back.v1', bk);
+    Object.keys(bk).forEach(function (id) { if (gn[id] && gn[id] <= bk[id]) delete gn[id]; }); put('da.conifers.gone.v2', gn);
     REC = REC.filter(function (r) { return !dead(r, gn); }); FEAT = FEAT.filter(function (f) { return !dead(f, gn); });
     /* the same tree on two phones: the later edit's words, the photographs of both (less those deleted anywhere) */
     var phU = function (a, b) { var seen = {}, out = []; (a || []).concat(b || []).forEach(function (p) { if (p && p.id && !seen[p.id] && !gn[p.id]) { seen[p.id] = 1; out.push(p); } }); return out; };
