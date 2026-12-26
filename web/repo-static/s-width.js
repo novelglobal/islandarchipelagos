@@ -1,0 +1,9 @@
+(async () => { document.querySelectorAll('iframe').forEach(f => { f.setAttribute('aria-hidden','true'); f.inert = true; }); const W = ms => new Promise(r => setTimeout(r, ms)), o = document.getElementById('out'), q = new URLSearchParams(location.search), f = document.getElementById('b'), say = t => { o.textContent += t + '\n'; };
+  f.style.width = (q.get('w') || 375) + 'px'; f.src = (q.get('v') || 's-new.html') + '#overview'; await W(2500); const w = f.contentWindow, d = w.document; let bad = 0, n = 0;
+  const ids = [...new Set([...d.querySelectorAll('[data-tab]')].map(b => b.dataset.tab))], all = w.NAVIDS || q.get('ids').split(',');
+  for (const id of all) { w.location.hash = id; await W(40); for (let i = 0; i < 200 && (d.querySelector('main').hasAttribute('aria-busy') || /^LOADING/.test(d.querySelector('main').textContent)); i++) await W(15); await W(80);
+    d.querySelectorAll('main .fold').forEach(s => s._fold && s._fold(true)); d.querySelectorAll('main details').forEach(x => { x.open = true; }); await W(120); n++;
+    const cw = d.documentElement.clientWidth, out = [...d.querySelectorAll('main *')].filter(e => { const r = e.getBoundingClientRect(); if (r.right <= cw + 1 || !r.width) return false; for (let p = e.parentElement; p && p !== d.body; p = p.parentElement) { const s = w.getComputedStyle(p); if (/auto|scroll|hidden/.test(s.overflowX)) return false; } return true; });
+    const small = [...d.querySelectorAll('main button, main summary, main select')].filter(e => { const r = e.getBoundingClientRect(); return r.height && r.height < 32; }).length;
+    if (out.length || d.documentElement.scrollWidth > cw) { bad++; say(id + ' WIDE ' + d.documentElement.scrollWidth + '/' + cw + ' ' + out.slice(0, 4).map(e => e.tagName + '.' + e.className + ' ' + (e.textContent || '').slice(0, 30)).join(' | ')); } if (small) say(id + ' small keys ' + small); }
+  say('DONE ' + n + ' pages, ' + bad + ' too wide'); })();
