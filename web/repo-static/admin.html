@@ -370,7 +370,7 @@
   .ed .more-in[open] { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
   /* a long page as a list of its parts */
   .fold { position: relative; margin: 0 0 6px !important; } .fold > h3:first-of-type { padding-right: 36px; cursor: pointer; }
-  .fold .fk { position: absolute; right: 10px; top: 8px; width: 34px; height: 34px; padding: 0; border: 0; background: none; } .fold .fk::after { content: ''; position: absolute; left: 12px; top: 10px; width: 8px; height: 8px; border: solid var(--navy); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .15s; } .fold.open .fk::after { transform: translateY(4px) rotate(225deg); }
+  .fold .fk { position: absolute; right: 10px; top: 8px; width: 34px; height: 34px; padding: 0; border: 0; background: none; } .fold .fk::after { content: ''; position: absolute; left: 12px; top: 10px; width: 8px; height: 8px; border: solid var(--navy); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .15s; } .fold.open > .fk::after, .fold.open > h3 > .fk::after { transform: translateY(4px) rotate(225deg); }
   .fold:not(.open) { cursor: pointer; padding-bottom: 12px; } .fold:not(.open):hover { border-color: var(--navy); } .fold:not(.open) > :not(h3:first-of-type):not(.tease) { display: none !important; }
   .fold:not(.open) > .tease { -webkit-line-clamp: 1; display: -webkit-box; pointer-events: none; margin: 0; padding-right: 30px; }
   .fold.open { margin-bottom: 14px !important; }
@@ -482,6 +482,7 @@
   .fold:not(.open) > .tease { flex: 0 0 100%; padding-right: 0; }
   #main .fold:not(.open) > .val { display: block !important; } #main .fold:not(.open):has(> .val) > .tease { display: none !important; }
   .val { min-width: 0; max-width: 100%; font: 400 var(--t-help)/1.4 var(--sans); letter-spacing: 0; color: var(--grey); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ghosts .printer { background: none; box-shadow: none; } .ghosts.open > .printer:first-of-type { margin-top: 12px !important; } .ghosts .printer.fold.open { background: #fff; }
   .fold.open > .val { display: none; }
   .fold .fk { width: 44px; height: 44px; right: 6px; top: 4px; } .fold:not(.open) .fk { top: 50%; margin-top: -22px; } .fold .fk::after { left: 17px; top: 15px; }
   .more-in > summary, .rare > summary { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 0; } .more-in > summary > .val, .rare > summary > .val { margin-left: auto; }

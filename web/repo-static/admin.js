@@ -96,7 +96,7 @@
   /* where each page is in the manual (its sections numbered), beside its heading as §; FIND knows the numbers too. One place to renumber */
   const BOOK = { overview: ['21.3', '11.5'], opening: ['21.5', '19.6'], use: ['21.3'], waiting: ['21.4', '11.4'], places: ['16.2'], talk: ['11.4'], makers: ['6.2'], printers: ['21.6', '4.1'], popups: ['21.7', '19.1'], tune: ['21.9', '10.5'],
     courses: ['13.5', '13.6'], wild: ['13.7', '13.8'], pinetum: ['21.11'], home: ['16.7'], first: ['21.10', '16.8'], words: ['16.6', '16.5'], map: ['16.9', '16.1'], species: ['16.4', '17.3'], posts: ['16.10'], data: ['21.12'], reset: ['21.12'], guide: ['21.12'] };
-  const BOOK_SEC = { 'PAIR AN ISLAND': '3.5', 'OPEN JOINING': '19.6', 'GHOST ISLANDS': '5', 'MESH': '4.3', 'CLASS': '13.6', 'CODES': '6.1', 'THE JOINED SLIP': '6.9', 'BUILDS': '6.7', 'WHO CAN PRINT': '11.4', 'MAKING': '14.6', 'TIME BETWEEN PRINTS': '11.6', 'TOUCH SCREENS': '4.1', 'WHERE IT IS': '21.8',
+  const BOOK_SEC = { 'PAIR AN ISLAND': '3.5', 'OPEN JOINING': '19.6', 'GHOST ISLANDS': '5', 'GHOSTS HERE': '5', 'MESH': '4.3', 'CLASS': '13.6', 'CODES': '6.1', 'THE JOINED SLIP': '6.9', 'BUILDS': '6.7', 'WHO CAN PRINT': '11.4', 'MAKING': '14.6', 'TIME BETWEEN PRINTS': '11.6', 'TOUCH SCREENS': '4.1', 'WHERE IT IS': '21.8',
     'PRINT QUALITY': '10.5', 'STYLES · MOD PACKS': '10.6', 'LAN PARTIES': '8.7', 'WILD AXIS': '13.7', 'BOOK CLUB LISTS': '13.8', 'DEVICES': '16.8', 'BOARD 01 · THE TEMPLATE': '16.5', 'CITIES AND DATA PACKS': '16.1', 'BRING IN PLACES': '16.2' };
   /* drawn beside the heading (data-book), so a heading's own words stay as they are */
   const bookMark = id => { const h = main.querySelector(':scope > h2'), r = BOOK[id]; if (h && r) h.dataset.book = r.join(' · ');
@@ -124,7 +124,7 @@
       if (pair) { const i = out.findIndex(([n]) => headOf(n) === 'PAIR AN ISLAND'); if (i > 0) out.unshift(out.splice(i, 1)[0]); if (i >= 0) out[0][1] = 'o'; }
       const top = head(pg.title), box = document.createDocumentFragment(); box.append(...top, ...out.map(x => x[0]));
       if (rare.length) box.append(el('details', { class: 'rare', 'data-part': 'RARE' }, el('summary', {}, el('span', { text: 'RARELY CHANGED' }), el('span', { class: 'val', text: String(rare.length) })), ...rare.map(x => x[0])));
-      [...out, ...rare].forEach(([n, how]) => { n._st = ST; nameUp(n); if (how !== 'o') foldUp(n); });
+      [...out, ...rare].forEach(([n, how]) => { n._st = ST; nameUp(n); if (how !== 'o' || n.dataset.fold != null) foldUp(n); });
       /* typed and not saved, on this same page: that part stays as it stands */
       if (same) { const kept = [...main.querySelectorAll('section.dirty, form.dirty')].map(n => [secKey(n), n]); kept.forEach(([k, n]) => { const at = [...box.querySelectorAll('section, form')].find(x => secKey(x) === k); if (at) at.replaceWith(n); }); }
       box.querySelectorAll('details').forEach(d => { const k = pg.id + '|' + secKey(d.closest('section') || d) + '|' + (d.querySelector('summary') || d).textContent; d._k = k; if (SEEN.has(k)) d.open = SEEN.get(k); });
@@ -323,7 +323,7 @@
   /* a piece in words: its title, everything known of it, then what it holds */
   function pieceBody(x) {
     let o0 = {}; try { o0 = JSON.parse(x.origin || '{}') || {}; } catch (e) { o0 = {}; }
-    const meta = [x.code, kindOf(x), 'sent ' + when(x.created), x.who ? 'by ' + x.who : '', x.dest ? 'to ' + isleName(x.dest) : 'not sent to a printer', x.jobat || x.job ? 'print ' + ({ held: 'waiting for approval', queued: 'about to go out', expired: 'dropped after a day' }[x.jobat || x.job] || x.jobat || x.job) : '', o0.city || o0.country ? 'from ' + [o0.city, o0.region, o0.country].filter(Boolean).join(', ') : '', o0.dev ? 'on a ' + o0.dev : '', o0.stage ? 'made with ' + o0.stage : '', x.gone ? 'taken down by its maker ' + when(x.gone) : ''].filter(Boolean).join(' · ');
+    const meta = [x.code, kindOf(x), 'sent ' + when(x.created), x.who ? 'by ' + x.who : '', x.dest ? 'to ' + isleName(x.dest) : 'not sent to a printer', x.jobat || x.job ? 'print ' + ({ held: 'waiting for approval', queued: 'about to go out', expired: 'dropped, because it waited too long' }[x.jobat || x.job] || x.jobat || x.job) : '', o0.city || o0.country ? 'from ' + [o0.city, o0.region, o0.country].filter(Boolean).join(', ') : '', o0.dev ? 'on a ' + o0.dev : '', o0.stage ? 'made with ' + o0.stage : '', x.gone ? 'taken down by its maker ' + when(x.gone) : ''].filter(Boolean).join(' · ');
     let body;
     if (x.kind === 'story' || x.kind === 'message') {
       const j = unpack(x.body) || {}; const p = j.p || []; const lines = (j.l || []).filter(Boolean);
@@ -516,7 +516,7 @@
     out.push(`Raspberry Pi: ${p.seen ? 'last heard ' + when(p.seen) : 'never connected'}.`); if (a) out.push(one('Its Wi-Fi', a)); if (a && a.p === 1) out.push('The printer answers.');
     if (p.touch) { out.push(`Touch screen: ${p.touch_seen ? 'last asked ' + when(p.touch_seen) : 'never connected, so check its three set-up lines'}.`); if (a || b) out.push(one('Its screen’s Wi-Fi', b)); if (a && b) out.push(a.n === b.n ? 'Both are on the same Wi-Fi.' : 'They are not on the same Wi-Fi. Set the screen (hold BOOT for three seconds) or the Pi (SET-UP, CHANGE WI-FI) to one both can reach.'); }
     if (a && a.w) out.push(`Near ${a.w}.`); if (a && a.moved) out.push(`Moved ${when(a.moved.at)} from ${a.moved.from}.`);
-    out.push(L ? `Last print: ${L.code === 'DA-TEST' ? 'a test' : L.code === 'DA-STRIP' ? 'a print test' : L.code || 'no code'}, ${({ held: 'waiting for approval', queued: 'about to print', printing: 'printing', printed: 'printed', failed: 'failed', expired: 'dropped after a day' })[L.status] || L.status}, ${when(L.at)}${L.paper ? '' : ', by radio only'}${L.error ? `. It said: ${L.error}` : ''}.` : 'Nothing has been sent to this printer.');
+    out.push(L ? `Last print: ${L.code === 'DA-TEST' ? 'a test' : L.code === 'DA-STRIP' ? 'a print test' : L.code || 'no code'}, ${({ held: 'waiting for approval', queued: 'about to print', printing: 'printing', printed: 'printed', failed: 'failed', expired: 'dropped, because it waited too long' })[L.status] || L.status}, ${when(L.at)}${L.paper ? '' : ', by radio only'}${L.error ? `. It said: ${L.error}` : ''}.` : 'Nothing has been sent to this printer.');
     if (R) out.push(`Last print turned away ${when(R.at)}: ${R.why}.`); out.push(`This week: ${p.printed || 0} printed, ${p.failed || 0} failed, ${p.queued || 0} about to print, ${p.held || 0} waiting for approval.`);
     return el('ul', { class: 'facts' }, ...out.map(t => el('li', { text: t }))); }
   function printerCard(p, st, I) {
@@ -557,6 +557,10 @@
     card.append(more(false, 'MORE ABOUT IT', p.paired ? el('div', { class: 'acts' }, key('PHOTO TEST', e => photoTest(p, e.currentTarget)), can('restart') ? key(near(p.rst) ? 'RESTARTING' : 'RESTART', sure('Restart this printer’s Raspberry Pi? It is back in about a minute and prints READY.', () => setP(p.id, { action: 'restart' }))) : null) : null, isleMore(p)), setup);
     card.querySelectorAll('.acts').forEach(a => { if (!a.children.length) a.remove(); }); return card;
   }
+  /* the ghost islands, together in one folded row: opened, a row each, the one seen last first; pressed, its card */
+  function ghostRow(list, st, I) { const open = p => (p.seen ? 'Last open ' + day(p.seen) : 'Never opened'), g = [...list].sort((a, b) => (b.seen || 0) - (a.seen || 0)), box = el('section', { class: 'printer ghosts', 'data-isle': '*ghosts', 'data-fold': '' });
+    box.append(el('h3', { 'data-key': 'GHOSTS HERE', text: 'GHOST ISLANDS' }), el('span', { class: 'val', text: String(g.length) }), el('small', { class: 'hint', text: 'Islands with no printer. Their prints show on a screen.' }),
+      ...g.map(p => { const c = printerCard(p, st, I); c.querySelector('h3').after(el('span', { class: 'val', text: open(p) })); foldUp(c); return c; })); return box; }
   /* ───────── tracks: LIVING, the lives, stays on the map for every visitor, unless unlocked here ───────── */
   async function stations() {
     const r = await api('settings'); const st = await r.json(); const card = el('section', { class: 'printer' });
@@ -949,7 +953,7 @@
   async function printers() { const r = await api('printers'); const { printers: list } = await r.json(); const st0 = await (await api('settings')).json(), I = jof(st0.isles); BUILD = jof(st0.builds); MESH_ON = !!st0.meshOn;
     /* what is not working first, then by number */
     const worst = { bad: 0, warn: 1, ok: 2, none: 3 }; list.sort((a, b) => worst[isleState(a)[0]] - worst[isleState(b)[0]] || (a.number || 99) - (b.number || 99));
-    return [...head("Printers"), pairCard(list), await joinCard(), await classCard(), await codesCard(), await welcomeCard(), buildsCard(), ...list.map(p => printerCard(p, st0, I))]; }
+    return [...head("Printers"), pairCard(list), await joinCard(), await classCard(), await codesCard(), await welcomeCard(), buildsCard(), ...list.filter(p => !p.ghost).map(p => printerCard(p, st0, I)), ...(list.some(p => p.ghost) ? [ghostRow(list.filter(p => p.ghost), st0, I)] : [])]; }
   /* ───────── builds: what an island's keeper can change from their home. One choice an island (and one for islands with none of their
      own); CUSTOM opens the parts. A keeper only ever sees what is in theirs, and the site refuses the rest ───────── */
   const BPARTS = [['name', 'Name'], ['pics', 'Pictures'], ['links', 'What it takes'], ['cards', 'Cards'], ['picks', 'Favourites'], ['passes', 'Day passes'], ['use', 'Visit stamps'], ['gap', 'Wait between prints'], ['gang', 'Helpers'], ['joins', 'Links to other islands'], ['home', 'Front page']];
@@ -1370,7 +1374,7 @@
     /* who can print: two switches (freePrint, passOn) said as the one choice they are. While freePrint is on, passOn and a printer's own approval do nothing */
     const pairs = prs.filter(p => p.paired && !p.ghost), odd = st.freePrint !== false ? [] : pairs.map(p => [p, goesOut(p, st)]).filter(([, g]) => g === 'straight' || g === 'press');
     const printing = el('section', { class: 'ed' }, el('h3', { text: 'WHO CAN PRINT' }),
-      pick1('Who can print', [['free', 'Straight away', 'Prints go out with no approval.'], ['wait', 'After I approve', 'Each print waits in INBOX → PIECES. One left for a day is dropped, and the piece stays.'], ['pass', 'With a day pass', 'A pass from the island lets one print through that day. Without one, the print waits for you.']],
+      pick1('Who can print', [['free', 'Straight away', 'Prints go out with no approval.'], ['wait', 'After I approve', 'Each print waits in INBOX → PIECES. One left for a week is dropped, and the piece stays.'], ['pass', 'With a day pass', 'A pass from the island lets one print through that day. Without one, the print waits for you.']],
         st.freePrint !== false ? 'free' : st.passOn ? 'pass' : 'wait', v => setNow(v === 'free' ? { freePrint: true } : { freePrint: false, passOn: v === 'pass' }), true),
       odd.length ? hint('Set apart: ' + odd.map(([p, g]) => nameOf(p) + (g === 'press' ? ' prints when someone presses its screen' : ' prints straight away')).join(', ') + '. Change this on each printer under ISLANDS → PRINTERS.') : null);
     const openSec = el('section', { class: 'ed' }, el('h3', { text: 'ALL OPEN' }), hint('Whether someone has to print once before saving, talking and the rest of the site open to them.'),
@@ -1499,7 +1503,7 @@
     ['See what needs me today', 'start waiting worry status', ['Open TODAY. The sentences at the top say what is true now. A red one needs you.', 'Press any sentence or number to go straight to it.']],
     ['Approve or refuse what people send', 'accept reject photo poster queue', ['Open INBOX → PIECES and press a piece.', 'Press APPROVE, REFUSE or ARCHIVE. The next one opens by itself, and UNDO stays for ten seconds.', 'To find an earlier piece, press APPROVED, REFUSED or ARCHIVE at the top. Anything archived can come back for a year.']],
     ['Choose who sees what people make', 'public private everyone visible show', ['Open TODAY → ACCESS and find WHO SEES WHAT PEOPLE MAKE.', 'Choose everyone, or only the maker and their island. It is saved at once.']],
-    ['Check prints before they come out', 'stop printing approval hold free', ['Open TODAY → ACCESS and choose “After I approve” under WHO CAN PRINT.', 'Approve each piece in INBOX → PIECES, and it prints. Do it the same day, because a waiting print is dropped after a day.', 'To let one printer print without you, open it in ISLANDS → PRINTERS, then WHAT IT MAY DO.']],
+    ['Check prints before they come out', 'stop printing approval hold free', ['Open TODAY → ACCESS and choose “After I approve” under WHO CAN PRINT.', 'Approve each piece in INBOX → PIECES, and it prints. Do it within a week. After that, or once twenty newer prints wait for the same printer, a waiting print is dropped.', 'To let one printer print without you, open it in ISLANDS → PRINTERS, then WHAT IT MAY DO.']],
     ['Add a printer', 'new island pair connect code raspberry pi', ['Switch the new island on. It prints a code.', 'Scan the code with your phone, or type its eight letters under ISLANDS → PRINTERS → PAIR AN ISLAND.', 'Give it a name and press APPROVE. If new islands join by themselves, you can skip this.', 'Press TEST PRINT on its card, then open WHAT IT MAY DO and put it on the public map.', 'Open WHERE IT IS and paste a map link, so people can find it.']],
     ['Fix a printer that is not printing', 'broken offline wifi paper not working kines', ['Open ISLANDS → PRINTERS. Anything not working is at the top, with what to check.', 'If it is not answering, check its power. Unplug it and plug it in again.', 'If the printer is not answering, check that it is on, has paper, and its cable is in.', 'If its Wi-Fi has changed, open SET-UP on its card and press CHANGE WI-FI while it is still online.', 'Press TEST PRINT. The answer comes beside the button.']],
     ['Make prints darker or lighter', 'faint pale grey dark quality', ['Open ISLANDS → PRINT LOOK and press LIGHT, NORMAL or DARK. It changes every print straight away.', 'To compare all three on paper, choose a printer and press PRINT TONE TEST.', 'If small words are faint, open PRINT QUALITY on the same page, choose Bold and save.']],
@@ -1788,7 +1792,7 @@
     $('#findk').addEventListener('click', () => { document.body.classList.toggle('finding'); if (document.body.classList.contains('finding')) setTimeout(() => f.focus(), 30); }); }
   /* after FIND: the place on the page with that word, brought into view for a moment */
   function findMark() { const q = FIND_T.toUpperCase(); FIND_T = ''; if (!q) return; const bk = /^§(.+)$/.exec(q), n = bk ? [...main.querySelectorAll('h3[data-book]')].find(x => x.dataset.book === bk[1]) : ([...main.querySelectorAll('h3')].find(x => headOf(x).toUpperCase() === q || (x.dataset.key || '') === q) || [...main.querySelectorAll('h3, label, .check, button, th, summary, .hint')].find(x => x.textContent.toUpperCase().includes(q))); if (!n) return;
-    for (let d = n.closest('details'); d; d = d.parentElement.closest('details')) d.open = true; const fo = n.closest('.fold'); if (fo) fo._fold(true);
+    for (let d = n.closest('details'); d; d = d.parentElement.closest('details')) d.open = true; for (let fo = n.closest('.fold'); fo; fo = fo.parentElement.closest('.fold')) fo._fold(true);
     n.scrollIntoView({ block: 'center' }); const s = n.closest('section, form, .card') || n; if (n.closest('summary')) n.closest('details').open = true; s.classList.add('found'); setTimeout(() => s.classList.remove('found'), 2200); }
   $('#tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'), g = e.target.closest('[data-grp]'); if (b) go(b.dataset.tab); else if (g) toGroup(g.dataset.grp); });
   $('#subs').addEventListener('click', e => { const b = e.target.closest('[data-sub]'); if (b) go(b.dataset.sub); });

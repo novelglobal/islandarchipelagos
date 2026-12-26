@@ -583,6 +583,14 @@ if (run('pair')) try {
   await shot(page, '04-admin-pair.png');
   await page.goto('https://oan.test/admin.html#finder'); await sleep(1800); const wh = await page.evaluate(() => { const c = [...document.querySelectorAll('section.printer[data-isle]')].find(x => /laundromate/i.test(x.textContent)); return c ? [...c.querySelectorAll('h3')].map(h => h.dataset.key || h.textContent.trim()) : []; });
   check('a paired island has its own card, with WHERE IT IS for the map', wh.includes('WHERE IT IS') && wh.includes('SET-UP'), JSON.stringify(wh));
+  /* ghost islands: one folded row for them all; opened, a folded row each; opened, its card */
+  const gi = []; for (const name of ['Same Name', 'Same Name']) gi.push(await (await apiServer.fetch(new URL('/api/ghost', API_O), { method: 'POST', headers: { 'content-type': 'application/json', 'cf-connecting-ip': '10.9.9.9' }, body: JSON.stringify({ name }) })).json());
+  await page.goto('https://oan.test/admin.html#printers'); await page.reload(); await sleep(1800);
+  const gh = await page.evaluate(() => { const vis = e => !!e && e.getClientRects().length > 0, rows = [...document.querySelectorAll('main .ghosts')], g = rows[0], o = { rows: rows.length }; if (!g) return o; const cs = [...g.querySelectorAll(':scope > .printer')];
+    o.n = cs.length; o.val = g.querySelector(':scope > .val').textContent; o.shut = !cs.some(vis); o.real = !g.querySelector('[data-isle="novelglobal"], [data-isle="laundromate"]') && vis(document.querySelector('[data-isle="laundromate"] h3')); g.querySelector(':scope > h3').click(); o.each = cs.every(c => vis(c) && !c.classList.contains('open') && !vis(c.querySelector('details')));
+    cs[0].querySelector(':scope > h3').click(); o.card = vis(cs[0].querySelector('details')) && !cs[1].classList.contains('open') && g.classList.contains('open'); return o; });
+  check('ghost islands stand in one folded row, a folded row each inside it, and each still opens its own card; a real island stays outside', gh.rows === 1 && gh.n >= 2 && gh.val === String(gh.n) && gh.shut && gh.real && gh.each && gh.card, JSON.stringify(gh));
+  for (const g of gi) if (g.id || g.printer) await apiServer.fetch(new URL('/api/admin/printers/' + (g.id || g.printer), API_O), { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + ADMIN_KEY }, body: JSON.stringify({ action: 'drop' }) });
   await ctx.close();
 } catch (e) { results.push(`FAIL  section pair: ${e.message.split('\n')[0]}`); }
 
