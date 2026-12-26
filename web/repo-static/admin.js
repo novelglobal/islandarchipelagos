@@ -10,12 +10,17 @@
   /* each cell of a table carries its column's heading, so on a phone (headings hidden, cells in a row) a number still says what it is */
   new MutationObserver(() => { for (const t of main.querySelectorAll('table.makers:not([data-h])')) { t.dataset.h = '1'; const hs = [...t.querySelectorAll('thead th')].map(th => th.textContent); if (hs.length) for (const tr of t.querySelectorAll('tbody tr')) [...tr.children].forEach((td, i) => { if (hs[i]) td.dataset.h = hs[i]; }); } }).observe(main, { childList: true, subtree: true });
   const el = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (k === 'text') e.textContent = v; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (v != null && v !== false) e.setAttribute(k, v === true ? '' : v); } for (const c of kids.flat()) if (c != null) e.append(c); return e; };
+  /* a word at the foot for a moment: every setting saved says so, and one that did not go through is marked unsaved again */
+  let TOLD = 0, SAVING = null;
+  function tell(t, bad) { let b = $('#told'); if (!b) { b = el('div', { id: 'told', role: 'status', 'aria-live': 'polite' }); document.body.append(b); } b.textContent = t; b.className = 'on' + (bad ? ' bad' : ''); clearTimeout(TOLD); TOLD = setTimeout(() => { b.className = ''; }, bad ? 5000 : 1600); }
+  const unsaved = () => { tell('NOT SAVED · TRY AGAIN', true); if (SAVING && SAVING.isConnected) { SAVING.classList.add('dirty'); pend(); } };
   async function api(path, opt = {}) {
-    const r = await fetch('/api/admin/' + path, { cache: 'no-store', ...opt, headers: { authorization: `Bearer ${KEY}`, 'content-type': 'application/json', ...(opt.headers || {}) } });
+    const keep = path === 'settings' && opt.method === 'POST', r = await fetch('/api/admin/' + path, { cache: 'no-store', ...opt, headers: { authorization: `Bearer ${KEY}`, 'content-type': 'application/json', ...(opt.headers || {}) } }).catch(e => { if (keep) unsaved(); throw e; });
     /* locked only by the password itself: a busy moment (a 503 or 429 from Cloudflare) is an error to try again, never a lock */
     if (r.status === 401 || r.status === 429 || r.status === 503) { const j = await r.clone().json().catch(() => ({}));
       const why = r.status === 401 ? 'WRONG PASSWORD' : r.status === 429 && j.error === 'too many' ? 'TOO MANY TRIES · WAIT TEN MINUTES' : r.status === 503 && /ADMIN_KEY/.test(j.error || '') ? String(j.error).toUpperCase() : '';
       if (why) { lock(why); throw new Error('locked'); } }
+    if (keep) { if (r.ok) tell('SAVED'); else unsaved(); }
     if (!r.ok) throw new Error(String(r.status)); return r;
   }
   const when = t => (t ? new Date(t).toLocaleString('en-AU', { dateStyle: 'medium', timeStyle: 'short' }) : '');
@@ -33,25 +38,29 @@
     /* a path from the manual (#go=SITE → HOME): its page, and the switch on it shown */
     if (/^#go=/.test(location.hash)) { let r = null; try { r = adminAt(decodeURIComponent(location.hash.slice(4))); } catch (e) { r = null; } history.replaceState(null, '', '#' + (r ? r.page : 'overview')); if (r) FIND_T = r.mark || ''; }
     const h = location.hash.slice(1); if (/pair=/.test(location.hash)) tab = 'printers'; else if (pageOf(h)) tab = h; else if (FN_OF[h]) tab = pagesOf(FN_OF[h])[0].id; tab = tab || 'overview'; const t = tab; tab = ''; await show(t, true); badges(); quick(); }
-  /* two switches always at the top: every pop-up off at once (and back on, the same ones), and the label */
+  /* two switches, at the top on a desk and on TODAY everywhere: every pop-up off at once (and back on, the same ones), and the label */
   async function quick() {
     const bar = $('#quick'); if (!bar) return; bar.hidden = false;
     const st = await (await api('settings')).json(); let doc = {}; try { doc = st.pops ? JSON.parse(st.pops) : {}; } catch (e) { doc = {}; } doc.pops = Array.isArray(doc.pops) ? doc.pops : [];
     let L = {}; try { L = st.label ? JSON.parse(st.label) : {}; } catch (e) { L = {}; }
     const live = doc.pops.filter(p => p && p.on).length + (st.popOn && !doc.pops.some(p => p.id === 'milkbar') ? 1 : 0);
-    const pk = el('button', { type: 'button', class: live ? 'on' : '', text: live ? `POP-UPS ON · ${live}` : 'POP-UPS OFF', title: live ? 'Turn every pop-up off now' : 'Turn the pop-ups that were on back on' });
-    pk.onclick = async () => { if (live) { if (!confirm('Turn every pop-up off now? Their links say closed until they are on again.')) return; doc.was = doc.pops.filter(p => p && p.on).map(p => p.id); doc.pops.forEach(p => { p.on = false; }); }
+    const flipPops = async () => { if (live) { if (!confirm('Turn every pop-up off now? Their links say closed until they are on again.')) return; doc.was = doc.pops.filter(p => p && p.on).map(p => p.id); doc.pops.forEach(p => { p.on = false; }); }
       else { const was = Array.isArray(doc.was) ? doc.was : []; if (!was.length) { alert('None were on. Turn one on in POP-UPS.'); return; } doc.pops.forEach(p => { if (was.includes(p.id)) p.on = true; }); delete doc.was; }
       await api('settings', { method: 'POST', body: JSON.stringify({ pops: JSON.stringify(doc), ...(live ? { popOn: false } : {}) }) }); quick(); if (tab === 'popups') show('popups'); };
-    const lk = el('button', { type: 'button', class: L.on ? 'on' : '', text: L.on ? 'LABEL ON' : 'LABEL OFF', title: L.on ? 'Stop showing the label to first visits' : 'Show the label to first visits' });
-    lk.onclick = async () => { L.on = !L.on; await api('settings', { method: 'POST', body: JSON.stringify({ label: JSON.stringify(L) }) }); quick(); if (tab === 'label') show('label'); };
-    bar.replaceChildren(pk, lk); }
+    const flipLabel = async () => { L.on = !L.on; await api('settings', { method: 'POST', body: JSON.stringify({ label: JSON.stringify(L) }) }); quick(); if (tab === 'first') show('first'); };
+    const pair = () => [sw(live, live ? `POP-UPS ON · ${live}` : 'POP-UPS OFF', flipPops, live ? 'Turn every pop-up off now' : 'Turn the pop-ups that were on back on'), sw(L.on, L.on ? 'LABEL ON' : 'LABEL OFF', flipLabel, L.on ? 'Stop showing the label to first visits' : 'Show the label to first visits')];
+    QUICK = pair; bar.replaceChildren(...pair()); quick2(); }
+  let QUICK = null; const quick2 = () => { const b = $('#quick2'); if (b && QUICK) b.replaceChildren(...QUICK()); };
   /* how many wait, beside their names in the rail */
   let NS = {};
   function paintBadges() { const g = { inbox: (NS.waiting || 0) + (NS.places || 0) }; document.querySelectorAll('.n[data-n]').forEach(n => { const k = n.dataset.n, v = k.startsWith('g-') ? g[k.slice(2)] : NS[k]; n.textContent = v || ''; }); }
   async function badges() { try { const o = await (await api('overview')).json(); NS = { waiting: o.stories.waiting || 0, places: o.places.waiting || 0 }; paintBadges(); } catch (e) { /* later */ } }
-  /* a page's own heading, and a line on what it is for */
-  const head = t => [el('h2', { text: t })];
+  /* a page's own heading, and a line on what it is for (ABOUT); a page inside a page (one maker) has its heading alone */
+  const head = (t, bare) => [el('h2', { text: t }), !bare && ABOUT[tab] ? el('p', { class: 'lede', text: ABOUT[tab] }) : null].filter(Boolean);
+  /* a switch says what is on or off, and shows it */
+  const sw = (on, text, onclick, title) => el('button', { type: 'button', class: 'sw' + (on ? ' lit' : ''), role: 'switch', 'aria-checked': on ? 'true' : 'false', text, title, onclick });
+  /* the parts of a long section needed less often, folded until asked for */
+  const more = (open, title, ...kids) => el('details', { class: 'more-in', open: !!open }, el('summary', {}, el('h3', { text: title })), ...kids);
   /* where each page is in the manual (its sections numbered), beside its heading as §; FIND knows the numbers too. One place to renumber */
   const BOOK = { overview: ['21.3', '11.5'], use: ['21.3'], waiting: ['21.4'], shown: ['21.4', '11.4'], refused: ['21.4'], deleted: ['21.4'], places: ['16.2'], talk: ['11.4'], makers: ['6.2'],
     showing: ['21.5', '14.6'], opening: ['21.5', '19.6'], printers: ['21.6', '4.1'], builds: ['6.7', '7.1'], touch: ['4.1'], slip: ['6.9'], popups: ['21.7', '19.1'], finder: ['21.8'],
@@ -74,13 +83,13 @@
     try { const out = []; let whole = pg.parts.length === 1 && !Array.isArray(pg.parts[0]);
       for (const part of pg.parts) { const [fn, keep] = Array.isArray(part) ? part : [part, null];
         await fn(); if (me !== DRAWING) return; const kids = [...main.children];
-        if (!keep) { out.push(...kids.filter(n => !(out.length && n.matches('h2')))); continue; }
+        if (!keep) { out.push(...kids.filter(n => !(out.length && n.matches('h2, .lede')))); continue; }
         const all = claimed.get(fn), first = restOf(fn) === pg;
         out.push(...kids.filter(n => { const h = headOf(n); return h && (keep.includes(h) || (first && !all.has(h))); })); }
       if (me !== DRAWING) return;
       if (!whole) { out.forEach((n, i) => { if (i && n.matches && n.matches('h2')) n.remove(); }); const h2 = out.find(n => n.matches && n.matches('h2')); const name = pg.name.charAt(0) + pg.name.slice(1).toLowerCase();
-        if (h2) h2.textContent = name; else out.unshift(el('h2', { text: name })); }
-      main.replaceChildren(...out); main.removeAttribute('aria-busy'); unNull(main); main.querySelectorAll('textarea').forEach(grow); pend(); learn(pg.id); bookMark(pg.id); if (same) scrollTo(0, y); else scrollTo(0, 0); findMark();
+        if (h2) h2.textContent = name; else out.unshift(...head(name)); }
+      main.replaceChildren(...out); main.removeAttribute('aria-busy'); unNull(main); fold(pg.id); main.querySelectorAll('textarea').forEach(grow); pend(); learn(pg.id); bookMark(pg.id); pathLinks(document, main); if (same) scrollTo(0, y); else scrollTo(0, 0); findMark();
     } catch (e) { main.removeAttribute('aria-busy'); if (e.message !== 'locked') main.replaceChildren(el('p', { class: 'empty', text: 'NO ANSWER · TRY AGAIN' })); }
   }
 
@@ -97,8 +106,8 @@
       el('td', { text: s.cn || '—' }), el('td', { class: 'soft', text: s.n }), el('td', { text: (s.ic || '').toUpperCase() }), el('td', { class: 'soft', text: s.g || '' }), el('td', { text: where(s.n) || 'MARK ONLY' }), el('td', { class: 'soft', text: when(s.first) }),
       el('td', {}, el('a', { href: 'https://www.inaturalist.org/taxa/' + s.id, target: '_blank', rel: 'noopener', class: 'note', text: 'INATURALIST ↗' }), el('button', { type: 'button', class: 'no', text: 'REMOVE', onclick: async () => { if (!confirm('Remove this from the kinds met? A device that meets it again does not tell it again.')) return; await api('species/' + s.id, { method: 'POST', body: '{}' }); species(only).catch(() => {}); } })));
     main.replaceChildren(...head('Species'),
-      el('p', { class: 'note', text: `${all.length} KINDS MET · ${fresh.length} NEW THIS WEEK · ${mark.length} WITH A MARK ONLY. EVERY PULL OF SIGHTINGS ADDS THE KINDS NO DEVICE HAD MET; THE FIRST DEVICE TO MEET ONE TELLS IT HERE ONCE. A KIND IN THE FIELD LIST HAS ITS MONTHS, NEEDS AND WHO TO CALL; ONE WITH A MARK ONLY IS DRAWN BY ITS GROUP UNTIL IT IS ADDED TO src/field.js (THE SHEET BELOW HAS WHAT TO ADD).` }),
-      el('p', { class: 'note', text: 'OFFLINE, EACH DEVICE KEEPS WHAT IT HAS MET: THE SIGHTINGS, EVERY PHOTOGRAPH AND MAP TILE ONCE SEEN (UP TO 3,000), THE FIELD LIST AND THE APP ITSELF. NOTHING IS ASKED WHILE A PAGE IS HIDDEN OR LEFT UNTOUCHED FOR A QUARTER OF AN HOUR.' }),
+      el('p', { class: 'note', text: `${all.length} KINDS MET · ${fresh.length} NEW THIS WEEK · ${mark.length} WITH A MARK ONLY` }),
+      el('p', { class: 'hint', text: 'A kind in the field list has its months, its needs and who to call. A kind with a mark only is drawn by its group until it is added to src/field.js, and the sheet below has what to add. A device tells a kind here once, the first time any device meets it. Offline, each device keeps the sightings, photographs and map tiles it has seen (up to 3,000).' }),
       el('div', { class: 'tools' }, (() => { const q = el('input', { class: 'q', type: 'search', placeholder: 'FIND A KIND', 'aria-label': 'Find a kind', value: SQ }); let tm = 0; q.addEventListener('input', () => { clearTimeout(tm); tm = setTimeout(() => { species.q = q.value; species.more = false; species(only).then(() => { const n = main.querySelector('.tools .q'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }); }, 250); }); return q; })(), el('span', { class: 'cnt', text: `${list.length} SHOWN` })),
       el('div', { class: 'acts' }, pick('', 'ALL'), pick('new', 'NEW THIS WEEK'), pick('mark', 'MARK ONLY'),
         el('button', { type: 'button', text: 'MARK ONLY (.CSV)', onclick: () => save('novel-global-species-to-add.csv', csv(mark, ['id', 'n', 'cn', 'ic', 'g', 'ph']), 'text/csv') })),
@@ -206,7 +215,7 @@
     const j = await (await api('makers/' + who)).json(), m = j.maker || {};
     const st = (j.stories || []).map(x => el('tr', {}, el('td', {}, thumbCanvas(x.thumb) || ''), el('td', { class: 'mono', text: x.code }), el('td', { text: x.kind.toUpperCase() + ' · ' + x.status.toUpperCase() + (x.gone ? ' · TAKEN DOWN' : '') }), el('td', { text: (() => { try { const b = JSON.parse(x.body); return b.text || ''; } catch (e) { return ''; } })() }), el('td', { class: 'soft', text: when(x.created) })));
     const tk = (j.talk || []).map(t => el('tr', {}, el('td', { text: t.sec.toUpperCase() }), el('td', { text: (t.re ? '↳ ' : '') + t.text }), el('td', { class: 'soft', text: when(t.at) + (t.hidden ? ' · HIDDEN' : '') })));
-    main.replaceChildren(...head(who + (m.kin != null ? ' · ' + kinName(m.kin) : '')),
+    main.replaceChildren(...head(who + (m.kin != null ? ' · ' + kinName(m.kin) : ''), true),
       el('p', { class: 'note', text: `LEVEL ${m.lv || 0} · ${m.posts || 0} SENT · FIRST ${when(m.first)} · LAST ${when(m.last)}${m.stage ? ' · ' + String(m.stage).toUpperCase() : ''}` }),
       el('div', { class: 'acts' }, el('button', { type: 'button', text: '← MAKERS', onclick: () => show('makers') }), el('button', { type: 'button', class: 'no', text: 'DELETE THIS MAKER', onclick: async () => { if (prompt('Type ' + who + ' to delete this maker: their stories go to the archive, their board posts and their record go.') !== who) return; await api('makers/' + who, { method: 'POST', body: JSON.stringify({ action: 'delete' }) }); show('makers'); } })),
       el('h3', { text: 'SENT · ' + st.length }), st.length ? el('div', { class: 'tw' }, el('table', { class: 'makers' }, el('tbody', {}, ...st))) : el('p', { class: 'empty', text: 'NOTHING' }),
@@ -388,14 +397,14 @@
     const s0 = await (await api('settings')).json(), on = !!s0.madeShow, set = async v => { if (v === on) return; if (v && !confirm('Show everything approved here to every visitor of novel.global?')) return; await api('settings', { method: 'POST', body: JSON.stringify({ madeShow: v }) }); show(tab); };
     return el('section', { class: 'printer made' + (on ? ' on' : '') }, el('h3', { text: 'WHO SEES WHAT PEOPLE MAKE' }),
       el('div', { class: 'acts big' }, el('button', { type: 'button', class: on ? '' : 'on', text: 'THEIR CODE AND THEIR ISLAND', onclick: () => set(false) }), el('button', { type: 'button', class: on ? 'on' : '', text: 'EVERYONE', onclick: () => set(true) })),
-      el('div', { class: 'note', text: on ? 'NOW: EVERY STORY, POSTER, PHOTOGRAPH AND MADE CARD APPROVED HERE IS SEEN BY EVERY VISITOR, ON THE MAP, THE WALL AND THE NINE.' : 'NOW: A MAKER SEES THEIR OWN BY THEIR CODE, ON ANY DEVICE. MEMBERS OF AN OPEN ISLAND (A CODE THAT HAS PRINTED THERE) SEE WHAT WAS MADE THERE. NOBODY ELSE SEES ANY OF IT. CARDS STARRED HERE STILL SHOW TO ALL. NOTHING IS DELETED.' }),
-      el('small', { class: 'hint', text: 'Everything about who sees what is on this page. Each piece is approved on INBOX → WAITING; whether an island prints before approval is on each printer (ISLANDS → PRINTERS).' }));
+      el('small', { class: 'hint open', text: on ? 'Every visitor now sees every story, poster, photograph and made card approved here: on the map, the wall and the nine.' : 'A maker now sees their own pieces by their code, on any device. Members of an open island see what was made there. Nobody else sees them, except cards you star, which show to everyone. Nothing is deleted.' }),
+      el('small', { class: 'hint', text: 'You approve each piece under INBOX → WAITING. Whether an island prints before approval is set on each printer, under ISLANDS → PRINTERS.' }));
   }
   async function made() { main.replaceChildren(...head('Showing'), await madeSwitch()); }
   async function stories(st) {
     const r = await api('stories?status=' + st); const { stories: list } = await r.json();
-    const clear = st === 'waiting' && list.length ? [el('button', { type: 'button', text: `CLEAR ALL ${list.length} WAITING`, onclick: async () => { if (!confirm(`Refuse and clear all ${list.length} waiting, with their held prints?`)) return; await api('stories/clear', { method: 'POST', body: '{}' }); stories(st); } })] : [];
-    const T = { waiting: ['Waiting', ''], shown: ['Shown', 'On the map and the board for everyone. Star one to hold it up first.'], refused: ['Refused', 'Kept here, photographs and all, and never shown. Archive one to put it away.'], deleted: ['Archive', 'Everything archived or reset, kept for a year: bring one back to waiting, or delete it for good.'] }[st] || [st, ''];
+    const clear = st === 'waiting' && list.length ? [el('button', { type: 'button', class: 'no', text: `CLEAR ALL ${list.length} WAITING`, onclick: async () => { if (!confirm(`Refuse and clear all ${list.length} waiting, with their held prints?`)) return; await api('stories/clear', { method: 'POST', body: '{}' }); stories(st); } })] : [];
+    const T = { waiting: 'Waiting', shown: 'Shown', refused: 'Refused', deleted: 'Archive' }[st] || st;
     let extra = []; if (st === 'deleted') { const gone = (await (await api('places?status=deleted')).json()).places || []; if (gone.length) extra = [el('h3', { class: 'lbl', text: `ARCHIVED PLACES · ${gone.length}` }), ...gone.map(p => el('article', { class: 'card' }, el('div', {}, el('b', { text: p.n }), el('p', { class: 'note', text: [p.cat, p.what, `${p.lat}, ${p.lng}`].filter(Boolean).join(' · ') }),
       el('div', { class: 'acts' }, el('button', { type: 'button', class: 'on', text: 'BRING BACK', onclick: async () => { await api('places/' + p.id, { method: 'POST', body: JSON.stringify({ action: 'restore' }) }); show('deleted'); } }), el('button', { type: 'button', class: 'no', text: 'DELETE FOR GOOD', onclick: async () => { if (!confirm('Delete this place for good?')) return; await api('places/' + p.id, { method: 'POST', body: JSON.stringify({ action: 'purge' }) }); show('deleted'); } })))))]; }
     const q = el('input', { type: 'search', placeholder: 'SEARCH: WORDS, CODE, MAKER, PLACE, PRINTER', class: 'q' }), so = el('select', {}, ...[['new', 'NEWEST'], ['old', 'OLDEST'], ['kind', 'BY KIND'], ['who', 'BY MAKER'], ['pic', 'WITH A PICTURE FIRST']].map(([v, t]) => el('option', { value: v, text: t })));
@@ -409,8 +418,8 @@
     let groups = []; try { groups = String((await (await api('settings')).json()).groups || '').split('\n').map(s => s.trim()).filter(Boolean); } catch (e) { groups = []; }
     const gf = el('select', {}, el('option', { value: '', text: 'EVERY GROUP' }), el('option', { value: '-', text: 'NO GROUP' }), ...groups.map(g => el('option', { value: g, text: g.toUpperCase() })));
     const asGal = () => (localStorage.getItem('da.admin.view') || 'gallery') === 'gallery';
-    const vw = el('button', { type: 'button', class: 'on' }); const setVw = () => { vw.textContent = asGal() ? 'GALLERY · LIST' : 'LIST · GALLERY'; box.classList.toggle('gal', asGal()); };
-    vw.onclick = () => { localStorage.setItem('da.admin.view', asGal() ? 'list' : 'gallery'); setVw(); draw(); };
+    const vws = ['gallery', 'list'].map(v => el('button', { type: 'button', 'data-v': v, text: v.toUpperCase(), onclick: () => { localStorage.setItem('da.admin.view', v); setVw(); draw(); } })), vw = el('span', { class: 'seg' }, ...vws);
+    const setVw = () => { vws.forEach(b => { const on = (b.dataset.v === 'gallery') === asGal(); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }); box.classList.toggle('gal', asGal()); };
     const byG = x => !gf.value || (gf.value === '-' ? !x.grp : x.grp === gf.value);
     /* one drawing a change: found by the search and the group, in the order chosen, then the gallery's tiles or the list's cards (never both) */
     const draw = () => { const w = q.value.trim().toLowerCase(); shown = list.filter(x => (!w || hay(x).includes(w)) && byG(x));
@@ -418,18 +427,20 @@
       count.textContent = shown.length + ' OF ' + list.length; bulk.textContent = st === 'deleted' ? 'DELETE THESE ' + shown.length + ' FOR GOOD' : 'TAKE THESE ' + shown.length + ' OFF NOVEL.GLOBAL'; bulk.hidden = !shown.length || !w;
       const all = shown; box.replaceChildren(...(all.length ? (asGal() ? all.map((x, i) => galTile(x, () => galOpen(all, i, st, groups))) : all.map(storyCard)) : [el('p', { class: 'empty', text: st === 'waiting' ? 'NOTHING WAITING' : 'NONE' })])); };
     q.oninput = draw; so.onchange = draw; gf.onchange = draw; setVw(); draw();
-    main.replaceChildren(...head(T[0]), ...clear, el('div', { class: 'tools' }, q, so, gf, vw, count, bulk), box, ...extra);
+    main.replaceChildren(...head(T), el('div', { class: 'tools' }, q, so, gf, vw, count, bulk, ...clear), box, ...extra);
   }
 
   /* ───────── printers: paired with a token shown once; printing with or without approval; a test print ───────── */
+  const SETUP = new Set();
   async function setP(id, body) { const r = await api('printers/' + id, { method: 'POST', body: JSON.stringify(body) }); return r.json(); }
   function printerCard(p) {
     const seen = p.seen ? `HEARD ${when(p.seen)}` : 'NOT HEARD YET'; const card = el('section', { class: 'printer' });
     /* TURN OFF shows only while its receiver is listening and says it can: the Pi prints a slip, then shuts down safely */
     const fresh = t => t && Date.now() - t < 2 * 60e3; const canOff = p.paired && /\boff\b/.test(p.can || ''), listening = fresh(p.seen);
     const tok = el('div', { class: 'token', hidden: true });
+    const pairKey = el('button', { type: 'button', text: p.paired ? 'NEW TOKEN' : 'PAIR A PRINTER', onclick: async () => { if (p.paired && !confirm('A new token stops the old one working. Go on?')) return; const j = await setP(p.id, { action: 'token' }); tok.hidden = false; tok.textContent = `This token shows once. Put it on the receiver, in /etc/da-pull.env:\n\nDA_SERVER=${location.origin}\nDA_PRINTER=${p.id}\nDA_TOKEN=${j.token}`; } });
     card.append(el('h3', { text: p.name || p.id }),
-      el('div', { class: 'note', text: `${p.id.toUpperCase()} · ${p.paper} MM · ${p.ghost ? 'GHOST (NO PRINTER YET: ITS TWIN PRINTS)' : p.paired ? 'PAIRED' : 'NOT PAIRED'} · ${seen} · ${p.held} WAITING APPROVAL · ${p.queued} IN QUEUE · ${p.printed} PRINTED · ${p.failed} FAILED` }),
+      el('div', { class: 'note lines', text: `${p.id.toUpperCase()} · ${p.paper} MM · ${p.ghost ? 'GHOST (NO PRINTER YET: ITS TWIN PRINTS)' : p.paired ? 'PAIRED' : 'NOT PAIRED'} · ${seen} · ${p.held} WAITING APPROVAL · ${p.queued} IN QUEUE · ${p.printed} PRINTED · ${p.failed} FAILED` }),
       /* how it is, at a glance: each part ✓ or ✗, and the last slip sent here with what became of it */
       (() => { let L = null; try { L = p.last ? JSON.parse(p.last) : null; } catch (e) { /* none */ } const ok = b => b ? '✓' : '✗';
         const pi = `${ok(fresh(p.seen))} PI ${p.seen ? 'HEARD ' + when(p.seen) : 'NEVER HEARD'}`;
@@ -438,42 +449,20 @@
         const last = L ? `LAST SLIP ${L.code || ''} ${String(L.status).toUpperCase()} ${when(L.at)}${L.paper ? '' : ' (RADIO ONLY)'}${L.mesh ? ' · WITH A MESH LINE' : ''}${L.error ? ' · ' + L.error : ''}` : '✗ NO SLIP HAS BEEN SENT TO THIS PRINTER';
         const hint = !L ? 'Pieces go to the printer chosen on the site; make one on this site and print it here.' : L.status === 'held' ? (p.touch ? 'Waiting for a press on the touch screen.' : 'Waiting for approval below.') : L.status === 'queued' ? (fresh(p.seen) ? 'The Pi will take it in a moment.' : 'Waiting for the Pi to ask.') : L.status === 'failed' ? 'The Pi could not print it: see the error (printd answered 500 means the printer is off or unplugged).' : '';
         let R = null; try { R = p.refused ? JSON.parse(p.refused) : null; } catch (e) { /* none */ } const ref = R && (!L || R.at > L.at) ? `  ·  ✗ LAST SEND REFUSED ${when(R.at)}: ${R.why}` : '';
-        return el('div', { class: 'note', text: `${pi}  ·  ${scr}${mesh}  ·  ${last}${ref}${hint ? '  —  ' + hint : ''}` }); })(),
+        return el('div', { class: 'note lines', text: `${pi}  ·  ${scr}${mesh}\n${last}${ref.replace('  ·  ', '\n')}${hint ? '\n' + hint : ''}` }); })(),
       /* the Wi-Fi each is on, as each last said: the same, or not; and how strong */
       (() => { const J = v => { try { return v ? JSON.parse(v) : null; } catch (e) { return null; } }; const a = J(p.net), b = J(p.touch_net); if (!a && !b) return null;
         const bars = r => (r == null ? '' : r > -60 ? ' STRONG' : r > -70 ? ' GOOD' : r > -78 ? ' WEAK' : ' TOO WEAK'); const one = (who, x) => (x ? `${who} ON ${x.n} (${x.rssi} dBm${bars(x.rssi)})${x.ip ? ' AT ' + x.ip : ''}${x.g ? ' · ' + x.g + ' GHZ' : ''}${x.c === '2.4' ? ' (JOINS 2.4 GHZ ONLY)' : x.c === '5' ? ' (JOINS 2.4 AND 5 GHZ)' : ''}${x.v ? ' · ' + String(x.v).toUpperCase() : ' · OLDER VERSION'} ${when(x.at)}` : `${who} HAS NOT SAID`);
         const same = a && b ? (a.n === b.n ? '✓ THE SAME WI-FI' : '✗ NOT THE SAME WI-FI: SET THE SCREEN (HOLD BOOT 3 S) OR THE PI (CHANGE WI-FI) TO ONE BOTH REACH') : '';
         const where = a && a.w ? `ASKS FROM ${a.w}` : '', moved = a && a.moved ? `✗ MOVED ${when(a.moved.at)} FROM ${a.moved.from}` : '', used = `${p.day || 0} PRINTED IN THE LAST DAY`;
         const paper = a && a.p === 0 ? '✗ THE PRINTER IS NOT ANSWERING: CHECK IT IS ON, HAS PAPER AND ITS CABLE IS IN. SLIPS WAIT FOR IT' : a && a.p === 1 ? '✓ THE PRINTER ANSWERS' : '';
-        return el('div', { class: 'note', text: [one('PI', a), paper, where, moved, used, p.touch ? one('SCREEN', b) : '', same].filter(Boolean).join('  ·  ') }); })(),
+        return el('div', { class: 'note lines', text: [one('PI', a), p.touch ? one('SCREEN', b) : '', same, paper, moved, [where, used].filter(Boolean).join('  ·  ')].filter(Boolean).join('\n') }); })(),
         /* a class's roll: the codes stamped here this moon, and how often; seen here and by the island's keeper, never by the people */
-        p.roll ? el('div', { class: 'note', text: 'ROLL  ·  ' + (p.roll.length ? p.roll.map(x => x.who + ' ×' + x.n).join('  ·  ') : '—') }) : null,
-      el('div', { class: 'acts' },
-        el('button', { type: 'button', text: p.paired ? 'NEW TOKEN' : 'PAIR A PRINTER', onclick: async () => { if (p.paired && !confirm('A new token stops the old one working. Go on?')) return; const j = await setP(p.id, { action: 'token' }); tok.hidden = false; tok.textContent = `This token shows once. Put it on the receiver, in /etc/da-pull.env:\n\nDA_SERVER=${location.origin}\nDA_PRINTER=${p.id}\nDA_TOKEN=${j.token}`; } }),
-        p.id !== 'novelglobal' && p.number ? el('button', { type: 'button', text: `ISLAND ${p.number}`, onclick: async () => { const n = prompt('Its island number, 2 or more. Each number belongs to one island; the island takes it within a minute.', p.number); if (n == null || !/^\d+$/.test(n.trim())) return; try { await setP(p.id, { action: 'number', number: +n.trim() }); } catch (e) { alert('THAT NUMBER BELONGS TO ANOTHER ISLAND, OR IS BELOW 2.'); } show('printers'); } }) : null,
-        el('button', { type: 'button', text: 'RENAME', onclick: async () => { const n = prompt('Its name. The site shows the first word; links and tokens stay as they are.', p.name || p.id); if (n == null || !n.trim()) return; await setP(p.id, { action: 'name', name: n.trim() }); show('printers'); } }),
-        p.paired ? el('button', { type: 'button', class: 'no', text: 'UNPAIR', onclick: async () => { await setP(p.id, { action: 'unpair' }); show('printers'); } }) : null,
-        /* only an island not in use: never heard from, or not for a month */
-        !p.starts && !(p.seen && Date.now() - p.seen < 30 * 864e5) ? el('button', { type: 'button', class: 'no', text: 'DELETE', onclick: async () => { if (!confirm(`DELETE ${(p.name || p.id).toUpperCase()}? WHAT WAS MADE THERE STAYS.`)) return; try { await setP(p.id, { action: 'drop' }); } catch (e) { alert('IN USE'); } show('printers'); } }) : null,
-        p.id !== 'novelglobal' ? el('button', { type: 'button', class: p.links === '*' ? 'on' : '', text: 'CONNECTIONS: ' + (p.links === '*' ? 'ALL' : (p.links || 'NONE').toUpperCase()), onclick: async () => { const n = prompt('Its connections, by name with commas: wish, radio, art, words, cards, codes. Or all.', p.links === '*' ? 'all' : (p.links || '')); if (n == null) return; const l = /^\s*all\s*$/i.test(n) ? ['wish', 'radio', 'art', 'words', 'cards', 'codes'] : n.toLowerCase().split(/[\s,]+/); await setP(p.id, { action: 'links', links: l }); show('printers'); } }) : null,
-        el('button', { type: 'button', class: p.auto ? 'on' : '', text: p.auto ? 'PRINTS WITHOUT APPROVAL' : 'PRINTS AFTER APPROVAL', onclick: async () => { await setP(p.id, { action: 'auto', on: !p.auto }); show('printers'); } }),
-        !MESH_ON ? null : el('button', { type: 'button', class: p.mesh ? 'on' : '', text: p.mesh ? 'MESH ON' : 'MESH OFF', onclick: async () => { await setP(p.id, { action: 'mesh', on: !p.mesh }); show('printers'); } }),
-        /* a small touch screen beside the printer: every slip waits on it; one press of the jellyfish prints, a long press squashes it */
-        el('button', { type: 'button', class: p.touch ? 'on' : '', text: p.touch ? 'TOUCH SCREEN ON' : 'TOUCH SCREEN OFF', onclick: async () => {
-          if (p.touch) { if (!confirm('Turn the touch screen off? Slips go back to approval here.')) return; await setP(p.id, { action: 'touch', on: false }); show('printers'); return; }
-          const j = await setP(p.id, { action: 'touch', on: true }); tok.hidden = false;
-          tok.textContent = `This touch token shows once. Put these three lines in the screen's sketch (novel-touch.ino), then upload it:\n\n#define NG_HOST    "${location.host}"\n#define NG_PRINTER "${p.id}"\n#define NG_TOKEN   "${j.token}"\n\nEvery slip for this printer now waits on the screen. One press of the jellyfish prints it; a long press squashes it.`; } }),
-        /* the printer's icon on the map: online when switched on here, or while its Pi is listening */
-        el('button', { type: 'button', class: p.live ? 'on' : '', text: p.live ? 'ONLINE ON THE MAP' : 'NOT YET ONLINE ON THE MAP', onclick: async () => { await setP(p.id, { action: 'live', on: !p.live }); show('printers'); } }),
-        /* novel.global may always print on an island; TWO-WAY lets the island's own experiences print on novel.global's printer too */
-        p.id !== 'novelglobal' ? el('button', { type: 'button', class: p.two ? 'on' : '', text: p.two ? 'TWO-WAY' : 'ONE-WAY', onclick: async () => { if (!p.two && !confirm('Let this island print on novel.global too?')) return; await setP(p.id, { action: 'two', on: !p.two }); show('printers'); } }) : null,
-        el('button', { type: 'button', text: `PAPER ${p.paper === '80' ? '58' : '80'} MM`, onclick: async () => { await setP(p.id, { action: 'paper', paper: p.paper === '80' ? '58' : '80' }); show('printers'); } }),
-        !(p.paired && /\bwifi\b/.test(p.can || '')) ? el('button', { type: 'button', disabled: true, text: p.paired ? 'CHANGE WI-FI ONCE HEARD' : 'CHANGE WI-FI ONCE PAIRED' }) : null,
-        p.paired && /\bupdate\b/.test(p.can || '') ? el('button', { type: 'button', text: fresh(p.upd) ? 'UPDATING' : 'UPDATE', title: 'The Pi fetches the latest receiver and Wi-Fi setup, then carries on', onclick: async () => { if (!confirm('Update this printer\'s Pi now? It fetches the latest receiver, restarts it, and carries on.')) return; await setP(p.id, { action: 'update' }); show('printers'); } }) : null,
-        p.paired && /\brestart\b/.test(p.can || '') ? el('button', { type: 'button', text: fresh(p.rst) ? 'RESTARTING' : 'RESTART', title: 'The Pi turns off and on again by itself, and prints READY', onclick: async () => { if (!confirm('Restart this printer\'s Pi? It is back in about a minute and prints READY.')) return; await setP(p.id, { action: 'restart' }); show('printers'); } }) : null,
-        p.paired && /\bwifi\b/.test(p.can || '') ? el('button', { type: 'button', text: fresh(p.wifi) ? 'OPENING ITS WI-FI SETUP' : 'CHANGE WI-FI', onclick: async () => { if (!confirm('Open this printer\'s Wi-Fi setup? It leaves its Wi-Fi, prints its setup slip with a code to scan, and waits ten minutes for a phone to choose another.')) return; await setP(p.id, { action: 'wifi' }); show('printers'); } }) : null,
+        p.roll ? el('div', { class: 'note lines', text: 'ROLL  ·  ' + (p.roll.length ? p.roll.map(x => x.who + ' ×' + x.n).join('  ·  ') : '—') }) : null,
+      /* its everyday keys, then its switches; what is set once (its token, name, number, connections, paper, Wi-Fi) folded under SET-UP */
+      el('div', { class: 'acts' }, !p.paired ? pairKey : null,
         p.paired ? el('button', { type: 'button', text: 'TEST PRINT', onclick: async () => { await setP(p.id, { action: 'test' }); show('printers'); } }) : null,
-        p.paired ? el('button', { type: 'button', text: 'PHOTO TEST', title: 'The test photograph, printed the way the site prints photographs now (SETTINGS, PRINT QUALITY)', onclick: async b => { const k = b.currentTarget || b.target; k.textContent = 'SENDING…';
+        p.paired ? el('button', { type: 'button', text: 'PHOTO TEST', title: 'The test photograph, printed the way the site prints photographs now (PRINT, QUALITY)', onclick: async b => { const k = b.currentTarget || b.target; k.textContent = 'SENDING…';
           try { const st0 = await (await api('settings')).json(); let q0 = {}; try { q0 = st0.printq ? JSON.parse(st0.printq) : {}; } catch (e) { q0 = {}; }
             const Q = THERMAL.settle(q0), P2 = (window.DA_PRINTERS || {})[String(p.paper || 80)] || { dots: 512 }, W = THERMAL.grid(P2.dots).dots, im = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = '/cards/found-dog.jpg'; });
             const ph = THERMAL.photo(im, W - 16, Q), c = document.createElement('canvas'); c.width = W; c.height = ph.height + 60; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, W, c.height);
@@ -481,9 +470,33 @@
             THERMAL.solid(c, 128); x.drawImage(ph, Math.round((W - ph.width) / 2), 8);
             const r = await api('printers/' + p.id, { method: 'POST', body: JSON.stringify({ action: 'strip', escpos: THERMAL.raster(c, Object.assign(THERMAL.opts(Q), { grey: ph.how === 'grey' })) }) }); k.textContent = r.ok ? 'SENT' : 'NOT SENT'; } catch (e) { k.textContent = 'NOT SENT'; } } }) : null,
         p.paired ? el('button', { type: 'button', text: 'PASSES', onclick: () => { location.href = '/cart?p=' + encodeURIComponent(p.id) + '#pass'; } }) : null,
+        p.paired && /\brestart\b/.test(p.can || '') ? el('button', { type: 'button', text: fresh(p.rst) ? 'RESTARTING' : 'RESTART', title: 'The Pi turns off and on again by itself, and prints READY', onclick: async () => { if (!confirm('Restart this printer\'s Pi? It is back in about a minute and prints READY.')) return; await setP(p.id, { action: 'restart' }); show('printers'); } }) : null,
         !canOff ? el('button', { type: 'button', disabled: true, text: p.paired ? 'TURN OFF ONCE HEARD' : 'TURN OFF ONCE PAIRED' }) : null,
         canOff && !listening ? el('button', { type: 'button', disabled: true, text: 'OFF OR OUT OF WI-FI' }) : null,
         canOff && listening ? el('button', { type: 'button', class: 'no', text: fresh(p.off) ? 'TURNING OFF' : 'TURN OFF', onclick: async () => { if (!confirm('Turn this printer off? It prints a slip, then shuts down. Unplug it once its green light stops.')) return; await setP(p.id, { action: 'off' }); show('printers'); } }) : null),
+      el('div', { class: 'acts sws' },
+        sw(!!p.auto, p.auto ? 'PRINTS WITHOUT APPROVAL' : 'PRINTS AFTER APPROVAL', async () => { await setP(p.id, { action: 'auto', on: !p.auto }); show('printers'); }),
+        !MESH_ON ? null : sw(!!p.mesh, p.mesh ? 'MESH ON' : 'MESH OFF', async () => { await setP(p.id, { action: 'mesh', on: !p.mesh }); show('printers'); }),
+        /* a small touch screen beside the printer: every slip waits on it; one press of the jellyfish prints, a long press squashes it */
+        sw(!!p.touch, p.touch ? 'TOUCH SCREEN ON' : 'TOUCH SCREEN OFF', async () => {
+          if (p.touch) { if (!confirm('Turn the touch screen off? Slips go back to approval here.')) return; await setP(p.id, { action: 'touch', on: false }); show('printers'); return; }
+          const j = await setP(p.id, { action: 'touch', on: true }); tok.hidden = false;
+          tok.textContent = `This touch token shows once. Put these three lines in the screen's sketch (novel-touch.ino), then upload it:\n\n#define NG_HOST    "${location.host}"\n#define NG_PRINTER "${p.id}"\n#define NG_TOKEN   "${j.token}"\n\nEvery slip for this printer now waits on the screen. One press of the jellyfish prints it; a long press squashes it.`; }),
+        /* the printer's icon on the map: online when switched on here, or while its Pi is listening */
+        sw(!!p.live, p.live ? 'ONLINE ON THE MAP' : 'NOT YET ONLINE ON THE MAP', async () => { await setP(p.id, { action: 'live', on: !p.live }); show('printers'); }),
+        /* novel.global may always print on an island; TWO-WAY lets the island's own experiences print on novel.global's printer too */
+        p.id !== 'novelglobal' ? sw(!!p.two, p.two ? 'TWO-WAY' : 'ONE-WAY', async () => { if (!p.two && !confirm('Let this island print on novel.global too?')) return; await setP(p.id, { action: 'two', on: !p.two }); show('printers'); }) : null),
+      more(SETUP.has(p.id), 'SET-UP', el('div', { class: 'acts' }, p.paired ? pairKey : null,
+        el('button', { type: 'button', text: 'RENAME', onclick: async () => { const n = prompt('Its name. The site shows the first word; links and tokens stay as they are.', p.name || p.id); if (n == null || !n.trim()) return; await setP(p.id, { action: 'name', name: n.trim() }); show('printers'); } }),
+        p.id !== 'novelglobal' && p.number ? el('button', { type: 'button', text: `ISLAND ${p.number}`, onclick: async () => { const n = prompt('Its island number, 2 or more. Each number belongs to one island; the island takes it within a minute.', p.number); if (n == null || !/^\d+$/.test(n.trim())) return; try { await setP(p.id, { action: 'number', number: +n.trim() }); } catch (e) { alert('THAT NUMBER BELONGS TO ANOTHER ISLAND, OR IS BELOW 2.'); } show('printers'); } }) : null,
+        p.id !== 'novelglobal' ? el('button', { type: 'button', class: p.links === '*' ? 'on' : '', text: 'CONNECTIONS: ' + (p.links === '*' ? 'ALL' : (p.links || 'NONE').toUpperCase()), onclick: async () => { const n = prompt('Its connections, by name with commas: wish, radio, art, words, cards, codes. Or all.', p.links === '*' ? 'all' : (p.links || '')); if (n == null) return; const l = /^\s*all\s*$/i.test(n) ? ['wish', 'radio', 'art', 'words', 'cards', 'codes'] : n.toLowerCase().split(/[\s,]+/); await setP(p.id, { action: 'links', links: l }); show('printers'); } }) : null,
+        el('button', { type: 'button', text: `PAPER ${p.paper === '80' ? '58' : '80'} MM`, onclick: async () => { await setP(p.id, { action: 'paper', paper: p.paper === '80' ? '58' : '80' }); show('printers'); } }),
+        !(p.paired && /\bwifi\b/.test(p.can || '')) ? el('button', { type: 'button', disabled: true, text: p.paired ? 'CHANGE WI-FI ONCE HEARD' : 'CHANGE WI-FI ONCE PAIRED' }) : null,
+        p.paired && /\bwifi\b/.test(p.can || '') ? el('button', { type: 'button', text: fresh(p.wifi) ? 'OPENING ITS WI-FI SETUP' : 'CHANGE WI-FI', onclick: async () => { if (!confirm('Open this printer\'s Wi-Fi setup? It leaves its Wi-Fi, prints its setup slip with a code to scan, and waits ten minutes for a phone to choose another.')) return; await setP(p.id, { action: 'wifi' }); show('printers'); } }) : null,
+        p.paired && /\bupdate\b/.test(p.can || '') ? el('button', { type: 'button', text: fresh(p.upd) ? 'UPDATING' : 'UPDATE', title: 'The Pi fetches the latest receiver and Wi-Fi setup, then carries on', onclick: async () => { if (!confirm('Update this printer\'s Pi now? It fetches the latest receiver, restarts it, and carries on.')) return; await setP(p.id, { action: 'update' }); show('printers'); } }) : null,
+        p.paired ? el('button', { type: 'button', class: 'no', text: 'UNPAIR', onclick: async () => { if (!confirm(`UNPAIR ${(p.name || p.id).toUpperCase()}? ITS PI STOPS PRINTING UNTIL IT IS PAIRED AGAIN.`)) return; await setP(p.id, { action: 'unpair' }); show('printers'); } }) : null,
+        /* only an island not in use: never heard from, or not for a month */
+        !p.starts && !(p.seen && Date.now() - p.seen < 30 * 864e5) ? el('button', { type: 'button', class: 'no', text: 'DELETE', onclick: async () => { if (!confirm(`DELETE ${(p.name || p.id).toUpperCase()}? WHAT WAS MADE THERE STAYS.`)) return; try { await setP(p.id, { action: 'drop' }); } catch (e) { alert('IN USE'); } show('printers'); } }) : null)),
       tok);
     /* its joins, as its keeper set them: shown only when there are any, and cleared here if need be */
     const J = p.joins || {}; if ((J.to && J.to.length) || J.mirror) { const say = el('span', { class: 'note' });
@@ -492,37 +505,36 @@
     /* its home as its keeper set it, and the film its label plays: a file in the films bucket, given here only */
     if (p.id !== 'novelglobal') { const H = p.home || {}, L = H.label || {}, fm = el('input', { type: 'text', value: (L.film && L.film.file) || '', placeholder: 'FILM FILE', maxlength: '80', autocomplete: 'off', 'aria-label': 'Its label film' }), say = el('span', { class: 'note' });
       card.append(el('div', { class: 'acts' }, el('span', { class: 'note', title: 'Set by the keeper in their KEEPER panel: the big cards in order (the first is the main), which nines stand, and the label a first visit meets there', text: 'HOME · ' + [H.main ? (H.main.length ? H.main.join(', ').toUpperCase() : 'NO BIG CARDS') : 'AS THE SITE', H.nines ? H.nines.length + ' NINES' : '', (H.off || []).length ? (H.off.length + ' LEFT OUT') : '', L.title || L.body ? 'LABEL ' + (L.on === false ? 'OFF' : 'ON') : 'NO LABEL'].filter(Boolean).join(' · ') }),
-        fm, el('button', { type: 'button', text: 'FILM', title: 'Give its label this film (a file in the films bucket); empty takes it away', onclick: async () => { const r = await api('printers/' + p.id, { method: 'POST', body: JSON.stringify({ action: 'home', film: fm.value.trim() }) }); say.textContent = r.ok ? 'SAVED' : 'NOT A FILM FILE'; } }), say)); }
+        fm, el('button', { type: 'button', 'data-save': '', text: 'FILM', title: 'Give its label this film (a file in the films bucket); empty takes it away', onclick: async () => { const r = await api('printers/' + p.id, { method: 'POST', body: JSON.stringify({ action: 'home', film: fm.value.trim() }) }); say.textContent = r.ok ? 'SAVED' : 'NOT A FILM FILE'; } }), say)); }
+    const su = card.querySelector('details.more-in'); su.addEventListener('toggle', () => { SETUP[su.open ? 'add' : 'delete'](p.id); });
     if (p.id !== 'novelglobal') card.append(buildRow(p.id));
     return card;
   }
   /* ───────── tracks: LIVING, the lives, stays on the map for every visitor, unless unlocked here ───────── */
   async function stations() {
     const r = await api('settings'); const st = await r.json(); const card = el('section', { class: 'printer' });
-    card.append(el('h3', { text: 'LIVING' }), el('div', { class: 'note', text: st.lifeLock ? 'ALWAYS ON THE MAP FOR EVERY VISITOR. THEY CAN MUTE IT.' : 'UNLOCKED: VISITORS CAN TAKE IT OFF THE MAP.' }),
-      el('div', { class: 'acts' }, el('button', { type: 'button', class: st.lifeLock ? 'on' : '', text: st.lifeLock ? 'LOCKED ON' : 'UNLOCKED', onclick: async () => { await api('settings', { method: 'POST', body: JSON.stringify({ lifeLock: !st.lifeLock }) }); show('stations'); } })));
+    const flip = k => async () => { await api('settings', { method: 'POST', body: JSON.stringify({ [k]: !st[k] }) }); show('stations'); };
+    card.append(el('h3', { text: 'LIVING' }), sw(st.lifeLock, st.lifeLock ? 'LOCKED ON' : 'UNLOCKED', flip('lifeLock')), el('small', { class: 'hint', text: st.lifeLock ? 'Living is always on the map, for every visitor. They can still mute it.' : 'Visitors can take Living off the map.' }));
     /* LOW RES: only the print-sized photograph kept, to save storage (off: the full-size one too, in R2, up to 8 GB) */
-    const lr = el('section', { class: 'printer' }); lr.append(el('h3', { text: 'PHOTOGRAPHS' }), el('div', { class: 'note', text: st.lowRes ? 'LOW RES: ONLY THE PRINT-SIZED PICTURE IS KEPT.' : 'FULL SIZE: EACH PHOTOGRAPH IS ALSO KEPT FULL SIZE IN R2 (UP TO 8 GB, THEN SMALL ONLY).' }),
-      el('div', { class: 'acts' }, el('button', { type: 'button', class: st.lowRes ? 'on' : '', text: st.lowRes ? 'LOW RES ON' : 'LOW RES OFF', onclick: async () => { await api('settings', { method: 'POST', body: JSON.stringify({ lowRes: !st.lowRes }) }); show('stations'); } })));
+    const lr = el('section', { class: 'printer' }); lr.append(el('h3', { text: 'PHOTOGRAPHS' }), sw(st.lowRes, st.lowRes ? 'LOW RES ON' : 'LOW RES OFF', flip('lowRes')), el('small', { class: 'hint', text: st.lowRes ? 'Only the print-sized picture of each photograph is kept.' : 'Each photograph is also kept at full size, up to 8 GB in all. After that only the small one is kept.' }));
     /* THE MOON: tonight's beside SOUND in the dark, and each thing's own in the corner of every print and piece kept */
-    const mo = el('section', { class: 'printer' }); mo.append(el('h3', { text: 'THE MOON' }), el('div', { class: 'note', text: st.moonShow ? 'SHOWN: TONIGHT\'S MOON BESIDE SOUND IN THE DARK, AND THE MOON EACH THING WAS MADE UNDER IN THE CORNER OF EVERY PRINT AND PIECE KEPT.' : 'OFF: NO MOON BESIDE SOUND, AND NONE ON PRINTS OR PIECES.' }),
-      el('div', { class: 'acts' }, el('button', { type: 'button', class: st.moonShow ? 'on' : '', text: st.moonShow ? 'MOON ON' : 'MOON OFF', onclick: async () => { await api('settings', { method: 'POST', body: JSON.stringify({ moonShow: !st.moonShow }) }); show('stations'); } })));
+    const mo = el('section', { class: 'printer' }); mo.append(el('h3', { text: 'THE MOON' }), sw(st.moonShow, st.moonShow ? 'MOON ON' : 'MOON OFF', flip('moonShow')), el('small', { class: 'hint', text: 'On: tonight\'s moon shows beside SOUND in the dark, and every print and piece carries the moon it was made under in its corner.' }));
     /* THE BUOY: on the radio card, clean or built from found things */
-    const bu = el('section', { class: 'printer' }); bu.append(el('h3', { text: 'THE BUOY' }), el('div', { class: 'note', text: st.buoyScrap ? 'FOUND THINGS: A JERRYCAN, A BENT POLE, A CRACKED PANEL, A JAR.' : 'CLEAN: THE ORANGE FLOAT AND LATTICE MAST.' }),
+    const bu = el('section', { class: 'printer' }); bu.append(el('h3', { text: 'THE BUOY' }), el('small', { class: 'hint', text: st.buoyScrap ? 'Built from found things: a jerrycan, a bent pole, a cracked panel and a jar.' : 'The clean orange float and lattice mast.' }),
       el('div', { class: 'acts' }, el('button', { type: 'button', class: st.buoyScrap ? '' : 'on', text: 'CLEAN', onclick: async () => { await api('settings', { method: 'POST', body: JSON.stringify({ buoyScrap: false }) }); show('stations'); } }),
         el('button', { type: 'button', class: st.buoyScrap ? 'on' : '', text: 'FOUND', onclick: async () => { await api('settings', { method: 'POST', body: JSON.stringify({ buoyScrap: true }) }); show('stations'); } })));
     /* BOARD 00, the example: as everyone sees it, or open to rewriting in the W.I.S.H. tab and sending here */
     const setK = o => async () => { await api('settings', { method: 'POST', body: JSON.stringify(o) }); show('stations'); };
     const ex = el('section', { class: 'printer' }); ex.append(el('h3', { text: 'THE EXAMPLE · ITS POSTER AND BOARD 00' }),
-      el('div', { class: 'note', text: (st.exampleShow ? 'SHOWN TO VISITORS: THE EXAMPLE POSTER ON THE WALL AND BOARD 00 IN W.I.S.H.' : 'HIDDEN FROM VISITORS.') + ' ' + (st.exampleEdit ? 'OPEN TO EDITING (AND SHOWN WHILE IT IS): CHANGE BOARD 00 IN THE STUDIO, W.I.S.H. → BOARD 00, PRESS SEND, THEN SHOW IT UNDER WAITING. THE EXAMPLE POSTER IS MADE FROM BOARD 00, SO IT UPDATES WITH IT.' : 'LOCKED: NO ONE CAN CHANGE IT.') }),
-      el('div', { class: 'acts' }, el('button', { type: 'button', class: st.exampleShow ? 'on' : '', text: st.exampleShow ? 'SHOWN TO VISITORS' : 'HIDDEN', onclick: setK({ exampleShow: !st.exampleShow }) }),
-        el('button', { type: 'button', class: st.exampleEdit ? 'on' : '', text: st.exampleEdit ? 'EDITING ON' : 'LOCKED', onclick: setK({ exampleEdit: !st.exampleEdit }) }),
+      el('div', { class: 'acts sws' }, sw(st.exampleShow, st.exampleShow ? 'SHOWN TO VISITORS' : 'HIDDEN', setK({ exampleShow: !st.exampleShow })), sw(st.exampleEdit, st.exampleEdit ? 'EDITING ON' : 'LOCKED', setK({ exampleEdit: !st.exampleEdit }))),
+      el('small', { class: 'hint', text: st.exampleEdit ? 'To change it, open W.I.S.H. → BOARD 00 in the studio and press SEND, then show it under INBOX → WAITING. The example poster is made from Board 00, so it changes too. While editing is on, everyone sees it.' : 'The example poster on the wall is made from Board 00. Turn editing on to change it.' }),
+      el('div', { class: 'acts' },
         el('button', { type: 'button', class: 'no', text: 'DELETE THE SHARED EDIT (BACK TO THE BUILT-IN EXAMPLE)', onclick: async () => { if (!confirm('Delete the edited BOARD 00 from novel.global for everyone? The example built into the site comes back. Copies on phones are not touched.')) return; await api('reset', { method: 'POST', body: JSON.stringify({ example: true }) }); show('stations'); } })));
     /* the first board's template: its words, a note to a paragraph, its title on its first line; empty, the site's own */
     const own = ((window.DA_CONFIG || {}).TEMPLATE || []).map(([, t, d]) => `${t}\n${d}`).join('\n\n');
     const ta = el('textarea', { class: 'body', maxlength: 6000, spellcheck: 'true', 'aria-label': 'The first board, in words' }); ta.value = st.template || own;
     const tp = el('section', { class: 'printer ed' }); tp.append(el('h3', { text: 'BOARD 01 · THE TEMPLATE' }),
-      el('div', { class: 'note', text: `EVERY NEW VISITOR'S FIRST BOARD: A BOX FOR EACH OF W, I, S AND H, AND A NOTE ON EACH TOOL. A BLANK LINE BETWEEN NOTES; A NOTE'S FIRST LINE IS ITS TITLE, AND ITS TITLE HOLDS ITS KEY (W, I, S, H, HOW, NOTE, SECT, LINK, IMG, ZOOM, LOCK, OUT). ${st.template ? 'REWRITTEN HERE.' : "THE SITE'S OWN WORDS."}` }), ta,
+      el('small', { class: 'hint', text: `The first board every new visitor gets. Now: ${st.template ? 'your own words' : "the site's own words"}. Leave a blank line between notes. The first line of a note is its title, and the title holds its key: W, I, S, H, HOW, NOTE, SECT, LINK, IMG, ZOOM, LOCK or OUT.` }), ta,
       el('div', { class: 'acts' }, el('button', { type: 'button', class: 'on', text: 'SAVE', onclick: async () => { await api('settings', { method: 'POST', body: JSON.stringify({ template: ta.value.trim() === own.trim() ? '' : ta.value }) }); show('stations'); } }),
         el('button', { type: 'button', text: "THE SITE'S OWN WORDS", onclick: async () => { if (!confirm("Go back to the site's own words for the template?")) return; await api('settings', { method: 'POST', body: JSON.stringify({ template: '' }) }); show('stations'); } })));
     main.replaceChildren(...head('Words and boards'), card, lr, mo, bu, ex, tp, wordsCard(st), citiesCard(st), cardsCard(st), photosCard(st), picsCard());
@@ -544,7 +556,7 @@
     const get = async st => (await (await api('places?status=' + st)).json()).places || [];
     const [wait, shown] = await Promise.all([get('waiting'), get('shown')]);
     const post = async (path, o) => { await api(path, { method: 'POST', body: JSON.stringify(o) }); show('places'); };
-    const add = el('section', { class: 'printer ed' }); add.append(el('h3', { text: 'ADD A PLACE' }), el('div', { class: 'note', text: 'SHOWN AT ONCE ON NOVEL.GLOBAL: ON THE MAP, IN SEARCH AND ON THE RADAR, BESIDE THE PLACES ALREADY WRITTEN INTO THE SITE. RIGHT-CLICK A SPOT IN A MAP APP TO COPY ITS LATITUDE AND LONGITUDE.' }), placeForm(null, o => post('places', o)));
+    const add = el('section', { class: 'printer ed' }); add.append(el('h3', { text: 'ADD A PLACE' }), el('small', { class: 'hint', text: 'It shows at once on the map, in search and on the radar. To get the latitude and longitude, right-click the spot in a map app and copy them.' }), placeForm(null, o => post('places', o)));
     const card = (p, waiting) => { const c = el('article', { class: 'card' }); const ed = el('div', { hidden: true });
       c.append(el('b', { text: p.n }), el('p', { text: [p.cat.toUpperCase(), p.what, [p.addr, p.sub].filter(Boolean).join(', '), `${p.lat}, ${p.lng}`].filter(Boolean).join(' · ') }),
         p.url ? el('p', { class: 'note', text: p.url }) : null, el('p', { class: 'note', text: (p.src === 'suggested' ? 'SUGGESTED ' : 'ADDED ') + when(p.created) }),
@@ -565,7 +577,7 @@
   /* a card's own pictures: the photographs CIRCULAR STRATEGY turns through (up to ten) and how fast; the picture behind DIRECT ACTION RADIO and how strongly it shows */
   function picsCard() {
     const sec = el('section', { class: 'printer ed' }), box = el('div');
-    sec.append(el('h3', { text: 'CARD PICTURES' }), el('div', { class: 'note', text: 'BLUEPAPER TURNS THROUGH UP TO TEN PHOTOGRAPHS, SHOWN IN GREY. DIRECT ACTION RADIO HAS ONE PICTURE BEHIND ITS WORDS. EACH IS MADE SMALLER HERE BEFORE IT IS SENT.' }), box);
+    sec.append(el('h3', { text: 'CARD PICTURES' }), el('small', { class: 'hint', text: 'Bluepaper turns through up to ten photographs, shown in grey. Direct Action Radio has one picture behind its words. Tap an empty square to add one, or a picture to take it off.' }), box);
     const shrink = file => new Promise((ok, no) => { const u = URL.createObjectURL(file), im = new Image(); im.onload = () => { const k = Math.min(1, 1600 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); c.toBlob(b => (b ? ok(b) : no(new Error('shrink'))), 'image/jpeg', 0.84); }; im.onerror = no; im.src = u; });
     const pick = () => new Promise(ok => { const i = el('input', { type: 'file', accept: 'image/*' }); i.addEventListener('change', () => ok(i.files && i.files[0])); i.click(); });
     const slotOf = u => +(/\/(\d)\?/.exec(u) || [0, -1])[1];
@@ -587,7 +599,7 @@
   function cardsCard(st) {
     const ta = el('textarea', { class: 'body', maxlength: 8000, spellcheck: 'false', 'aria-label': 'The cards on the home', placeholder: CARD_EG }); ta.value = st.cards || '';
     const sec = el('section', { class: 'printer ed' }); sec.append(el('h3', { text: 'CARDS · AS TEXT' }),
-      el('div', { class: 'note', text: 'THE CARDS ON NOVEL.GLOBAL, IN THEIR ORDER. # AND A CARD\'S NAME (wish, radio, zine, kit, space, or a new one), THEN ITS LINES: title, line, after, tag, key, island, opens (aura, radio, kit, panel or stack:NAME), where (lat, lng: its radar\'s beacon), motion (shadow or speed), art (rings, radar, strip, kit, isles), skin (wish, radio, zine, kit, space: its look), size (full or half), sea (off: no sea banner over it), hide. A CARD NOT WRITTEN HERE STAYS AS IT IS, AFTER THESE.' }), ta,
+      el('small', { class: 'hint', text: 'The same cards as CARDS above, written out, for what that list cannot do. Start a card with # and its name (wish, radio, zine, kit, space, or a new one). Then one line each: title, line, after, tag, key, island, opens (aura, radio, kit, panel or stack:NAME), where (lat, lng, its beacon on the radar), motion (shadow or speed), art (rings, radar, strip, kit, isles), skin (wish, radio, zine, kit, space), size (full or half), sea (off takes the sea banner away), hide. A card not written here stays as it is, after these.' }), ta,
       el('div', { class: 'acts' }, el('button', { type: 'button', class: 'on', text: 'SAVE', onclick: async () => { await api('settings', { method: 'POST', body: JSON.stringify({ cards: ta.value.trim() }) }); show('stations'); } }),
         el('button', { type: 'button', text: 'AS THEY STARTED', onclick: async () => { if (!confirm('Put every card back as it started?')) return; await api('settings', { method: 'POST', body: JSON.stringify({ cards: '' }) }); show('stations'); } })));
     return sec;
@@ -596,7 +608,7 @@
   function photosCard(st) {
     const ta = el('textarea', { class: 'body', maxlength: 3000, spellcheck: 'false', 'aria-label': 'The pictures, their words and links', placeholder: 'cathaya https://www.erinforsyth.com Erin Forsyth\nmoa reenactment\ncells https://en.wikipedia.org/wiki/Cargo_cult memory' }); ta.value = st.photos || '';
     const sec = el('section', { class: 'printer ed' }); sec.append(el('h3', { text: 'PHOTOS' }),
-      el('div', { class: 'note', text: 'ONE PICTURE A LINE: ITS NAME (moa, cathaya, cells), THEN A LINK IF IT GOES SOMEWHERE, THEN THE WORD SHOWN ON HOVER.' }), ta,
+      el('small', { class: 'hint', text: 'One picture a line: its name (moa, cathaya, cells), then a link if it goes somewhere, then the words shown on hover.' }), ta,
       el('div', { class: 'acts' }, el('button', { type: 'button', class: 'on', text: 'SAVE', onclick: async () => { await api('settings', { method: 'POST', body: JSON.stringify({ photos: ta.value.trim() }) }); show('stations'); } })));
     return sec;
   }
@@ -606,7 +618,7 @@
     const ta = el('textarea', { class: 'body', maxlength: 40000, spellcheck: 'false', 'aria-label': 'Cities and their places', placeholder: CITY_EG }); ta.value = st.cities || '';
     const n = (st.cities || '').split(/\n/).filter(l => /^#/.test(l.trim())).length;
     const sec = el('section', { class: 'printer ed' }); sec.append(el('h3', { text: 'CITIES AND DATA PACKS' }),
-      el('div', { class: 'note', text: `NEW PLACES TO MAKE IN. A LINE STARTING WITH # NAMES A CITY; "centre, lat, lng" PUTS IT ON THE MAP; EVERY OTHER LINE IS ONE OF ITS PLACES: NAME, LAT, LNG. EACH CITY BECOMES A CHIP IN THE INTEL ON NOVEL.GLOBAL, ITS PLACES FOUND BY SEARCH, SHOWN ON THE MAP, NEAR WHOEVER STANDS THERE AND IN THEIR SONGS. ${n ? `${n} ${n === 1 ? 'CITY' : 'CITIES'} NOW.` : 'NONE YET.'}` }), ta,
+      el('small', { class: 'hint', text: `${n ? `${n} ${n === 1 ? 'city' : 'cities'} now.` : 'No cities yet.'} A line starting with # names a city, "centre, lat, lng" puts it on the map, and every other line is one of its places: name, lat, lng. Each city becomes a chip in the intel on novel.global, and its places show on the map, in search and in songs made there.` }), ta,
       el('div', { class: 'acts' }, el('button', { type: 'button', class: 'on', text: 'SAVE', onclick: async () => { await api('settings', { method: 'POST', body: JSON.stringify({ cities: ta.value.trim() }) }); show('stations'); } }),
         el('button', { type: 'button', text: 'NONE', onclick: async () => { if (!confirm('Take every city off?')) return; await api('settings', { method: 'POST', body: JSON.stringify({ cities: '' }) }); show('stations'); } })));
     return sec;
@@ -616,7 +628,7 @@
     const fields = WORD_LABELS.map(([k, label]) => { const inp = el('input', { type: 'text', maxlength: 240, spellcheck: 'true', placeholder: own[k] || '' }); inp.value = saved[k] || own[k] || ''; inp.dataset.k = k; return el('label', { text: label }, inp); });
     const changed = Object.keys(saved).filter(k => saved[k] && saved[k] !== own[k]).length;
     const sec = el('section', { class: 'printer ed' }); sec.append(el('h3', { text: 'INTENTION AND W.I.S.H. · THE WORDS' }),
-      el('div', { class: 'note', text: `THE HEADINGS, LINES AND HOVERS ON THE FIRST TWO STEPS OF NOVEL.GLOBAL, AND THE ONE WORD SHOWN FIRST UNDER EACH. ${changed ? `${changed} REWRITTEN HERE.` : "THE SITE'S OWN WORDS."} SAVED WORDS REACH VISITORS THE NEXT TIME THEY OPEN THE SITE.` }), ...fields,
+      el('small', { class: 'hint', text: `The headings, lines and hovers on the first two steps, and the one word shown first under each. ${changed ? `${changed} rewritten here.` : "All are the site's own words."} Visitors get a change the next time they open the site.` }), ...fields,
       el('div', { class: 'acts' }, el('button', { type: 'button', class: 'on', text: 'SAVE', onclick: async () => { const out = {}; fields.forEach(f => { const i = f.querySelector('input'), v = i.value.trim(); if (v && v !== own[i.dataset.k]) out[i.dataset.k] = v; });
         await api('settings', { method: 'POST', body: JSON.stringify({ words: Object.keys(out).length ? JSON.stringify(out) : '' }) }); show('stations'); } }),
         el('button', { type: 'button', text: "THE SITE'S OWN WORDS", onclick: async () => { if (!confirm("Go back to the site's own words for INTENTION and W.I.S.H.?")) return; await api('settings', { method: 'POST', body: JSON.stringify({ words: '' }) }); show('stations'); } })));
@@ -634,7 +646,7 @@
       const nm = el('input', { type: 'text', value: j.name || '', placeholder: 'ITS NAME', maxlength: '40', autocomplete: 'off', 'aria-label': 'Its name' }); pick.addEventListener('change', () => { nm.hidden = !!pick.value; });
       out.replaceChildren(el('p', { class: 'note', text: `${j.code.replace(/(.{4})/, '$1-')} · ${(j.name || 'AN ISLAND').toUpperCase()} · ASKED ${when(j.created)}` }), el('div', { class: 'acts' }, pick, nm,
         el('button', { type: 'button', class: 'on', text: 'APPROVE', onclick: async () => { await api('pair/' + j.code, { method: 'POST', body: JSON.stringify({ printer: pick.value, name: nm.value.trim() || j.name }) }); history.replaceState(null, '', location.pathname); show('printers'); } }))); };
-    sec.append(el('h3', { text: 'PAIR AN ISLAND' }), el('div', { class: 'note', text: "SCAN THE CODE ON THE ISLAND'S SLIP, OR TYPE ITS EIGHT LETTERS HERE." }), el('div', { class: 'acts' }, code, el('button', { type: 'button', text: 'LOOK UP', onclick: look })), out);
+    sec.append(el('h3', { text: 'PAIR AN ISLAND' }), el('div', { class: 'note', text: "Scan the code on the island's slip, or type its eight letters here." }), el('div', { class: 'acts' }, code, el('button', { type: 'button', text: 'LOOK UP', onclick: look })), out);
     if (want) look(); return sec;
   }
   /* OPEN JOINING: while on (the pilot), a new island joins by itself the moment it asks, and its keeper gets their key; off, each waits for PAIR AN ISLAND here */
@@ -642,20 +654,17 @@
   /* CLASS: novel.global's own class; locked, students see it; unlocked, it is the owner's to change (opened in this tab, with this key) */
   async function classCard() { const c = el('section', { class: 'printer' }); let j = null; try { const r = await fetch('/api/class?own=1', { headers: { authorization: 'Bearer ' + KEY }, cache: 'no-store' }); j = r.ok ? await r.json() : null; } catch (e) { j = null; }
     const d = (j && j.doc) || { locked: false, classes: [] }, n = d.classes.reduce((a, x) => a + x.students.length, 0);
-    c.append(el('h3', { text: 'CLASS' }), el('div', { class: 'hint', text: (d.locked ? 'LOCKED: STUDENTS SEE IT. ' : 'UNLOCKED: YOURS TO CHANGE. ') + d.classes.length + ' CLASSES · ' + n + ' STUDENTS' }),
+    c.append(el('h3', { text: 'CLASS' }), el('small', { class: 'hint', text: (d.locked ? 'Locked, so students can see it. ' : 'Unlocked, so you can change it. Lock it for students to see it. ') + d.classes.length + (d.classes.length === 1 ? ' class, ' : ' classes, ') + n + (n === 1 ? ' student.' : ' students.') }),
       el('div', { class: 'acts' }, el('a', { href: '/class', class: 'btn', text: 'OPEN', style: 'display:inline-block;padding:8px 14px;border:1px solid currentColor;text-decoration:none;color:inherit' }),
-        el('button', { type: 'button', class: d.locked ? 'on' : '', text: d.locked ? 'LOCKED' : 'UNLOCKED', onclick: async () => { d.locked = !d.locked; await fetch('/api/class', { method: 'POST', headers: { authorization: 'Bearer ' + KEY, 'content-type': 'application/json' }, body: JSON.stringify({ doc: d }) }); show('printers'); } })));
+        sw(d.locked, d.locked ? 'LOCKED' : 'UNLOCKED', async () => { d.locked = !d.locked; await fetch('/api/class', { method: 'POST', headers: { authorization: 'Bearer ' + KEY, 'content-type': 'application/json' }, body: JSON.stringify({ doc: d }) }); show('printers'); })));
     return c; }
   async function joinCard() { const st = await (await api('settings')).json(); MESH_ON = !!st.meshOn; const c = el('section', { class: 'printer' });
-    c.append(el('h3', { text: 'OPEN JOINING' }), el('div', { class: 'note', text: st.openJoin ? 'ON: A NEW ISLAND JOINS BY ITSELF (UP TO 160), WITHOUT APPROVAL HERE. IT PRINTS ONLY ON ITS OWN PRINTER UNTIL IT IS MADE TWO-WAY.' : 'OFF: EACH NEW ISLAND WAITS FOR ITS CODE TO BE APPROVED BELOW.' }),
-      el('div', { class: 'acts' }, el('button', { type: 'button', class: st.openJoin ? 'on' : '', text: st.openJoin ? 'OPEN JOINING ON' : 'OPEN JOINING OFF', onclick: async () => { await api('settings', { method: 'POST', body: JSON.stringify({ openJoin: !st.openJoin }) }); show('printers'); } })),
-      el('h3', { text: 'GHOST ISLANDS' }), el('div', { class: 'hint', text: st.ghostOn ? 'ON: ANYONE CAN START A GHOST ISLAND ON /TWIN (40 AT MOST, 3 A DAY FROM ONE PLACE): AN ISLAND WITH NO PRINTER, ITS PRINTS DRAWN ON ITS TWIN. ADDING A PI BY ITS PAIR CODE MAKES IT A REAL ISLAND, KEEPING ITS KEY, JOINS AND CARDS. GHOSTS ARE NOT ON THE MAP.' : 'OFF: NO NEW GHOST ISLANDS. THOSE MADE STAY.' }),
-      el('div', { class: 'acts' }, el('button', { type: 'button', class: st.ghostOn ? 'on' : '', text: st.ghostOn ? 'GHOSTS ON' : 'GHOSTS OFF', onclick: async () => { await api('settings', { method: 'POST', body: JSON.stringify({ ghostOn: !st.ghostOn }) }); show('printers'); } })),
-      /* the mesh: off as built, every mesh button and choice hidden everywhere; on, each island's own MESH switch shows below */
-      el('h3', { text: 'MESH' }), el('div', { class: 'hint', text: st.meshOn ? 'ON: MESH IS A PRINTER ON THE PAPER, A WAY OUT ON CARDS, AND EACH ISLAND HAS ITS OWN MESH SWITCH BELOW.' : 'OFF: NO MESH ANYWHERE. EVERYTHING FOR IT IS KEPT, ONE TAP AWAY.' }),
-      el('div', { class: 'acts' }, el('button', { type: 'button', class: st.meshOn ? 'on' : '', text: st.meshOn ? 'MESH ON' : 'MESH OFF', onclick: async () => { await api('settings', { method: 'POST', body: JSON.stringify({ meshOn: !st.meshOn }) }); show('printers'); } })),
-      el('h3', { text: 'CONIFER PRINT' }), el('div', { class: 'hint', text: st.coniferPrint ? 'ON: A WALK ON THE CONIFER LIST CAN PRINT TO AN ISLAND WHILE ONLINE. SAVE IS ALWAYS THERE.' : 'OFF: A WALK ON THE CONIFER LIST SAVES AS AN IMAGE ONLY.' }),
-      el('div', { class: 'acts' }, el('button', { type: 'button', class: st.coniferPrint ? 'on' : '', text: st.coniferPrint ? 'PRINT ON' : 'PRINT OFF', onclick: async () => { await api('settings', { method: 'POST', body: JSON.stringify({ coniferPrint: !st.coniferPrint }) }); show('printers'); } }))); return c; }
+    const flip = k => async () => { await api('settings', { method: 'POST', body: JSON.stringify({ [k]: !st[k] }) }); show('printers'); }, hint = t => el('small', { class: 'hint', text: t });
+    c.append(el('h3', { text: 'OPEN JOINING' }), sw(st.openJoin, st.openJoin ? 'OPEN JOINING ON' : 'OPEN JOINING OFF', flip('openJoin')), hint(st.openJoin ? 'A new island joins by itself, up to 160 of them. It prints only on its own printer until you make it two-way.' : 'Each new island waits until you approve its code under ISLANDS → PRINTERS.'),
+      el('h3', { text: 'GHOST ISLANDS' }), sw(st.ghostOn, st.ghostOn ? 'GHOSTS ON' : 'GHOSTS OFF', flip('ghostOn')), hint('On: anyone can start an island with no printer on /twin, and its prints are drawn on screen (40 at most, 3 a day from one place). Adding a Pi by its pair code makes it a real island. Ghosts are not on the map. Off: no new ones, and those made stay.'),
+      /* the mesh: off as built, every mesh button and choice hidden everywhere; on, each island's own MESH switch shows on its card */
+      el('h3', { text: 'MESH' }), sw(st.meshOn, st.meshOn ? 'MESH ON' : 'MESH OFF', flip('meshOn')), hint('On: mesh is a printer on the paper and a way out on cards, and each island has its own mesh switch under ISLANDS → PRINTERS. Off: mesh is hidden everywhere, with everything for it kept.'),
+      el('h3', { text: 'CONIFER PRINT' }), sw(st.coniferPrint, st.coniferPrint ? 'PRINT ON' : 'PRINT OFF', flip('coniferPrint')), hint('On: a walk on the conifer list can print to an island while online. Off: a walk only saves as an image.')); return c; }
   /* ───────── pop-ups: a card for one place and one weekend. Build one (from a template), open it, print its QR for the poster,
      close it after; keep any as a template for the next. All of it is the pops setting: {pops:[…], tpl:[…]} ───────── */
   const POP_ANIMALS = [['frill', 'FRILLED LIZARD'], ['roo', 'KANGAROO'], ['dingo', 'DINGO'], ['emu', 'EMU'], ['quokka', 'QUOKKA'], ['wombat', 'WOMBAT'], ['echidna', 'ECHIDNA']];
@@ -701,7 +710,7 @@
       f.promo.value = p.promo || '';
       const allow = printers.map(([v, t]) => { const c = el('input', { type: 'checkbox', value: v }); c.checked = Array.isArray(p.allow) ? p.allow.includes(v) : v === (p.to || ''); return el('label', { class: 'check' }, c, t); });
       f.name.value = p.name || ''; f.to.value = p.to || ''; f.durl.value = (p.donate && p.donate.url) || ''; f.dlab.value = (p.donate && p.donate.label) || ''; if (p.tips === undefined || (p.tips && !p.tips.by)) p.tips = popClone(POP_BASE.tips); f.ttl.value = (p.tips && p.tips.title) || POP_BASE.tips.title;
-      const an = POP_ANIMALS.map(([v, t]) => { const c = el('input', { type: 'checkbox', value: v }); c.checked = !p.animals || p.animals.includes(v); const ti = el('textarea', { rows: '2', maxlength: '200', 'data-tip': v }); ti.value = (p.tips && p.tips.by && p.tips.by[v]) || ''; return el('div', { style: 'display:grid;grid-template-columns:150px 1fr;gap:10px;align-items:start' }, el('label', { class: 'check' }, c, t), ti); });
+      const an = POP_ANIMALS.map(([v, t]) => { const c = el('input', { type: 'checkbox', value: v }); c.checked = !p.animals || p.animals.includes(v); const ti = el('textarea', { rows: '2', maxlength: '200', 'data-tip': v }); ti.value = (p.tips && p.tips.by && p.tips.by[v]) || ''; return el('div', { class: 'r-an' }, el('label', { class: 'check' }, c, t), ti); });
       const logos = el('div', { style: 'display:flex;gap:10px;flex-wrap:wrap;align-items:center' });
       p.logos = (p.logos || []).map(l => typeof l === 'string' ? { src: l, href: l === 'pop/foe.png' ? POP_BASE.logos[1].href : '' } : l);
       const drawLogos = () => logos.replaceChildren(...p.logos.map((lg, j) => el('span', { style: 'display:inline-flex;align-items:center;gap:6px' }, el('img', { src: /^data:/.test(lg.src) ? lg.src : '/' + lg.src, alt: '', style: 'height:44px;width:auto;border:1px solid #ccd;border-radius:4px' }),
@@ -714,9 +723,9 @@
       const hrows = (ph.order && ph.order.length ? ph.order : HB.map(c => c[0])).map(id => HB.find(c => c[0] === id)).filter(Boolean); HB.forEach(c => { if (!hrows.includes(c)) hrows.push(c); });
       const hst = hrows.map(c => ({ id: c[0], name: c[1], own: c[2], size: (ph.size && ph.size[c[0]]) || c[2], hide: !!(ph.hide && ph.hide.includes(c[0])) }));
       const hlist = el('div', { style: 'display:grid;gap:5px' });
-      const hdraw = () => hlist.replaceChildren(...hst.map((r, i) => { const sz = el('select', { style: 'width:100px' }, el('option', { value: 'full', text: 'BIG' }), el('option', { value: 'small', text: 'SMALL' })); sz.value = r.size; sz.onchange = () => { r.size = sz.value; };
+      const hdraw = () => hlist.replaceChildren(...hst.map((r, i) => { const sz = el('select', { 'aria-label': 'Size' }, el('option', { value: 'full', text: 'BIG' }), el('option', { value: 'small', text: 'SMALL' })); sz.value = r.size; sz.onchange = () => { r.size = sz.value; };
         const on = el('input', { type: 'checkbox' }); on.checked = !r.hide; on.onchange = () => { r.hide = !on.checked; }; const mv = d => () => { const j = i + d; if (j < 0 || j >= hst.length) return; hst.splice(j, 0, hst.splice(i, 1)[0]); hdraw(); };
-        return el('div', { style: 'display:grid;grid-template-columns:32px 32px 1fr 100px 86px;gap:8px;align-items:center' }, el('button', { type: 'button', text: '↑', onclick: mv(-1) }), el('button', { type: 'button', text: '↓', onclick: mv(1) }), el('b', { text: r.name, style: 'font:600 12px var(--mono);letter-spacing:.08em' }), sz, el('label', { class: 'check' }, on, 'SHOWN')); }));
+        return el('div', { class: 'r-ho' }, el('button', { type: 'button', text: '↑', onclick: mv(-1) }), el('button', { type: 'button', text: '↓', onclick: mv(1) }), el('b', { text: r.name }), sz, el('label', { class: 'check' }, on, 'SHOWN')); }));
       hdraw();
       const hper = el('select', { style: 'width:220px' }, ...[['', 'AS THE SITE: 3 ON A PHONE, 9 ON A DESK'], ['3', '3 TO A SCREEN'], ['6', '6 TO A SCREEN'], ['9', '9 TO A SCREEN']].map(([v, t]) => el('option', { value: v, text: t }))); hper.value = ph.per ? String(ph.per) : '';
       const hon = el('input', { type: 'checkbox' }); hon.checked = !!p.home; const hcard = el('input', { type: 'checkbox' }); hcard.checked = !!p.card; const hfree = el('input', { type: 'checkbox' }); hfree.checked = p.free === true;
@@ -727,7 +736,7 @@
         const A = an.map(l => l.querySelector('input')).filter(c => c.checked).map(c => c.value); p.animals = A.length ? A : POP_ANIMALS.map(a => a[0]); if (!p.key) p.key = popMint(); };
       if (live) popQr(popUrl(p), q);
       return el('section', { class: 'ed' }, el('h3', { text: (p.name || p.id).toUpperCase() }),
-        el('p', { class: 'note', text: live ? 'OPEN · THE LINK AND QR WORK NOW' : 'CLOSED · TICK OPEN, THEN SAVE' }),
+        el('p', { class: 'note' + (live ? ' good' : ''), text: live ? 'OPEN · THE LINK AND QR WORK NOW' : 'CLOSED · TICK OPEN, THEN SAVE' }),
         live ? el('p', { class: 'hint', text: popUrl(p) }) : '', live ? q : '',
         live ? el('div', { class: 'acts' }, el('button', { type: 'button', text: 'COPY LINK', onclick: () => { if (navigator.clipboard) navigator.clipboard.writeText(popUrl(p)); } }),
           el('button', { type: 'button', text: 'DOWNLOAD QR', onclick: () => { const c = q.querySelector('canvas'); if (!c) return; const a = document.createElement('a'); a.href = c.toDataURL('image/png'); a.download = (p.id || 'pop') + '-qr.png'; a.click(); } }),
@@ -741,22 +750,22 @@
         el('div', { class: 'two' }, el('label', {}, 'NAME', f.name), el('label', {}, 'PRINTER', f.to)),
         el('label', {}, 'LOGOS (TOP OF THE PAGE AND FOOT OF THE KEEPSAKE)', logos),
         el('div', { class: 'two' }, el('label', {}, 'DONATE LINK (EMPTY: NONE)', f.durl), el('label', {}, 'DONATE BUTTON', f.dlab)),
-        el('h3', { text: 'THEIR NOVEL.GLOBAL', style: 'margin-top:14px' }),
+        more(false, 'THEIR NOVEL.GLOBAL',
         el('small', { class: 'hint', text: 'What people who came in by this link find on novel.global afterwards (for a month, on their phone). Their own choices on the HOME panel still win.' }),
         el('label', { class: 'check' }, hcard, 'THEIR CARD ON THE HOME (A SMALL CARD THAT OPENS THIS POP-UP)'),
         el('label', { class: 'check' }, hfree, 'FREE PRINTING: EVERY CARD THEY PRINT GOES STRAIGHT OUT, NO APPROVAL'),
-        el('label', { class: 'check' }, hon, 'THEIR OWN ORDER, SIZES AND SCREEN'), hlist, el('label', {}, 'SMALL CARDS TO A SCREEN', hper),
-        el('h3', { text: 'THE CARD', style: 'margin-top:14px' }),
+        el('label', { class: 'check' }, hon, 'THEIR OWN ORDER, SIZES AND SCREEN'), hlist, el('label', {}, 'SMALL CARDS TO A SCREEN', hper)),
+        more(false, 'THE CARD',
         el('label', {}, 'TIPS TITLE (PRINTED ABOVE THE TIP)', f.ttl),
-        el('label', {}, 'ANIMALS, EACH WITH THE TIP THAT PRINTS UNDER IT (EMPTY: NO TIP)', el('div', { style: 'display:grid;gap:8px' }, ...an)),
+        el('label', {}, 'ANIMALS, EACH WITH THE TIP THAT PRINTS UNDER IT (EMPTY: NO TIP)', el('div', { style: 'display:grid;gap:8px' }, ...an))),
         el('div', { class: 'acts' },
           el('button', { type: 'button', class: 'on', text: 'SAVE', onclick: () => { read(); put(); } }),
           el('button', { type: 'button', text: 'SAVE AS TEMPLATE', onclick: () => { read(); const t = popTpl(p); t.name = prompt('Template name', p.name || '') || p.name; doc.tpl.push(t); put(); } }),
           el('button', { type: 'button', text: 'NEW LINK', onclick: () => { if (confirm('A new link and QR. Posters with the old QR stop working.')) { read(); p.key = popMint(); put(); } } }),
-          el('button', { type: 'button', text: 'DELETE', onclick: () => { if (confirm('Delete ' + (p.name || p.id) + '? Its link stops working.')) { doc.pops.splice(i, 1); put(); } } })));
+          el('button', { type: 'button', class: 'no', text: 'DELETE', onclick: () => { if (confirm('Delete ' + (p.name || p.id) + '? Its link stops working.')) { doc.pops.splice(i, 1); put(); } } })));
     };
     const tcards = doc.tpl.length ? el('section', { class: 'ed' }, el('h3', { text: 'TEMPLATES' }), ...doc.tpl.map((t, i) => el('div', { class: 'acts' }, el('span', { text: (t.name || 'TEMPLATE').toUpperCase(), style: 'min-width:160px' }),
-      el('button', { type: 'button', text: 'DELETE', onclick: () => { if (confirm('Delete the template ' + (t.name || '') + '? Pop-ups made from it stay.')) { doc.tpl.splice(i, 1); put(); } } })))) : '';
+      el('button', { type: 'button', class: 'no', text: 'DELETE', onclick: () => { if (confirm('Delete the template ' + (t.name || '') + '? Pop-ups made from it stay.')) { doc.tpl.splice(i, 1); put(); } } })))) : '';
     main.replaceChildren(...head('Pop-ups'), make, ...doc.pops.map(card), tcards);
   }
 
@@ -787,12 +796,12 @@
     const lbox = el('div', { style: 'display:grid;gap:8px' }), cbox = el('div', { style: 'display:grid;gap:8px' });
     const drawL = () => lbox.replaceChildren(...L.links.map((k, i) => { const before = inp(k.b), words = inp(k.t), to = el('select', {}, ...TO.map(([v, t]) => el('option', { value: v, text: t }))), url = inp(k.u, { placeholder: 'https://' }); to.value = k.to || 'url'; url.hidden = to.value !== 'url';
         before.oninput = () => { k.b = before.value; }; words.oninput = () => { k.t = words.value; }; url.oninput = () => { k.u = url.value.trim(); }; to.onchange = () => { k.to = to.value; url.hidden = to.value !== 'url'; };
-        return el('div', { style: 'display:grid;grid-template-columns:1fr 1fr 1fr 1fr 34px;gap:8px;align-items:end' }, el('label', {}, 'WORDS BEFORE', before), el('label', {}, 'LINKED WORDS', words), el('label', {}, 'GOES TO', to), el('label', {}, 'LINK', url), el('button', { type: 'button', text: '×', title: 'Remove', onclick: () => { L.links.splice(i, 1); drawL(); } })); }),
+        return el('div', { class: 'r-ln' }, el('label', {}, 'WORDS BEFORE', before), el('label', {}, 'LINKED WORDS', words), el('label', {}, 'GOES TO', to), el('label', {}, 'LINK', url), el('button', { type: 'button', text: '×', title: 'Remove', onclick: () => { L.links.splice(i, 1); drawL(); } })); }),
       el('div', { class: 'acts' }, el('button', { type: 'button', text: 'ADD A LINK', onclick: () => { L.links.push({ b: '', t: '', to: 'url', u: '' }); drawL(); } })));
     const SRC = [['', 'TYPED HERE'], ['paired', 'LIVE: PRINTERS PAIRED'], ['printed', 'LIVE: PRINTS MADE']];
     const drawC = () => cbox.replaceChildren(...L.counts.map((k, i) => { const now = inp(k.now), goal = inp(k.goal), pre = inp(k.pre, { maxlength: '4' }), words = inp(k.t), src = el('select', {}, ...SRC.map(([v, t]) => el('option', { value: v, text: t }))), url = inp(k.u, { placeholder: 'https://' }); src.value = k.live || ''; now.disabled = !!src.value;
         now.oninput = () => { k.now = now.value.trim(); }; goal.oninput = () => { k.goal = goal.value.trim(); }; pre.oninput = () => { k.pre = pre.value; }; words.oninput = () => { k.t = words.value; }; url.oninput = () => { k.u = url.value.trim(); }; src.onchange = () => { k.live = src.value; now.disabled = !!src.value; };
-        return el('div', { style: 'display:grid;grid-template-columns:60px 1fr 1fr 1.4fr 1.3fr 1.6fr 34px;gap:8px;align-items:end' }, el('label', {}, 'SIGN', pre), el('label', {}, 'NOW', now), el('label', {}, 'OF', goal), el('label', {}, 'WORDS', words), el('label', {}, 'COUNTED', src), el('label', {}, 'PROOF OR DETAIL (A LINK)', url), el('button', { type: 'button', text: '×', title: 'Remove', onclick: () => { L.counts.splice(i, 1); drawC(); } })); }),
+        return el('div', { class: 'r-ct' }, el('label', {}, 'SIGN', pre), el('label', {}, 'NOW', now), el('label', {}, 'OF', goal), el('label', {}, 'WORDS', words), el('label', {}, 'COUNTED', src), el('label', {}, 'PROOF OR DETAIL (A LINK)', url), el('button', { type: 'button', text: '×', title: 'Remove', onclick: () => { L.counts.splice(i, 1); drawC(); } })); }),
       el('div', { class: 'acts' }, el('button', { type: 'button', text: 'ADD A COUNT', onclick: () => { L.counts.push({ pre: '', now: '', goal: '', t: '', live: '', u: '' }); drawC(); } })));
     drawL(); drawC();
     const read = () => ({ on: on.checked, top: f.top.value.trim(), sub: f.sub.value.trim(), title: f.title.value.trim(), meta: f.meta.value.trim(), credit: f.credit.value.trim(), num: f.num.value.trim(), body: f.body.value.replace(/\r/g, '').trim(), never: f.never.value.trim(), hold: f.hold.value.trim(), more: f.more.value.trim(), less: f.less.value.trim(), fold: Math.max(0, Math.round(+fold.value) || 0), cnt: cnt.value, at: at.value, as: as.value, line: f.line.value.trim(), film: { on: fo.checked, file: ff.value.trim(), side: fs.value, w: Math.max(30, Math.min(100, +fw.value || 100)), vol: +fv.value, max: Math.max(0, Math.round(+fm.value) || 0), each: Math.max(0, Math.round(+fe.value) || 0) },
@@ -850,21 +859,21 @@
     rows.forEach(r => { const known = HOME_CARDS.find(c => c[0] === r.id), sz = r.ls.map(l => /^\s*size\s*:\s*(full|small|nine)\s*$/i.exec(l)).filter(Boolean)[0];
       r.name = known ? known[1] : r.id.toUpperCase(); r.size = sz ? sz[1].toLowerCase() : known ? known[2] : 'full'; r.own = known ? known[2] : 'full'; r.off = !!(known && known[3]); r.hide = r.ls.some(l => /^\s*hide\s*$/i.test(l)) || (r.off && !r.ls.some(l => /^\s*show\s*$/i.test(l))); const jl = r.ls.map(l => /^\s*join\s*:\s*([a-z0-9-]*)\s*$/i.exec(l)).filter(Boolean)[0]; r.join0 = JOIN0[r.id] || ''; r.join = jl ? (/^none$/i.test(jl[1]) ? '' : jl[1].toLowerCase()) : r.join0; const ll = r.ls.map(l => /^\s*logos\s*:\s*(.*)$/i.exec(l)).filter(Boolean)[0]; r.logos = ll ? ll[1].trim() : ''; r.rest = r.ls.filter(l => !/^\s*(hide|show|size\s*:.*|join\s*:.*|logos\s*:.*)\s*$/i.test(l)); });
     const list = el('div', { style: 'display:grid;gap:6px' });
-    const draw = () => list.replaceChildren(...rows.map((r, i) => { const sz = el('select', { style: 'width:110px' }, el('option', { value: 'full', text: 'BIG' }), el('option', { value: 'small', text: 'SMALL' }), el('option', { value: 'nine', text: 'NINE' })); sz.value = r.size; sz.onchange = () => { r.size = sz.value; if (r.join) rows.forEach(x => { if (x.join === r.join) x.size = r.size; }); draw(); };
-      const jn = el('input', { type: 'text', value: r.join, placeholder: '—', title: 'Set: cards with the same set name stand at one size', style: 'width:90px;text-transform:lowercase' }); jn.onchange = () => { r.join = jn.value.toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 20); const m = r.join && rows.find(x => x !== r && x.join === r.join); if (m) r.size = m.size; draw(); };
-      const lg = el('input', { type: 'text', value: r.logos, placeholder: 'logos', title: 'Partner logos, bottom right of the card: site paths such as /logos/rmit.png, or mark for novel.global; commas between. Empty: none', style: 'width:100%' }); lg.onchange = () => { r.logos = lg.value.trim(); };
-      const on = el('input', { type: 'checkbox' }); on.checked = !r.hide; on.onchange = () => { r.hide = !on.checked; };
+    const draw = () => list.replaceChildren(...rows.map((r, i) => { const sz = el('select', { 'aria-label': 'Size' }, el('option', { value: 'full', text: 'BIG' }), el('option', { value: 'small', text: 'SMALL' }), el('option', { value: 'nine', text: 'NINE' })); sz.value = r.size; sz.onchange = () => { r.size = sz.value; if (r.join) rows.forEach(x => { if (x.join === r.join) x.size = r.size; }); draw(); };
+      const jn = el('input', { type: 'text', value: r.join, placeholder: 'set', 'aria-label': 'Set', title: 'Set: cards with the same set name stand at one size', style: 'text-transform:lowercase' }); jn.onchange = () => { r.join = jn.value.toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 20); const m = r.join && rows.find(x => x !== r && x.join === r.join); if (m) r.size = m.size; draw(); };
+      const lg = el('input', { type: 'text', value: r.logos, placeholder: 'logos', 'aria-label': 'Logos', title: 'Partner logos, bottom right of the card: site paths such as /logos/rmit.png, or mark for novel.global; commas between. Empty: none', style: 'width:100%' }); lg.onchange = () => { r.logos = lg.value.trim(); };
+      const on = el('input', { type: 'checkbox' }); on.checked = !r.hide; on.onchange = () => { r.hide = !on.checked; on.closest('.r-cd').classList.toggle('off', r.hide); };
       const mv = d => () => { const j = i + d; if (j < 0 || j >= rows.length) return; rows.splice(j, 0, rows.splice(i, 1)[0]); draw(); };
-      return el('div', { style: 'display:grid;grid-template-columns:34px 34px 1fr 160px 90px 110px 90px;gap:8px;align-items:center' },
-        el('button', { type: 'button', text: '↑', title: 'Earlier', onclick: mv(-1) }), el('button', { type: 'button', text: '↓', title: 'Later', onclick: mv(1) }),
-        el('b', { text: r.name, style: 'font:600 12px var(--mono);letter-spacing:.08em' }), lg, jn, sz, el('label', { class: 'check' }, on, 'SHOWN')); }));
+      return el('div', { class: 'r-cd' + (r.hide ? ' off' : '') },
+        el('button', { type: 'button', text: '↑', title: 'Earlier', 'aria-label': 'Earlier', onclick: mv(-1) }), el('button', { type: 'button', text: '↓', title: 'Later', 'aria-label': 'Later', onclick: mv(1) }),
+        el('b', { text: r.name }), lg, jn, sz, el('label', { class: 'check' }, on, 'SHOWN')); }));
     draw();
     const text = () => rows.map(r => { const ls = r.rest.slice(); if (r.size !== r.own) ls.push('size: ' + r.size); if (r.join !== r.join0) ls.push('join: ' + (r.join || 'none')); if (r.logos) ls.push('logos: ' + r.logos); if (r.hide && !r.off) ls.push('hide'); if (!r.hide && r.off) ls.push('show'); return '# ' + r.id + (ls.length ? '\n' + ls.join('\n') : ''); }).join('\n');
-    const cardsEd = el('section', { class: 'ed' }, el('h3', { text: 'CARDS' }), list,
-      hint('LOGOS: partner logos small at the bottom right of a card. Site paths such as /logos/rmit.png, /logos/inaturalist.png, /logos/epson.png, /logos/blue4est.png, or mark for novel.global, with commas between. Empty: none.'), hint('A SET name joins cards: every card with that name stands at one size, here and on each person’s HOME panel. Empty: on its own.'), hint('The order they stand in on novel.global, top to bottom. BIG fills the screen. SMALL stands three to a screen. NINE stands in the library, nine to a screen, a theme to a row: where new apps start, and where a card is moved up from once it earns it. Untick SHOWN to take a card off the home.'),
+    const cardsEd = el('section', { class: 'ed' }, el('h3', { text: 'CARDS' }), hint('Which cards stand on the home, in what order and at what size. BIG fills the screen, SMALL stands three to a screen, and NINE stands in the library, nine to a screen. Untick SHOWN to take a card off.'), list,
+      hint('LOGOS: partner logos, small, at the bottom right of a card. Use site paths such as /logos/rmit.png, /logos/inaturalist.png, /logos/epson.png, /logos/blue4est.png, or mark for novel.global, with commas between. Empty: none.'), hint('A SET name joins cards: every card with that name stands at one size, here and on each person’s HOME panel. Empty: on its own.'),
       el('div', { class: 'acts' }, el('button', { type: 'button', class: 'on', text: 'SAVE', onclick: () => save({ cards: text() }) }),
         el('button', { type: 'button', text: 'AS THEY STARTED', onclick: () => { if (confirm('Put every card back as it started? Words typed for the cards go too.')) save({ cards: '' }); } })));
-    const look = el('section', { class: 'ed' }, el('h3', { text: 'LOOK' }),
+    const look = el('section', { class: 'ed' }, el('h3', { text: 'LOOK' }), hint('Five switches for how every card stands.'),
       chk('hm-all', !!st.cartridges, 'EVERY CARD SMALL'), hint('On: the big cards stand small too, three to a screen, each with its title and one thing of its own.'),
       chk('hm-one', st.oneIsland !== false, 'ISLAND ON ISLAND ARCHIPELAGOS'), hint('On: the ISLAND card is folded into ISLAND ARCHIPELAGOS, which carries the ONE CLICK INSTALL key, the printer and its line. Off: ISLAND stands as its own card.'),
       chk('hm-talk', !!st.smallTalk, 'TALK KEY ON SMALL CARDS'), chk('hm-find', !!st.smallFind, 'PRINTER KEY ON SMALL CARDS'), hint('Off: the small cards stand clean.'),
@@ -874,7 +883,7 @@
     const of = (k, ph, rows) => { const t = el('textarea', { rows: rows || 2, placeholder: ph, style: 'width:100%' }); t.value = op[k] || ''; t.dataset.k = k; return t; };
     const ofs = [of('head', 'A new kind of physical internet, built from repurposed waste.'), of('lede', 'Connecting independent publishing stations through a local network powered by open-source technology.', 3),
       of('body', 'Each printer becomes a local point of connection and distribution, enabling people to publish, exchange and share creative ideas in public, professional and community spaces.', 5), of('sign', 'Island Archipelagos', 1), of('bar', 'novel.global provides the operating system, software and blueprints to build your own.', 2)];
-    const opener = el('section', { class: 'ed' }, el('h3', { text: 'OPENER' }),
+    const opener = el('section', { class: 'ed' }, el('h3', { text: 'OPENER' }), hint('The first card on the site: its headline, words and signature.'),
       el('label', {}, 'HEADLINE', ofs[0]), el('label', {}, 'LEDE', ofs[1]), el('label', {}, 'WORDS', ofs[2]), hint('A blank line starts a new paragraph.'), el('label', {}, 'SIGNED', ofs[3]), el('label', {}, 'BLACK BAR', ofs[4]),
       hint('Empty: the words shown in grey stay.'),
       el('div', { class: 'acts' }, el('button', { type: 'button', class: 'on', text: 'SAVE', onclick: () => { const o = {}; ofs.forEach(t => { if (t.value.trim()) o[t.dataset.k] = t.value.trim(); }); save({ opener: JSON.stringify(o) }); } })));
@@ -883,18 +892,18 @@
     const bzl = el('textarea', { rows: 7, style: 'width:100%', placeholder: 'I W.I.S.H.™ framework\nPoP™ Proof of Presence\nIsland Archipelagos OS\nLAN parties\nbluepaper strategy\nsolar thermal printer from e-waste' }), bzp = el('textarea', { rows: 5, style: 'width:100%', placeholder: '/logos/rmit.png\n/logos/inaturalist.png\n/logos/blue4est.png\nRaspberry Pi' });
     bzl.value = (bz.list || []).join('\n'); bzp.value = (bz.partners || []).join('\n');
     const lines = t => t.value.split('\n').map(x => x.trim()).filter(Boolean);
-    const bizEd = el('section', { class: 'ed' }, el('h3', { text: 'BUSINESS CARD' }), el('label', {}, 'MADE BY NOVEL.GLOBAL', bzl), hint('One a line, up to seven.'), el('label', {}, 'PARTNERS', bzp),
-      hint('One a line, up to five: a logo on the site such as /logos/rmit.png, or a name set in type. Empty: the words shown in grey stay. Hold BUSINESS on the playing cards to see it.'),
+    const bizEd = el('section', { class: 'ed' }, el('h3', { text: 'BUSINESS CARD' }), hint('What novel.global made, and its partners. Hold BUSINESS on the playing cards to see it.'), el('label', {}, 'MADE BY NOVEL.GLOBAL', bzl), hint('One a line, up to seven.'), el('label', {}, 'PARTNERS', bzp),
+      hint('One a line, up to five: a logo on the site such as /logos/rmit.png, or a name set in type. Empty: the words shown in grey stay.'),
       el('div', { class: 'acts' }, el('button', { type: 'button', class: 'on', text: 'SAVE', onclick: () => { const o = {}; if (lines(bzl).length) o.list = lines(bzl).slice(0, 7); if (lines(bzp).length) o.partners = lines(bzp).slice(0, 5); save({ bizcard: JSON.stringify(o) }); } })));
     /* the SPECIES LIST card's curated list: one name a line, as the guide writes it, or its id */
     const spl = el('textarea', { rows: 8, style: 'width:100%', placeholder: 'Tawny Frogmouth\nSuperb Fairywren\nLaughing Kookaburra\nPowerful Owl' }); spl.value = st.species || '';
-    const spEd = el('section', { class: 'ed' }, el('h3', { text: 'SPECIES LIST' }), el('label', {}, 'CURATED', spl), hint('One a line, up to twenty. Empty: ten chosen by novel.global.'),
+    const spEd = el('section', { class: 'ed' }, el('h3', { text: 'SPECIES LIST' }), hint('The species on the SPECIES LIST card.'), el('label', {}, 'CURATED', spl), hint('One a line, up to twenty. Empty: ten chosen by novel.global.'),
       el('div', { class: 'acts' }, el('button', { type: 'button', class: 'on', text: 'SAVE', onclick: () => save({ species: lines(spl).slice(0, 20).join('\n') }) })));
     /* the showcase of what people make: how much of it shows, and in what groups */
     let sc = {}; try { sc = JSON.parse(st.showcase || '{}') || {}; } catch (e) { sc = {}; }
     const scCap = el('input', { type: 'number', min: 0, max: 5000, step: 9, value: sc.cap || '', placeholder: 'ALL', style: 'width:7em' }), scHero = el('input', { type: 'number', min: 0, max: 6, value: sc.heroes == null ? 3 : sc.heroes, style: 'width:5em' });
     const scSh = el('textarea', { rows: 4, style: 'width:100%', placeholder: 'GAMES\nTOOLS\nPRINTS' }); scSh.value = (sc.shelves || []).join('\n');
-    const scEd = el('section', { class: 'ed' }, el('h3', { text: 'SHOWCASE' }), el('label', {}, 'AT MOST ', scCap), hint('How many made cards show, nine to a page. Empty: all of them.'),
+    const scEd = el('section', { class: 'ed' }, el('h3', { text: 'SHOWCASE' }), hint('How much of what people make shows, and in what groups.'), el('label', {}, 'AT MOST ', scCap), hint('How many made cards show, nine to a page. Empty: all of them.'),
       chk('sc-star', !!sc.star, 'STARRED ONLY'), hint('On: only the plays starred here show; a search, a shelf or an island still finds the rest.'),
       el('label', {}, 'HEROES ', scHero), hint('Big cards (BIG on a play) shown with the big cards, starred first.'),
       el('label', {}, 'SHELVES', scSh), hint('One a line, in the order they stand. A play joins one with SHELF on its approval.'),
@@ -958,23 +967,24 @@
   async function codesCard() { const st = await (await api('settings')).json(); let n = { print: 0, ghost: 0 }; try { n = await (await api('codes')).json(); } catch (e) { /* none */ }
     let w = {}; try { w = JSON.parse(st.codeNotes || '{}') || {}; } catch (e) { w = {}; }
     const acc = el('select', {}, ...[['open', 'OPEN: A GHOST ISLAND’S CODE COUNTS'], ['pop', 'PRESENCE: ONLY A PRINT COUNTS']].map(([v, t]) => el('option', { value: v, text: t, ...((st.access || 'open') === v ? { selected: '' } : {}) })));
-    const say = el('small', { class: 'hint' });
-    const wipe = async (what, sure) => { if (!confirm(sure)) return; const j = await (await api('makers', { method: 'POST', body: JSON.stringify({ wipe: what }) })).json(); say.textContent = (j.wiped || 0) + ' WIPED'; setTimeout(() => show('printers'), 900); };
+    const say = el('small', { class: 'hint' }), gone = el('small', { class: 'hint' });
+    const wipe = async (what, sure) => { if (!confirm(sure)) return; const j = await (await api('makers', { method: 'POST', body: JSON.stringify({ wipe: what }) })).json(); gone.textContent = (j.wiped || 0) + ' WIPED'; setTimeout(() => show('printers'), 900); };
     const ky = el('input', { maxlength: '200', placeholder: 'Opens your island on any phone.' }); ky.value = w.key || '';
     const kp = el('input', { maxlength: '200', placeholder: 'Screenshot or download it.' }); kp.value = w.keep || '';
     const rw = el('textarea', { rows: '4', maxlength: '900', placeholder: 'Your island is on. Your code lets you save, talk and keep passes.' }); rw.value = w.reward || '';
     const pp = el('input', { maxlength: '200', placeholder: 'Print it at a printer to make it real.' }); pp.value = w.pop || '';
     return el('section', { class: 'ed' }, el('h3', { text: 'CODES' }),
-      el('small', { class: 'hint', text: `MADE REAL BY A PRINT: ${n.print || 0} · BY A GHOST ISLAND: ${n.ghost || 0}. Both open everything (saving, talking, passes, the home); a ghost’s carries a GHOST badge, and a print later makes it PRINTED.` }),
+      el('small', { class: 'hint', text: `${n.print || 0} made real by a print, ${n.ghost || 0} by a ghost island. Both open everything: saving, talking, passes and the home. A ghost’s code carries a GHOST badge until its maker prints.` }),
       el('label', { class: 'row' }, el('span', { text: 'ACCESS' }), acc),
-      el('small', { class: 'hint', text: 'OPEN (as built): someone who builds a ghost island, switches it on and pairs it gets their code made real, without coming to a printer. PRESENCE: only a print at a real printer makes a code real; codes already made stay unless wiped below.' }),
-      el('div', { class: 'acts' }, el('button', { type: 'button', class: 'on', text: 'SAVE', onclick: async () => { await api('settings', { method: 'POST', body: JSON.stringify({ access: acc.value }) }); say.textContent = 'SAVED'; } }),
-        el('button', { type: 'button', text: 'WIPE GHOST CODES', onclick: () => wipe('ghost', 'Wipe every code a ghost island made real? Those codes go back to waiting for a print. Printed codes stay.') }),
-        el('button', { type: 'button', text: 'WIPE ALL CODES', onclick: () => wipe('all', 'Wipe every code, printed and ghost? Everyone has to print at a printer again to save and talk. This cannot be undone.') }), say),
+      el('small', { class: 'hint', text: 'OPEN, as built: building a ghost island and pairing it also makes a code real, with no trip to a printer. PRESENCE: only a print at a real printer does. Codes already made real stay either way.' }),
+      el('div', { class: 'acts' }, el('button', { type: 'button', class: 'on', text: 'SAVE', onclick: async () => { await api('settings', { method: 'POST', body: JSON.stringify({ access: acc.value }) }); say.textContent = 'SAVED'; } }), say),
       el('h3', { text: 'CODE WORDS' }), el('small', { class: 'hint', text: 'Shown with a code or an island’s key, and when a ghost island is switched on. Empty: the words shown in grey.' }),
       el('label', {}, 'WITH AN ISLAND’S KEY', ky), el('label', {}, 'KEEP IT (WITH A CODE AND A KEY)', kp), el('label', {}, 'THE REWARD, WHEN A GHOST IS SWITCHED ON', rw), el('label', {}, 'WITH PRESENCE ON', pp),
       el('div', { class: 'acts' }, el('button', { type: 'button', class: 'on', text: 'SAVE WORDS', onclick: async () => { const o = {}; [['key', ky], ['keep', kp], ['reward', rw], ['pop', pp]].forEach(([k, e]) => { const v = e.value.trim(); if (v) o[k] = v; });
-        await api('settings', { method: 'POST', body: JSON.stringify({ codeNotes: Object.keys(o).length ? JSON.stringify(o) : '' }) }); say.textContent = 'SAVED'; } }))); }
+        await api('settings', { method: 'POST', body: JSON.stringify({ codeNotes: Object.keys(o).length ? JSON.stringify(o) : '' }) }); say.textContent = 'SAVED'; } })),
+      more(false, 'WIPE CODES', el('div', { class: 'acts' },
+        el('button', { type: 'button', class: 'no', text: 'WIPE GHOST CODES', onclick: () => wipe('ghost', 'Wipe every code a ghost island made real? Those codes go back to waiting for a print. Printed codes stay.') }),
+        el('button', { type: 'button', class: 'no', text: 'WIPE ALL CODES', onclick: () => wipe('all', 'Wipe every code, printed and ghost? Everyone has to print at a printer again to save and talk. This cannot be undone.') }), gone))); }
   async function welcomeCard() {
     let w = {}; try { w = await (await fetch('/api/welcome', { cache: 'no-store' })).json(); } catch (e) { w = {}; }
     const on = el('input', { type: 'checkbox' }); on.checked = w.on !== false;
@@ -1055,7 +1065,16 @@
     if (pts.length) { g.append(svg('polyline', { points: pts.map(p => p.join(',')).join(' '), fill: 'none', stroke: '#7FE3D3', 'stroke-width': 1.5 })); pts.forEach(p => g.append(svg('circle', { cx: p[0], cy: p[1], r: 2, fill: '#7FE3D3' }))); }
     return g;
   }
-  let ovT = null;
+  let ovT = null, OV_OPEN = !matchMedia('(max-width: 899px)').matches;
+  /* the everyday jobs, each one tap from the first page */
+  const JOBS = [['courses', 'Change a course week', 'Its question, slip and slides'], ['home', 'Arrange the home', 'The opener, and which cards show'], ['words', 'Change a line', 'Any words on the site'], ['posts', 'Write a post', 'For the blog'],
+    ['popups', 'Open a pop-up', 'Its link, QR and desk'], ['printers', 'Look after a printer', 'Pair it, test it, turn it off'], ['pinetum', 'Check the pinetum', 'Trees met, lists and copies'], ['data', 'Back everything up', 'Two zips, kept somewhere else']];
+  function startCard(o) {
+    const J = o.jobs || {}, held = (J.queued || 0) + (J.held || 0), W = [[o.stories.waiting, 'piece', 'waiting for you to approve', 'waiting', 1], [o.places.waiting, 'place', 'suggested', 'places', 1], [J.failed, 'print', 'failed this week', 'printers', 1], [held, 'print', 'in a queue', 'printers']].filter(w => w[0]);
+    return el('section', { class: 'start' },
+      el('div', { class: 'wants' }, ...(W.length ? W.map(([n, one, t, to, hot]) => el('button', { type: 'button', class: hot ? 'hot' : '', onclick: () => go(to) }, el('b', { text: String(n) }), el('span', { text: one + (n === 1 ? '' : 's') + ' ' + t }))) : [el('p', { text: 'Nothing is waiting for you.' })])),
+      el('div', { class: 'jobs' }, ...JOBS.map(([id, t, d]) => el('button', { type: 'button', 'data-job': id, onclick: () => go(id) }, el('b', { text: t }), el('span', { text: d })))),
+      el('div', { class: 'acts sws', id: 'quick2' })); }
   async function overview() {
     clearTimeout(ovT);
     const o = await (await api('overview')).json(); const tr = (await (await api('traffic')).json()).traffic || [];
@@ -1082,7 +1101,8 @@
         el('div', { class: 'cell' }, el('i', { class: 'cap', text: 'UNITS' }), ...o.printers.map(p => el('div', { class: 'unit' + (fresh(p.seen) ? ' live' : '') }, el('i', { class: 'led' }), el('b', { text: (p.name || p.id).toUpperCase() }),
           el('span', { text: [p.paired ? 'PAIRED' : 'UNPAIRED', p.seen ? (fresh(p.seen) ? 'LISTENING' : 'LAST ' + new Date(p.seen).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' })) : 'NEVER HEARD', p.mesh && o.settings && o.settings.meshOn ? 'MESH' : '', p.touch ? 'SCREEN' : ''].filter(Boolean).join(' · ') })))),
         el('div', { class: 'cell' }, el('i', { class: 'cap', text: 'ACTIVITY · TODAY / 7 DAYS' }), ...(keys.length ? keys.map(k => el('div', { class: 'act' }, el('span', { text: TRAFFIC[k].toUpperCase() }), el('i', { class: 'bar', style: `width:${Math.round(100 * (o.week[k] || 0) / top)}%` }), el('b', { text: `${o.today[k] || 0} / ${o.week[k] || 0}` }))) : [el('span', { class: 'cap', text: 'NOTHING COUNTED YET' })]))));
-    main.replaceChildren(...head('Overview'), hud);
+    const how = el('details', { class: 'how', open: OV_OPEN }, el('summary', { text: 'HOW IT IS GOING' }), hud); how.addEventListener('toggle', () => { OV_OPEN = how.open; });
+    main.replaceChildren(...head('Today'), startCard(o), how); quick2();
     const again = () => { ovT = setTimeout(() => { if (tab !== 'overview') return; if (document.hidden) return again(); overview().catch(() => {}); }, 30000); }; again();
   }
 
@@ -1109,7 +1129,7 @@
       el('div', { class: 'acts' }, el('button', { type: 'button', class: 'on', text: 'SAVE', onclick: () => save({ gates: JSON.stringify({ mode: mode.value, at: Object.fromEntries(at.map(n => [n.dataset.k, Math.max(0, Math.min(50, Math.round(+n.value || 0)))])) }) }) })));
     /* motion: calm, as built, or chaos; and the phreak, base64 drifting under the stars */
     const fx = el('select', {}, ...[['calm', 'CALM: SLOWER, FEWER PARTICLES'], ['base', 'AS BUILT'], ['chaos', 'CHAOS: FASTER, MORE, RESTLESS']].map(([v, t]) => el('option', { value: v, text: t }))); fx.value = st.fx || 'base';
-    const motion = el('section', { class: 'ed' }, el('h3', { text: 'MOTION AND PHREAK' }), el('p', { class: 'note', text: 'HOW THE AURA MOVES FOR EVERY VISITOR. A VISITOR WHO ASKS THEIR DEVICE FOR LESS MOTION ALWAYS GETS STILLNESS. PHREAK: LINES OF BASE64, THE SHAPE A POSTER TRAVELS IN, DRIFT FAINTLY UNDER THE STARS.' }),
+    const motion = el('section', { class: 'ed' }, el('h3', { text: 'MOTION AND PHREAK' }), hint('How the aura moves for every visitor. Someone who asks their device for less motion always gets stillness.'),
       el('label', {}, 'MOTION', fx), hint('CALM: slower, with fewer stars and particles. AS BUILT: as designed. CHAOS: faster, more of them, restless. Applies to every visitor on their next load.'),
       el('label', { class: 'check' }, (() => { const c = el('input', { type: 'checkbox' }); c.checked = !!st.phreak; c.id = 'phreak'; return c; })(), 'BASE64 PHREAK'), hint('Ticked: faint lines of base64 (the text a poster becomes when it travels by mesh radio) drift under the stars. Unticked: none.'),
       el('div', { class: 'acts' }, el('button', { type: 'button', class: 'on', text: 'SAVE', onclick: () => save({ fx: fx.value, phreak: $('#phreak').checked }) })));
@@ -1119,21 +1139,22 @@
       ...rows.map(([n, a], i) => el('div', { class: 'two' }, el('label', {}, String(i + 1).padStart(2, '0'), n), el('label', {}, 'ABOUT', a))),
       el('div', { class: 'acts' }, el('button', { type: 'button', class: 'on', text: 'SAVE', onclick: () => save({ curations: JSON.stringify(rows.map(([n, a]) => ({ name: n.value.trim(), about: a.value.trim() }))) }) })));
     /* back to base: archived (so it can come back), never the printers, their tokens or the password */
-    const R = ['stories', 'example', 'places', 'posts', 'words', 'settings', 'traffic', 'fresh'], RL = { fresh: 'A FRESH START, FOR GOOD: EVERY MAKER AND CODE, POSTER, TALK, TAPE, PRINT, PASS, JOINED ISLAND, LIKE AND GANG DELETED (NOT ARCHIVED), THEIR PICTURES WITH THEM, AND EVERY PHONE CLEARED ON ITS NEXT VISIT. PRINTERS, POP-UPS, ISLANDS, CARDS AND THEIR PICTURES, POSTS, PLACES, SPECIES MET, RADIO SONGS, STICKERS, FILMS, WORDS AND COUNTS STAY. 888 STAYS. DOWNLOAD DATA FIRST', stories: 'EVERY STORY, NOTICING AND PACK (TO THE ARCHIVE)', example: 'BOARD 00 BACK TO THE SITE\'S OWN', places: 'EVERY PLACE ADDED OR SUGGESTED (TO THE ARCHIVE)', posts: 'EVERY PUBLISHED POST BACK TO A DRAFT', words: 'THE WORDS, THE TEMPLATE AND THE CITIES BACK TO THE SITE\'S OWN', settings: 'THESE SETTINGS BACK TO AS BUILT', traffic: 'THE COUNTS' };
+    const R = ['stories', 'example', 'places', 'posts', 'words', 'settings', 'traffic', 'fresh'], RL = { stories: 'Every story, noticing and pack, to the archive', example: 'Board 00, back to the site\'s own', places: 'Every place added or suggested, to the archive', posts: 'Every published post, back to a draft', words: 'The words, the template and the cities, back to the site\'s own', settings: 'The settings, back to as built', traffic: 'The counts, from zero',
+      fresh: 'A FRESH START, FOR GOOD. Deletes every maker and code, poster, talk, tape, print, pass, joined island, like and gang, with their pictures, and clears every phone on its next visit. These stay: printers, pop-ups, islands, cards, posts, places, species, radio songs, stickers, films, words, counts and 888. Download everything first, under KEEP → DATA' };
     const boxes = R.map(k => { const c = el('input', { type: 'checkbox' }); c.dataset.k = k; return el('label', { class: 'check' }, c, RL[k]); });
-    const reset = el('section', { class: 'ed' }, el('h3', { text: 'BACK TO THE BASE VERSION' }), el('p', { class: 'note', text: 'CHOOSE WHAT GOES BACK. STORIES AND PLACES GO TO THE ARCHIVE, WHERE THEY CAN BE BROUGHT BACK. THE PRINTERS, THEIR TOKENS AND THE PASSWORD ARE NEVER TOUCHED, SO EVERYTHING KEEPS WORKING.' }), hint('Tick each thing to put back, press RESET WHAT IS TICKED, then type RESET in capitals to confirm. Stories and places move to the Archive section (bring any back from there). Posts become drafts. Words, BOARD 00 and these settings return to how the site was built. The counts start again from zero. What visitors made on their own phones stays with them.'), ...boxes,
+    const reset = el('section', { class: 'ed' }, el('h3', { text: 'BACK TO THE BASE VERSION' }), hint('Tick what goes back, press RESET WHAT IS TICKED, then type RESET to confirm. Stories and places can be brought back from INBOX → ARCHIVE. The printers, their tokens and the password are never touched, and what visitors made on their own phones stays with them.'), ...boxes,
       el('div', { class: 'acts' }, el('button', { type: 'button', class: 'no', text: 'RESET WHAT IS TICKED', onclick: async () => { const o = {}; boxes.forEach(b => { const c = b.querySelector('input'); if (c.checked) o[c.dataset.k] = true; }); if (!Object.keys(o).length) return; if (prompt('Type RESET to go back to the base version for what is ticked.') !== 'RESET') return;
         let r = null, j = {}; try { r = await api('reset', { method: 'POST', body: JSON.stringify(o) }); j = await r.json().catch(() => ({})); } catch (e) { r = null; }
         if (!r || !r.ok) { alert('The reset did not go through' + (r ? ' (' + r.status + ')' : '') + '. Nothing was changed. Try again, or send this to whoever helps with the site.'); return; }
         alert('Done.' + (o.fresh ? ' A fresh start: every maker, code, print and pass is gone' + (j.files ? ', with ' + j.files + ' stored files' : '') + '. Phones clear themselves on their next visit.' : '')); show('overview'); badges(); } })),
-      el('h3', { text: 'DRAFTS IN THIS BROWSER' }), el('p', { class: 'note', text: 'THE QUICKEST WIPE. CLEARS THE PIECE BEING MADE, THE W.I.S.H. AND INTENTION BEING WRITTEN, KEPT SONGS AND LOOPS, MIXES, TAPES, RECORDINGS AND CONSTELLATIONS. KEEPS EVERY FINISHED POSTER, THE WALL, THE BOARDS, THE CODE AND HOW FAR THE JOURNEY HAS COME.' }),
+      el('h3', { text: 'DRAFTS IN THIS BROWSER' }), hint('Clears what is half made in this browser: the open piece, the W.I.S.H. and intention being written, songs, loops, mixes, tapes, recordings and constellations. Finished posters, the wall, the boards, the code and the journey so far stay.'),
       el('div', { class: 'acts' }, el('button', { type: 'button', class: 'no', text: 'CLEAR DRAFTS', onclick: async () => { if (!confirm('Clear the drafts in this browser? Finished posters stay.')) return;
         ['da.wish.v1', 'da.done.v1', 'da.figs.v1', 'da.aura.songs', 'da.base.song', 'da.base.songs', 'da.loops.v1', 'da.mixes.v1', 'da.tapes.v1'].forEach(k => localStorage.removeItem(k));
         const idb = (name, v, fn) => new Promise(r => { try { const q = indexedDB.open(name, v); q.onupgradeneeded = () => { try { q.transaction.abort(); } catch (e) { /* new */ } r(); }; q.onerror = q.onblocked = () => r(); q.onsuccess = () => { const d = q.result; try { fn(d, r); } catch (e) { d.close(); r(); } }; } catch (e) { r(); } });
         await idb('novelglobal', 2, (d, r) => { if (!d.objectStoreNames.contains('piece')) { d.close(); return r(); } const t = d.transaction('piece', 'readwrite'); t.objectStore('piece').clear(); t.oncomplete = t.onerror = () => { d.close(); r(); }; });
         await idb('novelglobal-kept', 1, (d, r) => { if (!d.objectStoreNames.contains('kv')) { d.close(); return r(); } const t = d.transaction('kv', 'readwrite'), s = t.objectStore('kv'), c = s.openCursor(); c.onsuccess = () => { const k = c.result; if (k) { if (/^rec:/.test(k.key)) k.delete(); k.continue(); } }; t.oncomplete = t.onerror = () => { d.close(); r(); }; });
         alert('Drafts cleared. Finished posters stay.'); } })),
-      el('h3', { text: 'THIS BROWSER' }), el('p', { class: 'note', text: 'CLEARS WHAT HAS BEEN MADE IN THIS BROWSER ON NOVEL.GLOBAL: POSTERS ON ITS WALL, THE PIECE BEING MADE, KEPT SONGS, BOARDS AND THE STUDIO\'S POSTERS. NOTHING ON THE SERVER, AND THIS PAGE STAYS OPEN.' }),
+      el('h3', { text: 'THIS BROWSER' }), hint('Clears everything made in this browser on novel.global, finished posters too, so the site opens as new. Nothing on the server changes, and this page stays open.'),
       el('div', { class: 'acts' }, el('button', { type: 'button', class: 'no', text: 'CLEAR THIS BROWSER', onclick: async () => { if (!confirm('Clear everything made in this browser on novel.global?')) return; Object.keys(localStorage).filter(k => /^da\./.test(k)).forEach(k => localStorage.removeItem(k)); await new Promise(r => { try { const q = indexedDB.deleteDatabase('novelglobal'); q.onsuccess = q.onerror = q.onblocked = r; } catch (e) { r(); } }); alert('Cleared. novel.global opens as new in this browser.'); } })));
     /* the start and the booth: the discs' words, the checklist, how a print starts, the booth's timing */
     let so = {}; try { so = st.start ? JSON.parse(st.start) : {}; } catch (e) { so = {}; }
@@ -1142,7 +1163,7 @@
     const tq = el('select', {}, ...[['booth', 'THE PHOTO BOOTH'], ['home', 'THE START']].map(([v, t]) => el('option', { value: v, text: t }))); tq.value = so.touchTo === 'home' ? 'home' : 'booth';
     const num = (v, mn, mx, stp) => { const n = el('input', { type: 'number', min: mn, max: mx, step: stp }); n.value = String(v); return n; };
     const bh = num(so.boothHome != null ? so.boothHome : 15, 1, 60, 0.5), bg = num(so.boothGap != null ? so.boothGap : 10, 0, 240, 1), bl = el('input', { type: 'text', maxlength: 160, placeholder: 'EMPTY: EL NIÑO\'S LINE OF THE DAY' }); bl.value = so.boothLine || '';
-    const start = el('section', { class: 'ed' }, el('h3', { text: 'START AND BOOTH' }),
+    const start = el('section', { class: 'ed' }, el('h3', { text: 'START AND BOOTH' }), hint('The first screen, how a print starts, and the photo booth.'),
       chk('so-words', so.discWords !== false, 'THE THREE DISCS SAY WHAT THEY DO, ONCE'), hint('Ticked: under the three round buttons on the first screen, their words (Share what you noticed, Make a song, Print a photo) show once, then fade. Unticked: the buttons alone, no words.'),
       chk('so-check', so.checklist === true, 'THE CHECKLIST BESIDE DAY AND NIGHT'), hint('Off as built. Ticked: a short list sits top left of what each visitor has done (Photo, Intention, Song, W.I.S.H., Poster, Design), opening for ten seconds on each new one; it never shows for a visitor who opened everything at once. Unticked: never shown.'),
       el('label', {}, 'THE TOUCH SCREEN\'S QR OPENS', tq), hint('Its QR is novel.global/t. THE PHOTO BOOTH: straight to taking a photo and printing it there, with the code on the slip. THE START: the site as it opens for anyone.'),
@@ -1213,7 +1234,8 @@
     const printq = el('section', { class: 'ed' }, el('h3', { text: 'PRINT QUALITY' }),
       el('label', {}, 'SET', pqp), hint('Five ways a print is made. CRISP is as built. If prints come out light grey or muddy, try BOLD; for posters with lots of words, GRAPHIC. Each tweak below can be ticked to set it apart from the set; unticked, the set\'s own value is used.'),
       el('label', {}, 'DOTS FOR PHOTOGRAPHS', pqd), hint('GREY 16 · ORDER 2 is the default: every photograph in the printer\'s own sixteen greys, no dots (photo test 2, B). The dots stay here to compare. Words are never grey or dotted.'),
-      el('label', {}, 'GREY ORDER', pqg), hint('Only for GREY 16. ORDER 2 steps evenly on the TM-T88V.'), ...pqRows.map(r => r.row),
+      el('label', {}, 'GREY ORDER', pqg), hint('Only for GREY 16. ORDER 2 steps evenly on the TM-T88V.'),
+      more(pqRows.some(r => r.on.checked), 'TWEAKS, ONE BY ONE', ...pqRows.map(r => r.row)),
       el('h3', { text: 'THE CURVE, FROM THE CALIBRATION STRIP' }),
       hint('1. Choose the printer and press PRINT THE STRIP. 2. On the paper, look at the top row of eleven grey patches, 0 (black) to 10 (paper). 3. Type the lightest patch that still looks solid black, the one that looks half way between black and paper, and the darkest that looks like bare paper. 4. Tick USE THE CURVE and press SAVE. Print the strip again: its second row should now go evenly from black to paper. If the solid black block shows stripes or looks grey, the printer needs to run darker: try a slower PRINT SPEED first, then PRINTER DARKNESS under the photo test.'),
       el('div', { class: 'acts' }, pps, el('button', { type: 'button', text: 'SEE THE STRIP', onclick: () => { stripBox.replaceChildren(stripOf().c); } }),
@@ -1234,7 +1256,7 @@
       el('div', { class: 'acts' }, el('button', { type: 'button', text: 'SEE TEXT TEST', onclick: () => textDo(false) }), el('button', { type: 'button', class: 'on', text: 'PRINT TEXT TEST', onclick: () => textDo(true) })),
       textSay, textBox,
       el('h3', { text: 'PRINTER DARKNESS' }),
-      hint('The darkness kept inside the printer: the job of its two small switches, done from here. THE SWITCHES (as built): the switches decide. 0 is standard, up to +6 darker (and slower), down to -6 lighter. It stays in the printer, even when it is off, until set again, and the printer restarts once it has it. Try a slower PRINT SPEED first; set this when blacks still look grey. It goes to the printer chosen under TUNE.'),
+      hint('The darkness kept inside the printer: the job of its two small switches, done from here. THE SWITCHES (as built): the switches decide. 0 is standard, up to +6 darker (and slower), down to -6 lighter. It stays in the printer, even when it is off, until set again, and the printer restarts once it has it. Try a slower PRINT SPEED first; set this when blacks still look grey. It goes to the printer chosen under TONE above.'),
       el('div', { class: 'acts' }, dk, el('button', { type: 'button', text: 'SET IN THE PRINTER', onclick: dkDo })),
       dkSay,
       el('h3', { text: 'TEST LOG' }),
@@ -1263,7 +1285,7 @@
     let nt = {}; try { nt = st.notice ? JSON.parse(st.notice) : {}; } catch (e) { nt = {}; }
     const ntx = el('textarea', { rows: 8, maxlength: 1300, placeholder: 'EMPTY: THE SITE\'S OWN WORDS' }); ntx.value = nt.text || '';
     const nth = el('input', { type: 'text', maxlength: 120, placeholder: 'SOLAR THERMAL PRINT ARCHIPELAGO · ISLAND COMMUNITY PATCH Nº 01' }); nth.value = nt.head == null ? '' : nt.head === '' ? '-' : nt.head;
-    const notice = el('section', { class: 'ed' }, el('h3', { text: 'NOTICE' }),
+    const notice = el('section', { class: 'ed' }, el('h3', { text: 'NOTICE' }), hint('Words shown once, before anything else, on a first visit.'),
       chk('nt-on', !nt.off, 'SHOWN ON A FIRST VISIT'), hint('Ticked: the words below are shown once, to someone opening novel.global for the first time, until they touch the screen. A blank line starts a new paragraph; the last paragraph is set in capitals.'),
       el('label', {}, 'HEADING', nth), hint('One line above the words, in capitals. Empty: the site\'s own. A single dash (-): no heading.'),
       el('label', {}, 'WORDS', ntx),
@@ -1280,14 +1302,14 @@
     let co = {}; try { co = st.country ? JSON.parse(st.country) : {}; } catch (e) { co = {}; }
     const coh = el('input', { type: 'text', maxlength: 120, placeholder: 'EMPTY: THE COUNTRY FROM CONFIG.JS' }); coh.value = co.head == null ? '' : co.head === '' ? '-' : co.head;
     const cot = el('textarea', { rows: 3, maxlength: 450, placeholder: 'EMPTY: SOVEREIGNTY HAS NEVER BEEN CEDED.' }); cot.value = co.text || '';
-    const country = el('section', { class: 'ed' }, el('h3', { text: 'COUNTRY' }),
+    const country = el('section', { class: 'ed' }, el('h3', { text: 'COUNTRY' }), hint('The Country shown over El Niño\'s map, once on each phone.'),
       chk('co-on', !co.off, 'SHOWN THE FIRST TIME EL NIÑO\'S MAP OPENS'), hint('Ticked: the first time someone opens the El Niño key on a phone, with a code or without, a dark veil with these lines comes over the map for a few moments (or until touched), then never again on that phone.'),
       el('label', {}, 'HEADING', coh), hint('One line, in capitals. Empty: the Country from config.js. A single dash (-): no heading.'),
       el('label', {}, 'WORDS', cot), hint('Set in capitals. A blank line starts a new line of its own. Empty: Sovereignty has never been ceded.'),
       el('div', { class: 'acts' }, el('button', { type: 'button', class: 'on', text: 'SAVE', onclick: () => save({ country: JSON.stringify({ off: !$('#co-on').checked, head: coh.value.trim() === '-' ? '' : coh.value.trim() || null, text: cot.value.trim() }) }) })));
     /* sent with no printer: waiting here, or on the site at once */
     const sends = el('section', { class: 'ed' }, el('h3', { text: 'SENT WITHOUT A PRINT' }),
-      chk('sd-live', !!st.sendLive, 'STRAIGHT ON THE SITE'), hint('A piece sent to novel.global from a phone with no printer (the print key set to NOVEL.GLOBAL). Unticked, as built: it waits on the Approve page. Ticked: it is on the site for everyone at once. Either way it is not a print: the devices stay locked until a printer has printed something with that phone\'s code.'),
+      chk('sd-live', !!st.sendLive, 'STRAIGHT ON THE SITE'), hint('A piece sent to novel.global from a phone with no printer (the print key set to NOVEL.GLOBAL). Unticked, as built: it waits under INBOX → WAITING. Ticked: it is on the site for everyone at once. Either way it is not a print: the devices stay locked until a printer has printed something with that phone\'s code.'),
       el('div', { class: 'acts' }, el('button', { type: 'button', class: 'on', text: 'SAVE', onclick: () => save({ sendLive: $('#sd-live').checked }) })));
     const blog = el('section', { class: 'ed' }, el('h3', { text: 'BLOG' }), chk('bl-on', !!st.blogShow, 'SHOWN'), hint('Off: novel.global/blog.html sends visitors home.'),
       el('div', { class: 'acts' }, el('button', { type: 'button', class: 'on', text: 'SAVE', onclick: () => save({ blogShow: $('#bl-on').checked }) })));
@@ -1304,7 +1326,7 @@
       el('div', { class: 'acts' }, el('button', { type: 'button', class: 'on', text: 'SAVE', onclick: () => save({ printGap: +$('#pg-n').value }) })));
     const touchSec = el('section', { class: 'ed' }, el('h3', { text: 'TOUCH SCREENS' }), chk('tc-on', !!st.touchOn, 'TOUCH SCREENS'), hint('On: a printer with a touch screen holds each slip for a press on it. Off: it prints at once. Each printer can still turn its own screen off (ISLANDS → PRINTERS). What the screen’s QR opens is under SITE → FIRST VISIT → START AND BOOTH.'), el('label', { class: 'row' }, el('span', { text: 'TOUCH' }), el('select', { id: 'tp-k' }, ...[['', 'NO PASS'], ['show', 'SHOWS A PASS'], ['type', 'TAKES A PASS']].map(([v, t]) => el('option', { value: v, text: t, ...((st.touchPass || '') === v ? { selected: '' } : {}) })))), hint('A printer touch screen: shows a pass to use once today, or takes one typed in.'),
       el('div', { class: 'acts' }, el('button', { type: 'button', class: 'on', text: 'SAVE', onclick: () => save({ touchOn: $('#tc-on').checked, touchPass: $('#tp-k').value }) })));
-    const making = el('section', { class: 'ed' }, el('h3', { text: 'MAKING' }), chk('sb-on', st.sandbox !== false, 'SANDBOX'), hint('On: an app from the engine goes up at once when its maker has a code a printer printed: three a code a month, while fewer than forty have gone up in thirty days. Past that, each waits on the Approve page. Off: every one waits. The ceiling is five a code and a hundred and fifty a month. Only a printed code (proof someone stood at a printer) can send one, and each is 40 KB at most.'),
+    const making = el('section', { class: 'ed' }, el('h3', { text: 'MAKING' }), chk('sb-on', st.sandbox !== false, 'SANDBOX'), hint('On: an app from the engine goes up at once when its maker has a code a printer printed: three a code a month, while fewer than forty have gone up in thirty days. Past that, each waits under INBOX → WAITING. Off: every one waits. The ceiling is five a code and a hundred and fifty a month. Only a printed code (proof someone stood at a printer) can send one, and each is 40 KB at most.'),
       el('div', { class: 'acts' }, el('button', { type: 'button', class: 'on', text: 'SAVE', onclick: () => save({ sandbox: $('#sb-on').checked }) })),
       hint('This browser’s code: ' + (myWho || 'none yet (open novel.global here first)') + '. MAKER marks it as printed, so you can put things up from this browser.'),
       el('div', { class: 'acts' }, el('button', { type: 'button', text: 'MAKER', disabled: !myWho, onclick: async () => { try { await api('makers', { method: 'POST', body: JSON.stringify({ who: myWho }) }); mkSay.textContent = myWho + ' CAN PUT THINGS UP'; } catch (e) { mkSay.textContent = 'NOT DONE'; } } })), mkSay,
@@ -1344,12 +1366,15 @@
       const opts = []; L.forEach((c, i) => (Array.isArray(c.weeks) ? c.weeks : []).forEach((w, j) => opts.push([i + '.' + j, (c.id || c.name || i) + ' · ' + (j + 1) + ' · ' + ((w && w.n) || '')])));
       if (!opts.some(o => o[0] === crAt)) crAt = opts[0][0]; const [ci, wi] = crAt.split('.').map(Number), w = L[ci].weeks[wi] || {};
       const put = (k, v) => { w[k] = v; L[ci].weeks[wi] = w; crx.value = JSON.stringify(L, null, 1); crSay.textContent = 'CHANGED · SAVE TO KEEP'; };
-      const pick = el('select', { onchange: () => { crAt = pick.value; crDraw(); } }, opts.map(([v, t]) => el('option', { value: v, text: t }))); pick.value = crAt;
+      const at = v => () => { crAt = v; crDraw(); }, now = v => ({ 'aria-current': v ? 'true' : null });
+      const pick = el('div', { class: 'wks' }, el('div', { class: 'acts' }, ...L.map((c, i) => (Array.isArray(c.weeks) && c.weeks.length ? el('button', { type: 'button', class: 'wk', ...now(i === ci), text: c.name || c.id || 'COURSE ' + (i + 1), onclick: at(i + '.' + Math.min(wi, c.weeks.length - 1)) }) : null))),
+        el('div', { class: 'acts' }, ...L[ci].weeks.map((x, j) => el('button', { type: 'button', class: 'wk n', ...now(j === wi), title: (x && x.n) || '', 'aria-label': 'Week ' + (j + 1) + ((x && x.n) ? ', ' + x.n : ''), text: String(j + 1), onclick: at(ci + '.' + j) }))));
       const many = k => k === 's' || k === 'a', fld = (k, lab, rows, ph) => { const f = el(rows ? 'textarea' : 'input', rows ? { rows } : { type: 'text' }); if (k === 's') f.style.fontFamily = 'ui-monospace,monospace'; if (ph) f.placeholder = ph; f.value = many(k) ? (Array.isArray(w[k]) ? w[k].join('\n') : '') : (w[k] || ''); f.addEventListener('input', () => put(k, many(k) ? f.value.split('\n') : f.value)); return el('label', { style: 'display:grid;gap:2px' }, el('small', { text: lab }), f); };
       const asks = [...(Array.isArray(w.s) ? w.s : []).join('\n').matchAll(/\[([^\]]*)\]/g)].map(m => m[1].split('|')[0].trim()).filter(t => !/blank|by hand|drawn|handwriting/i.test(t) && !/^qr(,\s*key\b.*)?$/i.test(t));
       crEd.replaceChildren(pick, fld('n', 'NAME'), fld('q', 'QUESTION'), fld('d', 'WHAT TO DO', 2), fld('l', 'WHAT HOLDS IT', 2), fld('k', 'WHAT IT LEAVES', 2), fld('s', 'THE SLIP · ONE LINE A ROW · [FIELD | EXAMPLE]', 10), fld('a', 'ASKED · ONE QUESTION A LINE, IN THE ORDER OF THE FIELDS: ' + asks.join(' · '), Math.max(3, asks.length), asks.join('\n')), fld('o', 'ASKED FOR THEIR OWN WORDS'), fld('ph', 'ASKED FOR MORE PHOTOS'), fld('deck', 'SLIDES (ID)')); };
     crx.addEventListener('input', () => { clearTimeout(crDraw.t); crDraw.t = setTimeout(crDraw, 400); }); crDraw();
-    const crsSec = el('section', { class: 'ed' }, el('h3', { text: 'COURSES' }), hint('The course cards (/courses): each course its weeks. FILE reads a .json, or the course cards page itself.'), crEd, crx, crFile,
+    const crsSec = el('section', { class: 'ed' }, el('h3', { text: 'COURSES' }), hint('Choose a course and a week, change its words, then SAVE. FILE reads a whole course file (.json), or the course cards page itself.'), crEd,
+      more(!st.courses, 'EVERY WEEK, AS ONE FILE', crx), crFile,
       el('div', { class: 'acts' }, el('button', { type: 'button', text: 'FILE', onclick: () => crFile.click() }), el('button', { type: 'button', class: 'on', text: 'SAVE', onclick: async () => { let v = crx.value.trim(); try { if (v) v = JSON.stringify(crFrom(v)); } catch (e) { crSay.textContent = 'NOT JSON'; return; } await api('settings', { method: 'POST', body: JSON.stringify({ courses: v }) }); crSay.textContent = 'SAVED'; } }), el('button', { type: 'button', text: st.coursesOpen === '1' ? 'ALL MARKS OPEN' : 'MARKS BY WEEK', title: 'Each printed week leaves its mark for later prints; open, every mark is there from the start', onclick: async e => { const on = st.coursesOpen !== '1'; await api('settings', { method: 'POST', body: JSON.stringify({ coursesOpen: on ? '1' : '' }) }); st.coursesOpen = on ? '1' : ''; e.target.textContent = on ? 'ALL MARKS OPEN' : 'MARKS BY WEEK'; } }), el('a', { href: '/courses', target: '_blank', rel: 'noopener', class: 'btn', text: 'OPEN', style: 'display:inline-block;padding:8px 14px;border:1px solid currentColor;text-decoration:none;color:inherit' })), crSay);
     /* the Wild Axis cards (/wild): JSON { cover: { q: [lines] }, cards: [{ n, t, h, v: [versions], i, w: { W, I, S, H } }] }; kept here, never in the code */
     const wdx = el('textarea', { rows: 8, maxlength: 160000, placeholder: '{ "cover": { "q": ["…"] }, "cards": [{ "n": "I", "t": "…", "h": "…", "v": ["…"], "i": "…", "w": { "W": "…", "I": "…", "S": "…", "H": "…" } }] }' }); wdx.value = st.wild || ''; const wdSay = el('p', { class: 'note' });
@@ -1389,17 +1414,17 @@
     const back = async () => { const f = file.files[0]; if (!f) { out.textContent = 'CHOOSE THE BACKUP (.JSON) FIRST'; return; } if (!confirm('BRING THIS BACKUP BACK? WHAT IS MISSING IS PUT BACK AND THE SETTINGS ARE SET AS THEY WERE. NOTHING ELSE IS CHANGED.')) return;
       try { const r = await (await api('restore', { method: 'POST', body: await f.text() })).json(); out.textContent = `BACK · ${['stories', 'places', 'posts', 'makers', 'talk', 'stamps', 'classes', 'trees'].map(k => `${r[k] || 0} ${k.toUpperCase()}`).join(' · ')}`; badges(); } catch (e) { out.textContent = 'NOT A BACKUP FROM HERE'; } };
     return el('section', { class: 'ed' }, el('h3', { text: 'BACKUP AND REBUILD' }),
-      el('p', { class: 'note', text: 'ONE ZIP OF EVERYTHING KEPT HERE (THE DATA FILE, EVERY PHOTOGRAPH AND FULL-SIZE PICTURE), AND ONE ZIP OF THE CODE THAT RUNS THE SITE, THE PI AND THE TOUCH SCREEN. WITH BOTH, ALL OF IT CAN BE BUILT AGAIN FROM NOTHING: THE GUIDE SAYS HOW. KEEP A COPY SOMEWHERE ELSE TOO.' }),
+      el('small', { class: 'hint', text: 'Take both zips. The first holds everything kept here, with every photograph. The second holds the code for the site, the Pi and the touch screen. With both, all of it can be built again from nothing, and KEEP → GUIDE says how. Keep a copy somewhere else too.' }),
       el('div', { class: 'acts' }, el('button', { type: 'button', class: 'on', text: 'EVERYTHING KEPT (.ZIP)', onclick: () => zipAll().catch(() => { out.textContent = 'NO ANSWER · TRY AGAIN'; }) }),
         el('a', { href: GH + '/archive/refs/heads/main.zip', class: 'note', text: 'THE CODE (.ZIP) ↓' }), ln('TOUCH SCREEN SKETCH ↗', GH + '/blob/main/web/src/touch/novel-touch/novel-touch.ino')),
-      el('p', { class: 'note', text: 'THE PI, BUILT AGAIN OR UPDATED (ON THE PI, OVER SSH): curl -fsSL https://raw.githubusercontent.com/novelglobal/islandarchipelagos/main/web/receiver/setup/install.sh | sh' }),
-      el('h3', { text: 'BRING A BACKUP BACK' }), el('p', { class: 'note', text: 'THE .JSON FROM A BACKUP (OR EVERYTHING .JSON). PRINTERS ARE PAIRED AGAIN BY HAND; PHOTOGRAPHS STAY IN THE ZIP.' }), file,
+      el('small', { class: 'hint', text: 'To build the Pi again or update it, run this on the Pi over SSH: curl -fsSL https://raw.githubusercontent.com/novelglobal/islandarchipelagos/main/web/receiver/setup/install.sh | sh' }),
+      el('h3', { text: 'BRING A BACKUP BACK' }), el('small', { class: 'hint', text: 'Choose the .json from inside a backup zip. What is missing is put back and the settings return to how they were. Printers are paired again by hand, and photographs stay in the zip.' }), file,
       el('div', { class: 'acts' }, el('button', { type: 'button', text: 'BRING IT BACK', onclick: back }), out));
   }
   const all0 = async () => (await api('export')).json();
   async function data() {
     const all = async () => (await api('export')).json();
-    const dl = el('section', { class: 'ed' }, el('h3', { text: 'DOWNLOAD' }), el('p', { class: 'note', text: 'EVERYTHING AS ONE FILE (STORIES, PLACES, POSTS, PRINTERS WITHOUT THEIR TOKENS, SETTINGS, COUNTS), OR THE PLACES AND STORIES AS SHEETS FOR A SPREADSHEET. PHOTOGRAPHS DOWNLOAD ONE AT A TIME FROM EACH STORY (PHOTO ↓).' }),
+    const dl = el('section', { class: 'ed' }, el('h3', { text: 'DOWNLOAD' }), el('small', { class: 'hint', text: 'The data alone, with no photographs: everything in one file, or one part as a sheet for a spreadsheet. A single photograph downloads from its own story (PHOTO ↓).' }),
       el('div', { class: 'acts' }, el('button', { type: 'button', class: 'on', text: 'EVERYTHING (.JSON)', onclick: async () => { const j = await all(); save(`novel-global-${j.at.slice(0, 10)}.json`, JSON.stringify(j, null, 1), 'application/json'); } }),
         el('button', { type: 'button', text: 'PLACES (.CSV)', onclick: async () => { const j = await all(); save('novel-global-places.csv', csv(j.places, [...PCOLS, 'status', 'src']), 'text/csv'); } }),
         el('button', { type: 'button', text: 'STORIES (.CSV)', onclick: async () => { const j = await all(); save('novel-global-stories.csv', csv(j.stories, ['code', 'kind', 'status', 'who', 'gone', 'lat', 'lng', 'dest', 'created', 'decided', 'has_photo']), 'text/csv'); } }),
@@ -1408,7 +1433,7 @@
     const file = el('input', { type: 'file', accept: '.csv,.json,text/csv,application/json' }); file.addEventListener('change', async () => { const f = file.files[0]; if (f) ta.value = await f.text(); });
     const out = el('span', { class: 'note' });
     const imp = el('section', { class: 'ed' }, el('h3', { text: 'BRING IN PLACES' }),
-      el('p', { class: 'note', text: 'A SHEET (CSV) WITH A FIRST ROW OF COLUMN NAMES, OR JSON (A LIST OF PLACES). COLUMNS: n (THE NAME, NEEDED), cat (service, circular, brand, artists, third OR network), role (ONE WORD), what (A LINE), addr, sub (SUBURB), url (https:// ONLY), lat AND lng (NEEDED, DECIMAL). EACH ONE IS SHOWN AT ONCE; UP TO 2000 AT A TIME.' }), file, ta,
+      el('small', { class: 'hint', text: 'A sheet (CSV) whose first row names its columns, or a JSON list, up to 2000 places at a time. Each shows on the map at once. Every place needs n (its name), lat and lng. The rest are optional: cat (service, circular, brand, artists, third or network), role (one word), what (a line), addr, sub (suburb) and url (https:// only).' }), file, ta,
       el('div', { class: 'acts' }, el('button', { type: 'button', class: 'on', text: 'BRING THEM IN', onclick: async () => { const t = ta.value.trim(); if (!t) return; let list;
         try { if (/^[\[{]/.test(t)) { const j = JSON.parse(t); list = Array.isArray(j) ? j : j.places || []; } else { const [hd, ...rs] = parseCSV(t); const h = hd.map(x => x.trim().toLowerCase()); list = rs.map(r => Object.fromEntries(h.map((k, i) => [k, (r[i] || '').trim()]))); } } catch (e) { out.textContent = 'COULD NOT READ IT: ' + e.message; return; }
         const r = await (await api('places/import', { method: 'POST', body: JSON.stringify({ places: list }) })).json(); out.textContent = `${r.added} ADDED${r.bad ? `, ${r.bad} LEFT OUT (NO NAME, OR NO PLACE)` : ''}`; badges(); } }), out));
@@ -1417,8 +1442,8 @@
 
   /* ───────── the guide: how each part works, the stack, and where things are ───────── */
   const G = [
-    ['Finding things', ['Eight groups: TODAY, INBOX, ACCESS, ISLANDS, PRINT, SITE, PROJECTS and KEEP, along the foot on a phone and down the side on a wide screen; each has a few pages of one word. FIND (the magnifier at the top) finds any setting by a word and takes you to it. A grey line under a setting is its help: tap it to read all of it. A section with changes not yet saved is marked in coral, with NOT SAVED · SAVE at the foot; leaving asks first.']],
-    ['Every day', ['Open TODAY: the numbers in coral want a look. WAITING holds what was sent: SHOW puts it on the map and the board, and sends it to its printer; REFUSE keeps it here, never shown; ARCHIVE puts it away (ARCHIVE can bring it back for a year).', 'PLACES SUGGESTED by visitors wait the same way under INBOX → PLACES.']],
+    ['Finding things', ['TODAY opens first: what is waiting, then eight everyday jobs, each one tap away. Everything is in eight groups: TODAY, INBOX, ACCESS, ISLANDS, PRINT, SITE, PROJECTS and KEEP. They run down the side on a wide screen, where a group opens when you press it, and along the foot on a phone.', 'FIND, at the top, finds any setting by a word and takes you to it.', 'A long page starts as a list of its parts: press one to open it. A grey line is help: press it to read all of it. A part with changes not yet saved is marked in coral, with NOT SAVED · SAVE at the foot, and leaving asks first. A word at the foot says when a change is saved.']],
+    ['Every day', ['TODAY says what is waiting. INBOX → WAITING holds what was sent: SHOW puts it on the map and the board, and sends it to its printer; REFUSE keeps it here, never shown; ARCHIVE puts it away (ARCHIVE can bring it back for a year).', 'PLACES SUGGESTED by visitors wait the same way under INBOX → PLACES.']],
     ['Joins and ghosts', ['JOINS are set by each island’s keeper on their twin (novel.global/twin, or TWIN in their KEEPER panel): ECHO sends every print there to up to three other islands too; ONLY THERE sends it to them alone, and the person keeps the story and its receipt; MIRROR shows another island’s card pictures and picks. An island takes prints only with W.I.S.H. on in its connections, and is mirrored only with ART (pictures) or CARDS (picks) on. A print is relayed once, never on again. Each printer card shows its joins with CLEAR.', 'HOME: each island’s keeper sets its home in their KEEPER panel: the big cards in the order tapped (the first is its main), each nine on or off and, with one open, which of its cards stand, and the label a first visit meets there (words, More past the first paragraph, up to three links). Anyone whose home island it is gets it. Its label film is given here on its printer card (FILM). HOME is in every build, SIMPLE too.', 'GHOST ISLANDS (ACCESS → OPENING → OPEN JOINING): an island with no printer. Its twin draws each print from the bytes a printer would get; a USB or serial printer beside the screen (Chrome) prints them for real. When the keeper gets a Pi, they type its pair code into BODY on the twin and the Pi becomes that island. Builds gain JOINS (in FULL, not in SIMPLE).']],
     ['Printers', ['BUILDS (ISLANDS → BUILDS): each island has one build, what its keeper can change from their own home. FULL is all of it, SIMPLE is name, pictures, gap, passes and home, CUSTOM ticks each part. A keeper only ever sees what is in their build, and the site refuses the rest. Each change saves by itself.', 'PAIR AN ISLAND: an island (the island kit on a Raspberry Pi) prints a code; scan it and APPROVE, and it takes its token by itself. PAIR A PRINTER shows a token once: it goes on the Raspberry Pi in /etc/da-pull.env. PRINTS AFTER APPROVAL holds each slip here (or on its touch screen, if one is paired) until shown; PRINTS WITHOUT APPROVAL prints at once.', 'MESH ON sends a line to the T-Beam only for slips sent to the mesh. Paper always prints before any mesh line.', 'ONE-WAY: novel.global prints on this island, never the other way. TWO-WAY: the island’s own experiences may print on novel.global’s printer too.', 'ISLAND N: each printer’s island number (novel.global 1, the others 2 and up in the order they pair); press it to set one by hand.', 'TEST PRINT, TURN OFF and the state of each part (Pi, screen, mesh, the last slip) are on each printer.']],
     ['Places', ['Add one under INBOX → PLACES, or many under KEEP → DATA → BRING IN PLACES from a sheet. A sheet has a first row of column names: n, cat, role, what, addr, sub, url, lat, lng. Right-click a spot in a map app to copy its latitude and longitude.', 'Places written into the site itself (places.js) are always there too.']],
@@ -1496,18 +1521,13 @@
     $('#bk-at').textContent = (num ? '§' + num + '  ' : '') + (hd ? hd.textContent.replace(sn ? sn.textContent : '', '').trim() : (d.title || ''));
     $('#bk-back').disabled = BK.at <= 0; $('#bk-fwd').disabled = BK.at >= BK.hist.length - 1; $('#bk-tab').href = '/admin/manual/#' + encodeURIComponent(h); }
   const bkStep = n => { const i = BK.at + n; if (i < 0 || i >= BK.hist.length || !BK.frame) return; BK.at = i; try { BK.frame.contentWindow.location.replace('/admin/manual/#' + encodeURIComponent(BK.hist[i])); } catch (e) { /* not read yet */ } };
-  /* the book drawn: its paths made links to here, its links to other sites opened in a new tab, its own links kept off this page's history */
+  /* the book drawn: its paths made links to here (pathLinks), its links to other sites opened in a new tab, its own links kept off this page's history */
   const PATH_RE = /(?<![A-Za-z0-9])[A-Z][A-Z0-9&'.-]*(?![a-z])(?: [A-Z0-9&'.-]+(?![a-z]))*(?: → [A-Z0-9][A-Z0-9&'.-]*(?![a-z])(?: [A-Z0-9&'.-]+(?![a-z]))*)+/g;
   function bkWire() { let w, d; try { w = BK.frame.contentWindow; d = w.document; } catch (e) { return; } if (!d || !d.body) return;
     if (d.title === 'APPROVAL') { if (!BK.again) { BK.again = true; bkMeta(true).then(() => w.location.reload()).catch(() => {}); } return; } BK.again = false;
     const st = d.createElement('style'); st.textContent = 'a.ng-go{color:inherit;text-decoration:underline dotted 2px;text-underline-offset:3px;cursor:pointer}a.ng-go:hover{background:rgba(23,69,127,.12)}'; d.head.append(st);
     d.querySelectorAll('a[href]').forEach(a => { try { if (new URL(a.href, w.location.href).origin !== location.origin) { a.target = '_blank'; a.rel = 'noopener'; } } catch (e) { /* not a link */ } });
-    const tw = d.createTreeWalker(d.body, NodeFilter.SHOW_TEXT, { acceptNode: n => (n.data.includes('→') && n.parentElement && !n.parentElement.closest('a, script, style, textarea, pre, button, nav') ? 1 : 3) }), ns = [];
-    while (tw.nextNode()) ns.push(tw.currentNode);
-    ns.forEach(n => { const t = n.data, f = d.createDocumentFragment(); let m, last = 0, any = false; PATH_RE.lastIndex = 0;
-      while ((m = PATH_RE.exec(t))) { const s = m[0].replace(/[.\s]+$/, ''); if (!adminAt(s)) continue; any = true; f.append(t.slice(last, m.index));
-        const a = d.createElement('a'); a.className = 'ng-go'; a.href = '/admin#go=' + encodeURIComponent(s); a.dataset.go = s; a.textContent = s; f.append(a); last = m.index + s.length; }
-      if (any) { f.append(t.slice(last)); n.replaceWith(f); } });
+    pathLinks(d, d.body, true);
     d.addEventListener('click', e => { if (e.defaultPrevented || e.button) return; const a = e.target.closest('a[href]'); if (!a) return;
       if (a.classList.contains('ng-go')) { e.preventDefault(); bkAdmin(a.dataset.go); return; }
       const h = a.getAttribute('href') || ''; if (h.startsWith('#') && !a.target && !e.metaKey && !e.ctrlKey) { e.preventDefault(); w.location.replace(new URL(h, w.location.href).href); } });
@@ -1528,8 +1548,7 @@
       const k = el('button', { type: 'button', id: 'bookk', hidden: true, title: 'The manual', 'aria-label': 'The manual' }, el('b', { text: '§' }), el('span', { text: 'MANUAL' }));
       k.addEventListener('click', () => { if (BK.st.open && !$('#book').hidden) bkHide(); else bkGo(); }); const fw = document.querySelector('.findw'); if (fw) fw.after(k); else $('#out').before(k);
       /* § beside a heading: tapped, the book opens there (a second tap, at the next number it names) */
-      main.addEventListener('click', e => { const h = e.target.closest('h2[data-book], h3[data-book]'); if (!h || !bkOn()) return; const r = document.createRange(); r.selectNodeContents(h); const rs = [...r.getClientRects()], l = rs[rs.length - 1];
-        if (l && (e.clientX <= l.right + 2 || e.clientX > l.right + 140 || e.clientY < l.top)) return; const ns = h.dataset.book.split(' · '), i = ns.indexOf(BK.sec); bkGo(ns[i >= 0 ? (i + 1) % ns.length : 0]); });
+      main.addEventListener('click', e => { const h = e.target.closest('h2[data-book], h3[data-book]'); if (!h || !bkOn()) return; if (!onSec(e, h)) return; const ns = h.dataset.book.split(' · '), i = ns.indexOf(BK.sec); bkGo(ns[i >= 0 ? (i + 1) % ns.length : 0]); });
       addEventListener('hashchange', () => { if (KEY && /^#go=/.test(location.hash)) { const p = decodeURIComponent(location.hash.slice(4)); history.replaceState(null, '', '#' + tab); bkAdmin(p); } }); }
     bkMeta(true).then(m => { if (m && m.on && BK.st.open && !phone()) bkGo(); }).catch(() => {}); }
   function bkLock() { fetch('/api/manual/out', { method: 'POST' }).catch(() => {}); bkHide(); if (BK.frame) { BK.frame.remove(); BK.frame = null; } BK.meta = null; BK.idx = null; BK.hist = []; BK.at = -1;
@@ -1570,7 +1589,7 @@
     file.addEventListener('change', () => { const f = file.files[0]; if (f) bkUpload(f, bar, out).finally(() => { file.value = ''; st.textContent = bkOn() ? [BK.meta.title, `${BK.meta.n} FILES`, `${(BK.meta.bytes / 1048576).toFixed(1)} MB`, when(BK.meta.at)].filter(Boolean).join(' · ').toUpperCase() : st.textContent; }); });
     const now = el('section', { class: 'ed' }, el('h3', { text: 'THE MANUAL' }), st, el('div', { class: 'acts' }, bkOn() ? el('button', { type: 'button', class: 'on', text: 'OPEN', onclick: () => bkGo() }) : null,
       bkOn() ? el('button', { type: 'button', class: 'no', text: 'REMOVE', onclick: async () => { if (!confirm('Remove the manual? Send it again to have it back.')) return; await api('manual', { method: 'POST', body: JSON.stringify({ action: 'drop' }) }); bkLock(); bkMeta(true).catch(() => {}); show('manual'); } }) : null));
-    const up = el('section', { class: 'ed' }, el('h3', { text: 'UPLOAD ZIP' }), el('p', { class: 'note', text: 'A ZIP WITH index.html AT ITS TOP (OR IN ONE FOLDER). KEPT PRIVATE: READ ONLY HERE, SIGNED IN. IT TAKES THE OLD ONE\'S PLACE ONCE EVERY FILE IS SENT.' }), file, bar, el('div', { class: 'acts' }, out));
+    const up = el('section', { class: 'ed' }, el('h3', { text: 'UPLOAD ZIP' }), el('small', { class: 'hint', text: 'A zip with index.html at its top, or in one folder. It is private, read only here once signed in. It takes the old manual\'s place once every file is sent.' }), file, bar, el('div', { class: 'acts' }, out));
     main.replaceChildren(...head('Manual'), now, up); }
 
   /* ───────── where everything is: eight groups, each a few pages of one word. On a phone the groups sit along the foot and the group's
@@ -1605,6 +1624,15 @@
   const ICON = { today: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>', inbox: '<path d="M3 13l3-8h12l3 8v6H3z"/><path d="M3 13h5l1 3h6l1-3h5"/>',
     access: '<rect x="5" y="11" width="14" height="10" rx="1"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', islands: '<rect x="3" y="8" width="8" height="8"/><circle cx="17" cy="12" r="4"/>', print: '<path d="M6 3h12v18l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5L6 21z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
     site: '<rect x="3" y="3" width="8" height="8"/><rect x="13" y="3" width="8" height="8"/><rect x="3" y="13" width="8" height="8"/><rect x="13" y="13" width="8" height="8"/>', projects: '<path d="M4 6h12v14H4z"/><path d="M8 3h12v14"/>', keep: '<path d="M3 7h18v4H3z"/><path d="M5 11v9h14v-9M10 15h4"/>' };
+  /* a line on what each page is for, under its heading */
+  const ABOUT = { overview: 'What is waiting for you, and the jobs you do most.', use: 'How far visitors get, step by step. Counts only, never who.',
+    waiting: 'What people sent. Show it, or refuse it and it stays here unseen.', shown: 'On the map and the board. Star a piece to hold it up first.', refused: 'Kept here with their photographs, and never shown.', deleted: 'Archived or reset, and kept for a year. Bring a piece back to waiting, or delete it for good.', places: 'Places visitors suggest, and the ones you have added to the map.', talk: 'Everything said on the site. Hide a line, or delete it.', makers: 'Everyone who has made something, by their code. Press one to see what they sent.',
+    showing: 'Who can see what people make.', opening: 'Who can print, who can start an island, and what makes a code real.',
+    printers: 'Pair an island, then test, rename or turn off each printer.', builds: 'What the keeper of an island can change from their own home.', touch: 'The small screen beside a printer.', slip: 'What a printer prints when it joins a Wi-Fi.', popups: 'A page for one place and one weekend, with its own link, QR and desk.', finder: 'Where each island is, for people sent to find one at novel.global/islands.',
+    quality: 'How dark, sharp and grey every print is.', tune: 'Lighter or darker prints, and test slips to compare.', styles: 'The looks a visitor can choose for a receipt.', timing: 'How long one person waits between prints.',
+    home: 'The cards on novel.global: what they say, their order and their size.', first: 'What someone meets the first time they come.', words: 'Any line on the site, in your own words.', boards: 'The board every new visitor starts with.', map: 'What shows on the map, and the cities on it.', pictures: 'The pictures on the cards, and how photographs are kept.', devices: 'What opens for a visitor and when, and how the site moves.', species: 'Every kind of life the devices have met, newest first.', posts: 'Posts, the twelve curations and the sources.',
+    courses: 'The weekly cards for each course, and the class list.', wild: 'The Wild Axis cards at /wild.', bookclub: 'The lists on the book club card at /bookclub.', lan: 'What is on, for the LAN PARTIES card.', pinetum: 'Trees met in the pinetum, its own lists, and copies of its record.',
+    data: 'Back everything up, bring a backup back, or download a part.', reset: 'Put parts of the site back to how they were built.', guide: 'How each part works, and how to rebuild it all.', manual: 'Your manual, kept private and opened beside any page.' };
   const ALIAS = { rules: 'opening', label: 'first', look: 'devices', cards: 'pictures' };
   const pageOf = id => { id = ALIAS[id] || id; for (const g of NAV) for (const p of g[3]) if (p.id === id) return [g, p]; return null; };
   /* the old names, from a render saving and showing itself again: the page it is on, else the first that holds it */
@@ -1616,7 +1644,8 @@
   const headOf = n => { if (!n || !n.matches || n.matches('h2, h3.set-g')) return ''; const h = n.matches('h3') ? n : n.querySelector('h3'); return h ? h.textContent.trim() : ''; };
   function navDraw() {
     const [g0] = pageOf(tab) || NAV[0], badge = k => k ? el('i', { class: 'n', 'data-n': k }) : null;
-    $('#tabs').replaceChildren(...NAV.flatMap(g => [el('span', { class: 'grp', title: g[2], text: g[1] }), ...g[3].map(p => el('button', { type: 'button', 'data-tab': p.id, class: p.id === tab ? 'on' : '', text: p.name }, badge(p.n)))]));
+    $('#tabs').replaceChildren(...NAV.flatMap(g => [el('button', { type: 'button', class: 'grp' + (g === g0 ? ' at' : ''), 'data-grp': g[0], title: g[2], 'aria-expanded': g === g0 ? 'true' : 'false', text: g[1] }, g !== g0 && g[3].some(p => p.n) ? badge('g-' + g[0]) : null),
+      el('div', { class: 'pages', hidden: g !== g0 }, ...g[3].map(p => el('button', { type: 'button', 'data-tab': p.id, class: p.id === tab ? 'on' : '', title: ABOUT[p.id] || '', text: p.name }, badge(p.n))))]));
     $('#bar').replaceChildren(...NAV.map(g => { const b = el('button', { type: 'button', 'data-grp': g[0], class: g === g0 ? 'on' : '', title: g[2], 'aria-label': g[1] }); b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICON[g[0]] + '</svg>'; b.append(el('span', { text: g[1] })); const bn = badge(g[3].some(p => p.n) ? 'g-' + g[0] : null); if (bn) b.append(bn); return b; }));
     $('#subs').replaceChildren(...g0[3].map(p => el('button', { type: 'button', 'data-sub': p.id, class: p.id === tab ? 'on' : '', text: p.name }, badge(p.n))));
     const on = $('#subs .on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'center' }); paintBadges(); }
@@ -1626,17 +1655,35 @@
      (data-auto) is never unsaved ───────── */
   const dirty = () => main.querySelector('section.dirty, form.dirty');
   function pend() { const d = dirty(), b = $('#pend'); if (!b) return; b.hidden = !d; }
-  const saveKey = s => [...s.querySelectorAll('button')].find(b => /^SAVE\b/.test(b.textContent.trim()) && !b.disabled) || s.querySelector('button.on:not([disabled])');
+  const saveKey = s => s.querySelector('[data-save]') || [...s.querySelectorAll('button')].find(b => /^SAVE\b/.test(b.textContent.trim()) && !b.disabled) || s.querySelector('button.on:not([disabled])');
   const leaveOk = () => !dirty() || confirm('Some changes on this page are not saved. Leave without saving them?');
   main.addEventListener('input', e => { if (e.target.closest('[data-auto]') || e.target.closest('.tools') || e.target.type === 'file') return; const s = e.target.closest('section.ed, section.printer, form.ed'); if (s) { s.classList.add('dirty'); pend(); } if (e.target.tagName === 'TEXTAREA') grow(e.target); });
-  main.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const s = b.closest('.dirty'); if (s && (b.classList.contains('on') || b === saveKey(s) || /^(SAVE|PUBLISH|MAKE|ADD|APPROVE|SEND|PRINT)\b/.test(b.textContent.trim()))) { s.classList.remove('dirty'); pend(); } }, true);
+  main.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const s = b.closest('.dirty'); if (s && (b.classList.contains('on') || b === saveKey(s) || /^(SAVE|PUBLISH|MAKE|ADD|APPROVE|SEND|PRINT)\b/.test(b.textContent.trim()))) { SAVING = s; s.classList.remove('dirty'); pend(); } }, true);
   addEventListener('beforeunload', e => { if (dirty()) { e.preventDefault(); e.returnValue = ''; } });
   /* words to read: a hint is one line until tapped, so the page reads as its controls; tapping it again folds it */
   main.addEventListener('click', e => { const h = e.target.closest('.hint, section > p.note, section > .note'); if (!h || e.target.closest('a, button, input, select, textarea')) return; if (h.scrollHeight > h.clientHeight + 2 || h.classList.contains('open')) { e.preventDefault(); h.classList.toggle('open'); } });
   /* a part left out of a row (null) once printed the word: gone */
   const unNull = r => { const w = document.createTreeWalker(r, NodeFilter.SHOW_TEXT), dead = []; while (w.nextNode()) if (/^(?:null|undefined)+$/.test(w.currentNode.textContent)) dead.push(w.currentNode); dead.forEach(n => n.remove()); };
-  /* a text box as tall as its words, on a phone and a desk alike */
-  const grow = t => { t.style.height = 'auto'; t.style.height = Math.min(window.innerHeight * 0.7, t.scrollHeight + 2) + 'px'; };
+  /* a page of five parts or more starts as a list of them, each opened by its heading; those opened stay so while this tab is open */
+  const OPENED = {};
+  function fold(id) { const ss = [...main.querySelectorAll(':scope > section.ed, :scope > section.printer')]; if (ss.length < 5 || id === 'printers') return; const was = OPENED[id] || (OPENED[id] = new Set());
+    ss.forEach(x => { const h = x.querySelector(':scope > h3'); if (!h) return; const t = h.textContent.trim(), n = h.nextElementSibling; x.classList.add('fold'); if (n && n.matches('.hint, .note')) n.classList.add('tease');
+      const k = el('button', { type: 'button', class: 'fk', 'aria-label': t }); h.append(k); const set = on => { x.classList.toggle('open', on); k.setAttribute('aria-expanded', on ? 'true' : 'false'); }; set(was.has(t));
+      x._fold = on => { set(on); was[on ? 'add' : 'delete'](t); if (on) x.querySelectorAll('textarea').forEach(grow); };
+      x.addEventListener('click', e => { if (x.classList.contains('open') ? !h.contains(e.target) || onSec(e, h) : e.target.closest('h3') === h && onSec(e, h)) return; e.stopPropagation(); x._fold(!x.classList.contains('open')); }); }); }
+  /* the § beside a heading is the manual's */
+  function onSec(e, h) { if (!h.dataset.book || !bkOn() || e.target.closest('.fk')) return false; const r = document.createRange(); r.selectNodeContents(h.firstChild); const rs = [...r.getClientRects()], l = rs[rs.length - 1]; return !!l && e.clientX > l.right + 2 && e.clientX <= l.right + 140 && e.clientY >= l.top; }
+  main.addEventListener('toggle', e => { if (e.target.open) e.target.querySelectorAll('textarea').forEach(grow); }, true);
+  /* a path in a line of help (ISLANDS → PRINTERS) is a link to that page, in the manual and here */
+  function pathLinks(d, root, all) { const tw = d.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: n => (n.data.includes('→') && n.parentElement && !n.parentElement.closest('a, script, style, textarea, pre, button, nav, select') && (all || n.parentElement.closest('.hint, .lede, .guide')) ? 1 : 3) }), ns = [];
+    while (tw.nextNode()) ns.push(tw.currentNode);
+    ns.forEach(n => { const t = n.data, f = d.createDocumentFragment(); let m, last = 0, any = false; PATH_RE.lastIndex = 0;
+      while ((m = PATH_RE.exec(t))) { const s = m[0].replace(/[.\s]+$/, ''); if (!adminAt(s)) continue; any = true; f.append(t.slice(last, m.index));
+        const a = d.createElement('a'); a.className = 'ng-go'; a.href = '/admin#go=' + encodeURIComponent(s); a.dataset.go = s; a.textContent = s; f.append(a); last = m.index + s.length; }
+      if (any) { f.append(t.slice(last)); n.replaceWith(f); } }); }
+  main.addEventListener('click', e => { const a = e.target.closest('a.ng-go'); if (!a || e.metaKey || e.ctrlKey) return; e.preventDefault(); bkAdmin(a.dataset.go); });
+  /* a text box as tall as its words, on a phone and a desk alike (one folded away waits until it is opened) */
+  const grow = t => { if (!t.offsetParent) return; t.style.height = 'auto'; t.style.height = Math.min(window.innerHeight * 0.7, t.scrollHeight + 2) + 'px'; };
   /* ───────── FIND: every page, every heading and every label seen, by any word; a page learns its own words each time it is drawn ───────── */
   let IDX = {}; try { IDX = JSON.parse(localStorage.getItem('da.admin.idx') || '{}') || {}; } catch (e) { IDX = {}; }
   function learn(id) { const w = new Set(); main.querySelectorAll('h3, label, .check, button, th, summary').forEach(n => { const t = (n.firstChild && n.firstChild.nodeType === 3 ? n.firstChild.textContent : n.textContent || '').trim(); if (t && t.length < 60 && !/^\d+$/.test(t)) w.add(t.toUpperCase()); });
@@ -1661,10 +1708,12 @@
     $('#findk').addEventListener('click', () => { document.body.classList.toggle('finding'); if (document.body.classList.contains('finding')) setTimeout(() => f.focus(), 30); }); }
   /* after FIND: the place on the page with that word, brought into view for a moment */
   function findMark() { const q = FIND_T.toUpperCase(); FIND_T = ''; if (!q) return; const bk = /^§(.+)$/.exec(q), n = bk ? [...main.querySelectorAll('h3[data-book]')].find(x => x.dataset.book === bk[1]) : [...main.querySelectorAll('h3, label, .check, button, th, summary, .hint')].find(x => x.textContent.toUpperCase().includes(q)); if (!n) return;
+    for (let d = n.closest('details'); d; d = d.parentElement.closest('details')) d.open = true; const fo = n.closest('.fold'); if (fo) fo._fold(true);
     n.scrollIntoView({ block: 'center' }); const s = n.closest('section, form, .card') || n; s.classList.add('found'); setTimeout(() => s.classList.remove('found'), 2200); }
-  $('#tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) go(b.dataset.tab); });
+  $('#tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'), g = e.target.closest('[data-grp]'); if (b) go(b.dataset.tab); else if (g) toGroup(g.dataset.grp); });
   $('#subs').addEventListener('click', e => { const b = e.target.closest('[data-sub]'); if (b) go(b.dataset.sub); });
-  $('#bar').addEventListener('click', e => { const b = e.target.closest('[data-grp]'); if (!b) return; const g = NAV.find(x => x[0] === b.dataset.grp), cur = pageOf(tab); go(cur && cur[0] === g ? g[3][0].id : (g[3].find(p => p.id === LAST[g[0]]) || g[3][0]).id); });
+  const toGroup = id => { const g = NAV.find(x => x[0] === id), cur = pageOf(tab); go(cur && cur[0] === g ? g[3][0].id : (g[3].find(p => p.id === LAST[g[0]]) || g[3][0]).id); };
+  $('#bar').addEventListener('click', e => { const b = e.target.closest('[data-grp]'); if (b) toGroup(b.dataset.grp); });
   /* each group opens on the page last seen in it */
   const LAST = {}; addEventListener('hashchange', () => { const c = pageOf(tab); if (c) LAST[c[0][0]] = tab; });
   $('#pend').addEventListener('click', () => { const s = dirty(); if (!s) return; const k = saveKey(s); s.scrollIntoView({ block: 'center', behavior: 'smooth' }); if (k) k.click(); });

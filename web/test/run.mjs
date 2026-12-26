@@ -158,6 +158,8 @@ const qrOf = async (page, sel) => {
   const { data, info } = await sharp(Buffer.from(svg)).flatten({ background: '#ffffff' }).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
   const qr = jsQR(new Uint8ClampedArray(data), info.width, info.height); return qr ? qr.data : null;
 };
+/* a page of the approval page, by the rail: its group opened first if it is shut */
+const deskTo = async (page, id) => { const b = page.locator(`#tabs [data-tab="${id}"]`); if (!(await b.isVisible())) { await page.click(`#tabs [data-grp]:has(+ .pages [data-tab="${id}"])`); await b.waitFor({ state: 'visible' }); await sleep(500); } await b.click(); };
 const newCtx = (opts = {}) => browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block', timezoneId: 'Australia/Melbourne', ...opts });
 
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl'] });
@@ -483,7 +485,7 @@ if (run('portfolio')) try {
   /* published by hand on the approval page, as it is done for real: PUBLISH, and the post is listed for everyone */
   await page.goto('https://oan.test/admin.html'); await sleep(800);
   await page.fill('#key', ADMIN_KEY); await page.click('#gate button[type="submit"]'); await sleep(900);
-  await page.click('#tabs [data-tab="posts"]'); await sleep(700);
+  await deskTo(page, 'posts'); await sleep(700);
   await page.click('button:has-text("NEW POST")'); await sleep(500);
   await page.fill('input[name="title"]', 'Published by hand'); await page.fill('textarea[name="body"]', 'One paragraph.');
   await page.click('form.ed button.on'); await sleep(1200);
@@ -491,11 +493,11 @@ if (run('portfolio')) try {
   check('a post written and published by hand on the approval page is listed for everyone, and the page says it is live', /LIVE AT/.test(byHand.note) && byHand.list.includes('Published by hand'), JSON.stringify(byHand));
   for (const x of (await admin('posts')).posts) await admin(`posts/${x.id}`, { action: 'delete' });
   /* 1.0 C on the approval page: the calibration strip drawn from PRINT QUALITY, and STYLES · MOD PACKS with the house listed */
-  await page.click('#tabs [data-tab="quality"]'); await sleep(900); await page.click('button:has-text("SEE THE STRIP")'); await sleep(400);
+  await deskTo(page, 'quality'); await sleep(900); await page.click('button:has-text("SEE THE STRIP")'); await sleep(400);
   const cal0 = await page.evaluate(() => ({ strip: (document.querySelector('section.ed .big canvas') || {}).width || 0, opts: [...document.querySelectorAll('select')].filter(se => se.options[0] && /^(GREY 16 · ORDER 2|ORDER 2) \(DEFAULT\)$/.test(se.options[0].textContent)).length }));
-  await page.click('#tabs [data-tab="styles"]'); await sleep(900);
+  await deskTo(page, 'styles'); await sleep(900);
   const cal = await page.evaluate(s => ({ strip: s, styles: [...document.querySelectorAll('section.ed h3')].map(h => h.textContent).includes('STYLES · MOD PACKS'), house: /HOUSE · PRESS · QUIET · LOUD/.test(document.body.innerText) }), cal0.strip);
-  await page.click('#tabs [data-tab="tune"]'); await sleep(900);
+  await deskTo(page, 'tune'); await sleep(900);
   check('the approval page draws the calibration strip at the printer\'s width and lists the house styles beside the mod packs', cal.strip === 512 && cal.styles && cal.house, JSON.stringify(cal));
   /* the photo test, round GREY 16 ORDER 2 alone: the sixteen greys numbered, then the photograph as saved and one change at a time */
   const t0 = Date.now(); await page.click('button:has-text("SEE TONE TEST")'); await page.waitForFunction(() => /DOT FOR DOT/.test(document.body.innerText), null, { timeout: 30000 }); const ms = Date.now() - t0;
@@ -532,7 +534,7 @@ if (run('portfolio')) try {
   check('the text test: the site\'s words four ways at the printer\'s width, solid ink, then the printer\'s own letters as text (font A and B)', tu.text[0] === 512 && tu.text[1] > 500 && tu.text[2] === 0 && tu.text[3] && tu.text[4], JSON.stringify(tu.text));
   const tc = await page.evaluate(() => { let e = [...document.querySelectorAll('section.ed h3')].find(h => h.textContent === 'TONE'); while (e && !(e.classList && e.classList.contains('big'))) e = e.nextElementSibling; return e.querySelector('canvas').toDataURL('image/png'); }); fs.writeFileSync(path.join(SHOTS, 'tone-slip.png'), Buffer.from(tc.split(',')[1], 'base64'));
   /* EVERY LINE: a line of the paper's three cards and the home's toggle word changed on the approval page, seen at once; empty brings each back */
-  await page.click('#tabs [data-tab="words"]'); await page.waitForSelector('section.ed h3:has-text("EVERY LINE")'); await page.waitForSelector('[data-t="PAPER"] input');
+  await deskTo(page, 'words'); await page.waitForSelector('section.ed h3:has-text("EVERY LINE")'); await page.waitForSelector('[data-t="PAPER"] input');
   const lineIn = (t, d) => page.locator(`[data-t="${t}"] input[placeholder="${d}"]`);
   await lineIn('PAPER', 'Stories, quests and workshops, told on paper.').fill('Told on paper, together.');
   await page.click('button[data-t="HOME"]'); await lineIn('HOME', 'GHOST').fill('PHANTOM');
