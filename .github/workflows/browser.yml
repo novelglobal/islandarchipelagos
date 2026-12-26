@@ -22,8 +22,8 @@ jobs:
       fail-fast: false
       matrix:
         ref: ['92bb1a921ec6a84918a77d1ddb7e738b146c8ce9', 'ab299cced1999208f6f945c02dc85bd9a88bd475']
-        rep: [1, 2, 3]
-        only: ['farm']
+        rep: [1, 2]
+        only: ['smoke,oneboard,offline,notice', 'journey,access,events,static']
     defaults:
       run:
         working-directory: web
