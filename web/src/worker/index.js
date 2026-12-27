@@ -321,6 +321,8 @@ const TIDY = 5 * 60e3; let tidyAt = 0;
 function tidyUp(db, env, ctx, soon) { const t = now(); if (!soon && t - tidyAt < TIDY) return; tidyAt = t;
   const p = (async () => { const r = await db.prepare("INSERT INTO settings (k, v) VALUES ('~tidy', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v WHERE CAST(v AS INTEGER) < ? OR CAST(v AS INTEGER) > ?").bind(String(t), t - TIDY, t + TIDY).run(); if (r.meta && r.meta.changes) await tidy(db, env); })().catch(() => { /* the next one */ });
   if (ctx) ctx.waitUntil(p); }
+/* a farm's slip waits six hours for its printer, then goes */
+const FARM_FOR = 6 * H, FARM_OLD = "UPDATE jobs SET status = 'expired', escpos = NULL, done = ? WHERE code = 'FARM' AND status IN ('queued', 'printing', 'held') AND created < ?";
 /* the housekeeping: what has waited too long goes, and what was printed keeps only its status */
 async function tidy(db, env) {
   const t = now(); await tapesGo(db, env); await codesGo(db, t); if (env.MEDIA) await pinBytes(db, env).catch(() => 0);
@@ -328,6 +330,7 @@ async function tidy(db, env) {
     db.prepare('DELETE FROM hits WHERE t < ?').bind(t - H),
     db.prepare(`UPDATE jobs SET status = 'expired', escpos = NULL, mesh = NULL, done = ? WHERE status IN ('queued', 'printing') AND ${stale(t)}`).bind(t),
     db.prepare("UPDATE jobs SET status = 'expired', escpos = NULL, mesh = NULL, done = ? WHERE status = 'held' AND created < ? AND (story IS NULL OR created < ? OR (SELECT count(*) FROM jobs h WHERE h.printer = jobs.printer AND h.status = 'held' AND h.created > jobs.created) >= ?)").bind(t, t - DAY, t - HOLD.for, HOLD.n),
+    db.prepare(FARM_OLD).bind(t, t - FARM_FOR),
     db.prepare("UPDATE jobs SET escpos = NULL, mesh = NULL WHERE status IN ('printed', 'failed', 'expired') AND escpos IS NOT NULL"),
     db.prepare('DELETE FROM jobs WHERE done IS NOT NULL AND done < ?').bind(t - 7 * DAY),
     db.prepare("DELETE FROM stories WHERE status IN ('waiting', 'refused', 'deleted') AND created < ?").bind(t - 365 * DAY),
@@ -501,6 +504,26 @@ async function mine(db, env, req, who, id) {
   const own = st ? { stamps: st, animal: ((await db.prepare('SELECT animal FROM makers WHERE who = ?').bind(who).first()) || {}).animal != null, mods: (await db.prepare('SELECT id, name, number FROM printers WHERE mods LIKE ?').bind('%"' + who + '"%').all()).results.map(p => ({ id: p.id, name: p.name || p.id, number: p.number || null })) } : null;
   return json({ ...(own || {}), keep: (kp && kp.k) || 0, lv: (mk && mk.lv) || 0, kin: mk ? mk.kin : null, printed: !!(mk && mk.printed), open: !!(await settingsOf(db)).allOpen, ...(mk && mk.printed ? { via: mk.via === 'ghost' ? 'ghost' : 'print' } : {}), mine: results.map(r => ({ id: r.id, code: r.code, kind: r.kind, shown: r.status === 'shown', at: r.created, photo: r.status === 'shown' && !!r.has_photo, body: r.status === 'shown' ? r.body : '' })) });
 }
+/* SLIPS: the pinetum's and the farm's own paper, only while CONIFER PRINT is on. What the owner typed for them: the lines of the days about now, and the looks ticked */
+const looksOf = (t, all) => { let j = null; try { j = JSON.parse(t || '{}'); } catch (e) { j = null; } return Object.fromEntries(Object.entries(j && typeof j === 'object' && !Array.isArray(j) ? j : {}).filter(([k, v]) => v && typeof v === 'object' && (all || (v.ok === true && !(v.hand && /^Taxus\b/.test(k)))))); };
+const daysOf = (t, all) => String(t || '').split('\n').map(l => l.trim()).filter(l => { const m = /^(\d{4}-\d{2}-\d{2})\s+\S/.exec(l); return m && (all || Math.abs(Date.parse(m[1]) - now()) < 2 * DAY); });
+/* and the printers that can take one now: joined, heard from in the last two minutes, with paper, open to it */
+const slipTo = async (db, s) => (await db.prepare(`SELECT p.id, p.name, p.paper, p.links, p.auto, p.net, (SELECT count(*) FROM jobs j WHERE j.printer = p.id AND ${inQueue('j.')}) AS q FROM printers p WHERE p.token IS NOT NULL AND p.ghost IS NOT 1 AND p.test_of IS NULL AND p.seen > ? ORDER BY p.created`).bind(now() - 2 * 60e3).all()).results
+  .filter(p => (s.freePrint || p.auto) && (p.id === 'novelglobal' || linksOf(p.links).includes('wish')) && p.q < LIMIT.perPrinter && !/"p":0\b/.test(p.net || '')).map(p => ({ id: p.id, name: p.name || p.id, paper: p.paper || '80' }));
+async function slipsGet(db) { const s = await settingsOf(db); return s.coniferPrint ? json({ days: daysOf(s.pinetumDays), looks: looksOf(s.looks), to: await slipTo(db, s) }) : fail(404, 'not found'); }
+/* one of them to a printer: it waits there and nothing else is written. A farm's needs the farm's own key */
+async function slipsSend(db, env, req) { const s = await settingsOf(db); if (!s.coniferPrint) return fail(404, 'not found'); const b = await body(req, LIMIT.bodyBig), farm = b.page === 'farm', t = now();
+  if (await tooMany(db, env, req, 'send', LIMIT.sends, 10 * 60e3)) return fail(429, 'too many');
+  if (farm) { const k = bearer(req); if (!KEEPS.key.test(k) || !env.MEDIA || !(await env.MEDIA.head(`${PRE}keep/${k}/farm.json`))) return fail(401, 'key'); } else if (b.page !== 'pinetum') return fail(400, 'page');
+  const once = typeof b.once === 'string' && /^[A-Za-z0-9]{12,40}$/.test(b.once) ? `once:${b.once}:` : '';
+  if (once) { const w = await db.prepare('SELECT k FROM hits WHERE k > ? AND k < ? LIMIT 1').bind(once, once + '~').first(), j = w && await db.prepare('SELECT id, status FROM jobs WHERE id = ?').bind(w.k.slice(once.length + 2)).first(); if (j) return json({ job: j, again: true }); }
+  if (typeof b.escpos !== 'string' || !b.escpos || !b64ok(b.escpos, LIMIT.escpos)) return fail(400, 'the print is too long'); if (!slipOk(b.escpos)) return fail(400, 'not a print');
+  const P = typeof b.dest === 'string' ? await db.prepare('SELECT id, auto, ghost, links, gap, token FROM printers WHERE id = ?').bind(b.dest).first() : null; if (!P || P.ghost) return fail(400, 'dest');
+  if (P.id !== 'novelglobal' && !linksOf(P.links).includes('wish')) return fail(403, 'this island has not switched on W.I.S.H.'); if (!s.freePrint && !P.auto) return fail(403, 'approval');
+  await db.prepare(FARM_OLD).bind(t, t - FARM_FOR).run(); const { q } = await db.prepare(`SELECT count(*) AS q FROM jobs WHERE printer = ? AND ${inQueue()}`).bind(P.id).first(); if (q >= LIMIT.perPrinter) return fail(503, 'its queue is full');
+  const gap = await printGap(db, env, req, null, null, P); if (gap) return json({ error: 'wait', wait: gap }, 429);
+  const id = rid(); await db.batch([db.prepare("INSERT INTO jobs (id, printer, story, code, escpos, mesh, status, created) VALUES (?, ?, NULL, ?, ?, NULL, 'queued', ?)").bind(id, P.id, farm ? 'FARM' : 'PINETUM', b.escpos, t), db.prepare('UPDATE printers SET warm = ? WHERE id = ?').bind(t, P.id), ...(once ? [db.prepare('INSERT INTO hits (k, t) VALUES (?, ?)').bind(once + 'j.' + id, t + DAY)] : [])]);
+  return json({ job: { id, status: 'queued' } }, 201); }
 /* a story sent: it waits for approval. A job for the partner's printer waits with it, unless that printer prints without approval.
    dest 'mesh': no print, only its mesh line, to every paired printer whose radio is on (MESH), to go out over the local mesh */
 async function send(db, env, req) {
@@ -642,7 +665,7 @@ const ON = 'on', ONE = 'one', TEXT = 'text', HIDE = 1;
 const SET = {
   /* ACCESS → SHOWING */ madeShow: [ON, false], sendLive: [ON, false], sandbox: [ON, true], exampleShow: [ON, true], exampleEdit: [ON, false],
   /* ACCESS → OPENING */ allOpen: [ON, true], freePrint: [ON, true], passOn: [ON, true], codeLen: [ONE, [3, 6]], ghostPrint: [ONE, ['approve', 'straight', 'off']],
-    openJoin: [ON, true], ghostOn: [ON, true], meshOn: [ON, false], coniferPrint: [ON, false], access: [ONE, ['open', 'pop']], codeNotes: [TEXT, 3000],
+    openJoin: [ON, true], ghostOn: [ON, true], meshOn: [ON, false], coniferPrint: [ON, false], pinetumDays: [TEXT, 8000, HIDE], looks: [TEXT, 60000, HIDE], access: [ONE, ['open', 'pop']], codeNotes: [TEXT, 3000],
   /* ISLANDS */ builds: [TEXT, 4000, HIDE], touchOn: [ON, false], touchPass: [ONE, ['', 'show', 'type']], welcome: [TEXT, 3000],
     popOn: [ON, false], popKey: [TEXT, 40, HIDE], pops: [TEXT, 600000, HIDE], isles: [TEXT, 400000, HIDE],
   /* PRINT */ printq: [TEXT, 800], styles: [TEXT, 100000], printGap: [ONE, [0, 30, 60, 120, 300, 600]],
@@ -892,7 +915,7 @@ async function next(db, env, req, id) {
   /* the oldest job waiting, or one whose printer went quiet while printing it: taken for a minute. Paper always first: a line for the
      mesh alone waits until no print does, since the radio can take most of a minute to answer and a print should never wait on it */
   if (p.touch && (!(await settingsOf(db)).touchOn || !p.touch_seen || t - p.touch_seen > 150e3)) await db.prepare("UPDATE jobs SET status = 'queued' WHERE printer = ? AND status = 'held' AND created < ? AND created > ?").bind(id, t - 20e3, t - DAY).run();
-  const j = await db.prepare(`SELECT * FROM jobs WHERE printer = ? AND (status = 'queued' OR (status = 'printing' AND lease < ?)) AND NOT ${stale(t)} ORDER BY (escpos IS NULL), created LIMIT 1`).bind(id, t).first();
+  const j = await db.prepare(`SELECT * FROM jobs WHERE printer = ? AND (status = 'queued' OR (status = 'printing' AND lease < ?)) AND NOT ${stale(t)} AND NOT (code IS 'FARM' AND created < ?) ORDER BY (escpos IS NULL), created LIMIT 1`).bind(id, t, t - FARM_FOR).first();
   const hint = { 'x-wait': String(waitOf(p, !!j)), 'x-island': String(p.number || ''), 'x-open': p.live && await openKept(db, id) ? '1' : '0', ...(pk ? { 'x-pk': pk } : {}) };
   if (!j) return new Response(null, { status: 204, headers: { ...TEXT_H, ...hint } });
   if (j.tries >= 5) { await db.prepare("UPDATE jobs SET status = 'failed', error = 'tried five times', escpos = NULL, done = ? WHERE id = ?").bind(t, j.id).run(); return new Response(null, { status: 204, headers: TEXT_H }); }
@@ -1185,7 +1208,7 @@ async function twin(db, env, req, url) {
     const usb = url.searchParams.get('usb') === '1', { results } = await db.prepare(`SELECT id, code, escpos, mesh, created, thumb, story FROM jobs WHERE printer = ? AND (status = 'queued' OR (status = 'printing' AND lease < ?)) AND NOT ${stale(t)} ORDER BY created LIMIT 6`).bind(p.id, t).all();
     took = results;
     if (took.length) await db.batch(took.map(j => usb ? db.prepare("UPDATE jobs SET status = 'printing', lease = ?, tries = tries + 1 WHERE id = ?").bind(t + 300e3, j.id) : db.prepare("UPDATE jobs SET status = 'printed', done = ?, escpos = NULL, mesh = NULL WHERE id = ?").bind(t, j.id))); }
-  const { results: roll } = await db.prepare("SELECT j.id, j.code, j.status, j.created, j.done, j.thumb, j.mesh IS NOT NULL AS radio, j.note IS 'off' AS off, CASE WHEN j.status IN ('held', 'queued') THEN j.escpos END AS escpos FROM jobs j WHERE j.printer = ? ORDER BY j.created DESC LIMIT 24").bind(p.id).all();
+  const { results: roll } = await db.prepare("SELECT j.id, j.code, j.status, j.created, j.done, j.thumb, j.mesh IS NOT NULL AS radio, j.note IS 'off' AS off, CASE WHEN j.status IN ('held', 'queued') THEN j.escpos END AS escpos FROM jobs j WHERE j.printer = ? AND j.code IS NOT 'FARM' ORDER BY j.created DESC LIMIT 24").bind(p.id).all();
   const J = joinsOf(p), ids = [...J.to, ...(J.mirror ? [J.mirror] : [])], nm = ids.length ? (await db.prepare(`SELECT id, name, number, seen, ghost FROM printers WHERE id IN (${ids.map(() => '?').join(', ')})`).bind(...ids).all()).results : [];
   const isleOf = id => { const r = nm.find(x => x.id === id) || { id }; return { id, name: r.name || id, number: r.number || null, ready: !!r.seen && t - r.seen < 120e3, ghost: !!r.ghost }; };
   return json({ id: p.id, name: p.name || p.id, number: p.number || null, paper: p.paper || '80', ghost: !!p.ghost, paired: !!p.paired, mesh: !!p.mesh, ready: !!p.seen && t - p.seen < 120e3, ...(p.ghost ? { bench: benchOf(p.bench) } : {}),
@@ -1358,8 +1381,10 @@ async function admin(db, env, req, parts, ctx) {
       return json({ ok: true, wiped: (r.meta && r.meta.changes) || 0 }); }
     if (typeof b.who !== 'string' || !WHO.test(b.who)) return fail(400, 'who'); await makerPrinted(db, b.who); return json({ ok: true }); }
   if (what === 'links' && !id && req.method === 'GET') { await linkTable(db); const { results } = await db.prepare('SELECT who, k, v, at FROM links ORDER BY at DESC LIMIT 500').all(); return json({ links: results }); }
+  if (what === 'slips' && !id && req.method === 'GET') { const s = await settingsOf(db); return json({ ok: true, days: daysOf(s.pinetumDays, true), looks: looksOf(s.looks) }); }
   if (what === 'pinetum' && !id) return pinetumAdmin(env, req);
   if (what === 'farm' && !id) return farmAdmin(env, req);
+  if (what === 'changes' && id && !parts[2]) return chgApi(env, req, id);
   if (what === 'notes' && !id && req.method === 'GET') { await noteTable(db); const { results } = await db.prepare('SELECT id, card, t, at FROM notes ORDER BY at DESC LIMIT 500').all(); return json({ notes: results }); }
   if (what === 'notes' && id && req.method === 'DELETE') { await noteTable(db); await db.prepare('DELETE FROM notes WHERE id = ?').bind(id).run(); return json({ ok: true }); }
   if (what === 'links' && id && parts[2] && req.method === 'DELETE') { await linkTable(db); await db.prepare('DELETE FROM links WHERE who = ? AND k = ?').bind(id, parts[2]).run(); return json({ ok: true }); }
@@ -1465,7 +1490,7 @@ async function admin(db, env, req, parts, ctx) {
   if (what === 'printers' && !id) {
     const { results } = await db.prepare(`SELECT p.id, p.name, p.number, p.paper, p.mesh, p.auto, p.live, p.two, p.links, p.self, p.joins, p.ghost, p.home, p.token IS NOT NULL AS paired, p.touch IS NOT NULL AS touch, p.touch_seen, p.refused, p.seen, p.can, p.off, p.rst, p.net, p.touch_net, p.wifi, p.upd, p.gap, p.pack, p.ways, p.mods, p.use,
         (SELECT count(*) FROM jobs j WHERE j.printer = p.id AND j.status = 'printed' AND j.done > (strftime('%s', 'now') - 86400) * 1000) AS day,
-        (SELECT json_object('code', j.code, 'status', j.status, 'at', j.created, 'error', j.error, 'mesh', j.mesh IS NOT NULL, 'paper', j.escpos IS NOT NULL) FROM jobs j WHERE j.printer = p.id ORDER BY j.created DESC LIMIT 1) AS last,
+        (SELECT json_object('code', j.code, 'status', j.status, 'at', j.created, 'error', j.error, 'mesh', j.mesh IS NOT NULL, 'paper', j.escpos IS NOT NULL) FROM jobs j WHERE j.printer = p.id AND j.code IS NOT 'FARM' ORDER BY j.created DESC LIMIT 1) AS last,
         (SELECT count(*) FROM jobs j WHERE j.printer = p.id AND j.status = 'held') AS held,
         (SELECT count(*) FROM jobs j WHERE j.printer = p.id AND j.status IN ('queued', 'printing')) AS queued,
         (SELECT count(*) FROM jobs j WHERE j.printer = p.id AND j.status = 'printed') AS printed,
@@ -1558,7 +1583,7 @@ async function wxThrough(url) {
   const [f, m] = await Promise.all([get(`https://api.open-meteo.com/v1/forecast?latitude=${at[0]}&longitude=${at[1]}&daily=${WX_D}&timezone=auto&forecast_days=7`),
     sea ? get(`https://marine-api.open-meteo.com/v1/marine?latitude=${sea[0]}&longitude=${sea[1]}&hourly=sea_level_height_msl&timezone=auto&forecast_days=7`) : null]);
   if (!f || !f.daily) return hit ? new Response(hit.s, { headers: { ...JSON_H, 'cache-control': 'no-store' } }) : fail(502, 'wx');
-  const s = JSON.stringify({ daily: f.daily, tide: m && m.hourly && Array.isArray(m.hourly.sea_level_height_msl) && m.hourly.sea_level_height_msl.every(Number.isFinite) ? m.hourly.sea_level_height_msl : null });
+  const s = JSON.stringify({ at: Date.now(), daily: f.daily, tide: m && m.hourly && Array.isArray(m.hourly.sea_level_height_msl) && m.hourly.sea_level_height_msl.every(Number.isFinite) ? m.hourly.sea_level_height_msl : null });
   if (WXC.size > 200) WXC.clear(); WXC.set(key, { t: Date.now(), s });
   return new Response(s, { headers: { ...JSON_H, 'cache-control': 'public, max-age=1800' } });
 }
@@ -1973,15 +1998,15 @@ function pinLay(j, n, o, tight) { const { me, kh, t, left, used } = o, T = x => 
   const pk = { ...j.pk }; if (me && kh && !pk[me] && left.i > 0) { pk[me] = kh; used.i = 1; } const mine = !!me && (!pk[me] || pk[me] === kh);
   const g = {}, G = {}; for (const k in j.gone) G[k] = T(j.gone[k]);
   if (n.gone && typeof n.gone === 'object') for (const k in n.gone) { const at = T(n.gone[k]); if (k.length > 40 || !(at > (G[k] || 0)) || at <= (j.back[k] || 0) || (j.back[k] && +n.gone[k] > t + 300e3)) continue; const r = kept.get(k), p = r ? null : part().get(k); if (!r && !p) continue;
-    if (r) { if (r.by && !(mine && r.by === me)) continue; if (!r.by && !me) continue; used.x++; }
-    else if (!(mine && (p[0].by === me || p[1].by === me))) { if (used.d >= left.d) continue; used.d++; } g[k] = at; if (p) used.x++; }
+    if (r) { if (!o.adm && (r.by && !(mine && r.by === me) || !r.by && !me)) continue; used.x++; }
+    else if (!o.adm && !(mine && (p[0].by === me || p[1].by === me))) { if (used.d >= left.d) continue; used.d++; } g[k] = at; if (p) used.x++; }
   let add = 0; const size = x => (x ? JSON.stringify(x).length : 0), fits = (x, h) => { if (!tight) return true; const d = Math.max(size(x) - size(h), [...(x.ph || []), ...(x.ob || [])].reduce((a, p) => a + (p && !part().has(p.id) ? size(p) : 0), 0)); if (d <= 0) return true; if (add + d > left.g) return false; add += d; return true; };
   const core = r => JSON.stringify(Object.keys(r).filter(k => !/^(ed|at|by|hx|ph|ob|gx)$/.test(k)).sort().map(k => [k, r[k]]));
   const recs = []; for (const x of n.records) { const r0 = pinTree(x); if (!r0) continue; const h = kept.get(r0.id); let r = late(r0); if (h) { if (h.by && r.by !== h.by) r = { ...r, by: h.by }; /* a phone whose clock is ahead sends the same tree again: not an edit */ if (+r0.ed > t && core(h) === core(r)) r.ed = h.ed; } if (fits(r, h)) recs.push(r); }
   const lay = (now, sent, max, ok) => { const a = now.map(late), h = new Map(a.map(x => [x.id, x])); return waysMerge(a, (Array.isArray(sent) ? sent.slice(0, max) : []).map(ok).filter(x => x && fits(x, h.get(x.id))).map(late)).slice(0, max); };
   const fs = (Array.isArray(n.feat) ? n.feat.slice(0, 2000) : []).map(pinFeat).filter(Boolean).map(late).map(f => (kept.get(f.id) && kept.get(f.id).by ? { ...f, by: kept.get(f.id).by } : f)).filter(f => fits(f, kept.get(f.id)));
   const mm = keepMerge({ records: was, feat: fw, gone: G }, { records: recs, feat: fs, gone: g });
-  return { records: mm.records, feat: mm.feat.slice(0, 2000), gone: mm.gone, st: j.st, ways: lay(j.ways, n.ways, 2000, x => { const v = pinWay(x), h = v && j.ways.find(q => q.id === v.id); if (h && h.by) { if (v.x && !h.x && !(mine && h.by === me)) return null; v.by = h.by; } return v; }), cx: lay(j.cx, n.cx, 4000, pinCx), pk, back: j.back }; }
+  return { records: mm.records, feat: mm.feat.slice(0, 2000), gone: mm.gone, st: j.st, ways: lay(j.ways, n.ways, 2000, x => { const v = pinWay(x), h = v && j.ways.find(q => q.id === v.id); if (h && h.by) { if (v.x && !h.x && !o.adm && !(mine && h.by === me)) return null; v.by = h.by; } return v; }), cx: lay(j.cx, n.cx, 4000, pinCx), pk, back: j.back }; }
 /* what the pinetum's photographs take in R2: counted once from the files themselves, then added to with each one kept (~pinb). They stop at PIN.all, or where
    everything else kept there stops; a photograph not taken stays on its phone, which asks again */
 async function pinBytes(db, env) { const r = await db.prepare("SELECT CAST(v AS INTEGER) AS b FROM settings WHERE k = '~pinb'").first(); if (r) return r.b || 0;
@@ -1992,9 +2017,10 @@ async function pinetumApi(db, env, req, name) { const m = req.method; if (!env.M
   if (!name && m === 'PUT') { if (await tooMany(db, env, req, 'pinetum', 600, 10 * 60e3)) return fail(429, 'slow down');
     const b = await req.text(); if (!b || b.length > PIN.json) return fail(400, 'size'); let n; try { n = JSON.parse(b); } catch (e) { return fail(400, 'json'); } if (!n || !Array.isArray(n.records)) return fail(400, 'json');
     const me = typeof n.me === 'string' && /^[a-z0-9]{4}$/.test(n.me) ? n.me : '';
-    const kh = typeof n.key === 'string' && /^[a-z0-9]{20,40}$/.test(n.key) ? (await sha256('pin|' + n.key)).slice(0, 24) : '', purse = await pinPurse(db, env, req), used = { d: 0, i: 0, x: 0 }, t = now();
-    const w = await pinWrite(env, (j, tight) => pinLay(j, n, { me, kh, t, left: purse.left, used }, tight), purse.left.g);
+    const kh = typeof n.key === 'string' && /^[a-z0-9]{20,40}$/.test(n.key) ? (await sha256('pin|' + n.key)).slice(0, 24) : '', purse = await pinPurse(db, env, req), used = { d: 0, i: 0, x: 0 }, t = now(), adm = !!bearer(req) && !(await adminAuth(db, env, req));
+    const w = await pinWrite(env, (j, tight) => pinLay(j, n, { me, kh, t, left: purse.left, used, adm }, tight), purse.left.g);
     if (w === 'size' || w === 'busy') return fail(w === 'size' ? 400 : 409, w); await purse.spend({ g: w.grew, d: used.d, i: used.i });
+    await chgNote(env, 'pinetum', '', w.was, w.j, me, adm);
     try { if (used.x) await pinBefore(env, w.was, new Date().toISOString().replace(/T(..).*/, '-$10000')); await pinSnap(env, w.j, new Date().toISOString().slice(0, 7)); } catch (e) { /* the next one keeps it */ }
     return new Response(JSON.stringify(pinOpen(w.j)), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store', etag: w.etag } }); }
   if (name === 'snaps' && m === 'GET') return json({ snaps: await pinSnaps(env) });
@@ -2025,15 +2051,62 @@ async function pinetumAdmin(env, req) { if (!env.MEDIA) return fail(503, 'no sto
   const w = await pinWrite(env, j => { if (b.s) j.st[b.id] = b.s; else delete j.st[b.id]; return j; }); return typeof w === 'string' ? fail(409, w) : json({ ok: true }); }
 /* THE FARM, OPEN: names, shapes and places only, made here from what the farm's KEY keeps. A field not named here never leaves */
 const FKIND = /^(pad|gate|trough|tank|pump|bridge|yard|roof|pond|track|pipe|drain|line|trap|place|road|stream|area|tree|site|plot|run)$/, FSTR = { c: 12, nm: 60, w: 24, u: 24, gr: 160, col: 9, sp: 80, tag: 24, from: 60, ap: 80, pad: 40 };
-function farmOpen(S, hide) { const o = {}; for (const [id, v] of Object.entries(S.o || {})) { if (!v || !FKIND.test(v.k) || hide[id]) continue; const w = { id, k: v.k, ed: +v.ed || 0 }; if (v.x) { w.x = 1; o[id] = w; continue; } for (const f in FSTR) if (typeof v[f] === 'string' && v[f]) w[f] = v[f].slice(0, FSTR[f]); for (const f of ['h', 'r', 'par']) if (Number.isFinite(v[f])) w[f] = v[f];
-  for (const f of ['p', 'at']) if (Array.isArray(v[f]) && v[f].length <= 4000 && v[f].every(Number.isFinite)) w[f] = v[f]; o[id] = w; } const gc = {}; for (const [k, v] of Object.entries((S.set || {}).gc || {}).slice(0, 80)) if (k.length <= 24 && /^#[0-9a-f]{6}$/i.test(v)) gc[k] = v; return { v: 1, nm: String((S.set || {}).nm || '').slice(0, 60), gc, o }; }
-const farmWhich = async env => { const o = await env.MEDIA.get(PRE + 'farm/which.json'); let j = null; try { j = o ? await o.json() : null; } catch (e) { j = null; } return j && KEEPS.key.test(j.key || '') ? { key: j.key, hide: j.hide || {} } : null; };
-const farmPub = (env, S, w) => r2Put(env, 'farm/open.json', JSON.stringify(farmOpen(S, w.hide)), 'application/json');
+function farmOpen(S, hide, an) { const o = {}; for (const [id, v] of Object.entries(S.o || {})) { if (!v || !FKIND.test(v.k) || hide[id]) continue; const w = { id, k: v.k, ed: +v.ed || 0 }; if (v.x) { w.x = 1; o[id] = w; continue; } for (const f in FSTR) if (typeof v[f] === 'string' && v[f]) w[f] = v[f].slice(0, FSTR[f]); for (const f of ['h', 'r', 'par']) if (Number.isFinite(v[f])) w[f] = v[f];
+  for (const f of ['p', 'at']) if (Array.isArray(v[f]) && v[f].length <= 4000 && v[f].every(Number.isFinite)) w[f] = v[f]; o[id] = w; }
+  const M = an ? Object.values(FARM.fold({ set: {}, o: S.o || {}, e: S.e || {} }, now()).M).filter(q => q.n > 0 && !hide[q.m.id] && !hide[q.pad]).slice(0, 300).map(q => ({ id: q.m.id, kind: String(q.m.kind || '').slice(0, 24), cls: String(q.m.cls || '').slice(0, 24), nm: String(q.m.nm || '').slice(0, 60), br: String(q.m.br || '').slice(0, 24), n: q.n, pad: String(q.pad || '').slice(0, 40), t: q.since || 0, ed: +q.m.ed || 0 })) : null; const gc = {}; for (const [k, v] of Object.entries((S.set || {}).gc || {}).slice(0, 80)) if (k.length <= 24 && /^#[0-9a-f]{6}$/i.test(v)) gc[k] = v; return { v: 1, nm: String((S.set || {}).nm || '').slice(0, 60), gc, o, ...(M ? { m: M } : {}) }; }
+const farmWhich = async env => { const o = await env.MEDIA.get(PRE + 'farm/which.json'); let j = null; try { j = o ? await o.json() : null; } catch (e) { j = null; } return j && KEEPS.key.test(j.key || '') ? { key: j.key, hide: j.hide || {}, an: j.an ? 1 : 0 } : null; };
+const farmPub = (env, S, w) => r2Put(env, 'farm/open.json', JSON.stringify(farmOpen(S, w.hide, w.an)), 'application/json');
 async function farmApi(env, req) { if (req.method !== 'GET') return fail(405, 'method'); if (!env.MEDIA) return fail(503, 'no store'); const o = await r2Get(env, 'farm/open.json'), h = { 'content-type': 'application/json', 'cache-control': 'no-store', ...(o ? { etag: o.httpEtag } : {}) }; if (o && req.headers.get('if-none-match') === o.httpEtag) return new Response(null, { status: 304, headers: h }); return new Response(o ? o.body : '{"v":1,"nm":"","o":{}}', { headers: h }); }
-async function farmAdmin(env, req) { if (!env.MEDIA) return fail(503, 'no store'); const w = await farmWhich(env); if (req.method === 'GET') { const o = await r2Get(env, 'farm/open.json'); return json({ key: w ? w.key.slice(0, 5) : '', hide: w ? w.hide : {}, open: o ? await o.json() : null }); }
-  const b = await body(req); let n = w; if (b && b.key === '') { for (const k of ['farm/which.json', 'farm/open.json']) await env.MEDIA.delete(PRE + k); return json({ ok: true }); } if (b && typeof b.key === 'string') { if (!KEEPS.key.test(b.key)) return fail(400, 'key'); n = { key: b.key, hide: w && w.key === b.key ? w.hide : {} }; } else if (b && typeof b.hide === 'string' && w) { n = { ...w, hide: { ...w.hide } }; if (b.on) n.hide[b.hide.slice(0, 60)] = 1; else delete n.hide[b.hide]; } else return fail(400, 'farm');
+async function farmAdmin(env, req) { if (!env.MEDIA) return fail(503, 'no store'); const w = await farmWhich(env); if (req.method === 'GET') { const o = await r2Get(env, 'farm/open.json'); return json({ key: w ? w.key.slice(0, 5) : '', an: w ? w.an : 0, hide: w ? w.hide : {}, open: o ? await o.json() : null }); }
+  /* in with the approval page's key: the farm itself, to open and change like any phone on it */
+  const b = await body(req); let n = w; if (b && b.enter) return json({ key: w ? w.key : '', an: w ? w.an : 0 }); if (b && b.key === '') { for (const k of ['farm/which.json', 'farm/open.json']) await env.MEDIA.delete(PRE + k); return json({ ok: true }); } if (b && typeof b.key === 'string') { if (!KEEPS.key.test(b.key)) return fail(400, 'key'); n = { key: b.key, ...(w && w.key === b.key ? { hide: w.hide, an: w.an } : { hide: {}, an: 0 }) }; } else if (b && b.an != null && w) n = { ...w, an: b.an ? 1 : 0 }; else if (b && typeof b.hide === 'string' && w) { n = { ...w, hide: { ...w.hide } }; if (b.on) n.hide[b.hide.slice(0, 60)] = 1; else delete n.hide[b.hide]; } else return fail(400, 'farm');
   await r2Put(env, 'farm/which.json', JSON.stringify(n), 'application/json'); const f = await env.MEDIA.get(`${PRE}keep/${n.key}/farm.json`); let S = {}; try { S = f ? await f.json() : {}; } catch (e) { S = {}; } await farmPub(env, S, n); return json({ ok: true }); }
 const farmMerge = (a, b) => FARM.merge(a, b);
+/* ───────── CHANGES: every change kept on the farm or the pinetum, by what it was and what it became, so the approval page's key can take any one
+   of them back, or put it on again, whoever made it and whenever. Only the fields that changed are held; what was changed since stays changed ───────── */
+const CHG = { max: 500, bytes: 1.5e6, join: 120e3, skip: /^(ed|by|was|hx|gx|pb|phx|phk|doneT|kh)$/ }, chgKey = (p, key) => p === 'farm' ? `farm/log-${key}.json` : 'pinetum/log.json';
+const chgRead = async (env, k) => { const o = await env.MEDIA.get(PRE + k); let L = []; try { L = o ? (await o.json()).L || [] : []; } catch (e) { L = []; } return { o, L: Array.isArray(L) ? L : [] }; };
+const chgPut = async (env, k, o, L) => { L = L.slice(-CHG.max); let t = JSON.stringify({ L }); while (t.length > CHG.bytes && L.length > 1) { L = L.slice(Math.ceil(L.length / 4)); t = JSON.stringify({ L }); } return env.MEDIA.put(PRE + k, t, { httpMetadata: { contentType: 'application/json' }, ...(o ? { onlyIf: { etagMatches: o.etag } } : {}) }); };
+const chgMaps = (p, j) => { const by = L => Object.fromEntries((Array.isArray(L) ? L : []).filter(x => x && x.id).map(x => [x.id, x])); return p === 'farm' ? { o: j.o || {}, e: j.e || {}, set: { set: { id: 'set', ...(j.set || {}) } } } : { records: by(j.records), feat: by(j.feat), ways: by(j.ways), cx: by(j.cx) }; };
+/* photographs and sightings are the same in any order; nothing, an empty list and no field are one */
+const chgSame = v => v == null || v === '' || Array.isArray(v) && !v.length ? '' : JSON.stringify(Array.isArray(v) && v[0] && v[0].id ? v.map(x => Object.fromEntries(Object.entries(x || {}).sort())).sort((x, y) => (x.id < y.id ? -1 : 1)) : v);
+/* first touched, a thing the map already has is a change to it, not a new one: what it was before is what the map draws */
+const chgBase = (p, s, b) => { if (p === 'farm') { if (s !== 'o' || !/^[A-Z]/.test(b.id)) return; const o = { id: b.id, k: b.k, c: b.c }; if (/^E\d+-/.test(b.id)) for (const f of ['at', 'h', 'r']) if (b[f] != null) o[f] = b[f]; return o; } if (s === 'cx') return { id: b.id, at: b.at }; if (s === 'ways' && !/^w[a-z0-9]{10,}$/.test(b.id)) { const h = (Array.isArray(b.hx) ? b.hx : []).reduceRight((o, e) => ({ ...e.f, ...o }), {}), o = { id: b.id, k: h.k || b.k, g: h.g || b.g, at: b.at }; return o; } };
+function chgDiff(p, was, is) { const A = chgMaps(p, was), B = chgMaps(p, is), out = []; for (const s in B) for (const id of new Set([...Object.keys(A[s]), ...Object.keys(B[s])])) { const b = B[s][id], a = A[s][id] || b && chgBase(p, s, b); if (a === b || (b || a).k === 'slip') continue; if (!a || !b) { const { was: w, ...v } = b || a; if (b) delete v.hx; if (!v.x) out.push({ s, id, ...(b ? { nw: v } : { rm: v }), at: +v.ed || 0, by: String(v.by || '').slice(0, 8) }); continue; }
+    const F = {}; for (const f of new Set([...Object.keys(a), ...Object.keys(b)])) if (!CHG.skip.test(f) && chgSame(a[f]) !== chgSame(b[f])) F[f] = [a[f] == null ? null : a[f], b[f] == null ? null : b[f]]; if (Object.keys(F).length) out.push({ s, id, F, by: String(b.by || '').slice(0, 8) }); } return out; }
+async function chgNote(env, p, key, was, is, by, adm) { try { let D = chgDiff(p, was, is); if (!D.length) return; const NW = D.filter(d => d.nw);
+    /* many new at once are one line, taken back together; a first sync, with nothing before it, is no change */
+    if (NW.length > 80) { D = D.filter(d => !d.nw); if (Object.values(chgMaps(p, was)).some(m => Object.keys(m).some(k => k !== 'set'))) D.push({ s: NW[0].s, id: '', by: NW[0].by, many: NW.map(d => [d.s, d.id]) }); if (!D.length) return; } const k = chgKey(p, key), t = now(); for (let i = 0; i < 4; i++) { const { o, L } = await chgRead(env, k);
+    for (const d of D) { const h = d.many ? null : L.findLast(x => x.s === d.s && x.id === d.id), who = by || d.by; if (h && !h.un && !h.rm && d.F && h.by === who && !!h.adm === !!adm && t - h.t < CHG.join && !d.F.x) { h.t = t; if (h.nw) { for (const f in d.F) if (d.F[f][1] == null) delete h.nw[f]; else h.nw[f] = d.F[f][1]; } else { for (const f in d.F) { h.F[f] = [h.F[f] ? h.F[f][0] : d.F[f][0], d.F[f][1]]; if (JSON.stringify(h.F[f][0]) === JSON.stringify(h.F[f][1])) delete h.F[f]; } if (!Object.keys(h.F).length) L.splice(L.indexOf(h), 1); } continue; }
+      const { at, by: b0, ...v } = d; L.push({ n: rid(10), t, by: who, ...(adm ? { adm: 1 } : {}), ...v }); }
+    if (await chgPut(env, k, o, L)) return; } } catch (e) { /* the change itself is kept; only its line here is not */ } }
+/* one change taken back (un) or put on again: said as a new edit, so every phone follows. A field stands as the last change to it still standing
+   left it, so an older one taken back leaves a newer one alone; photographs and sightings are each their own. box: what was taken away whole, to
+   come back as it was then, and whether anything moved */
+const chgStand = (T, on, was, is, none) => { const l = T.findLast(on); return l ? is(l) : T.length ? was(T[0]) : none; };
+function chgLay(p, j, c, un, L, box) { const t = now(), farm = p === 'farm', M = chgMaps(p, j)[c.s] || {}, cur = M[c.id], ids = v => (Array.isArray(v) ? v : []).map(x => x && x.id).filter(Boolean); let v;
+  if (c.many) { let n = j, k = 0; const was = {}; for (const [s, id] of c.many) { if (!un && !(c.was || {})[id]) continue; const b = {}, r = chgLay(p, n, { s, id, nw: {}, was: farm || un ? null : c.was[id] }, un, L, b); if (!r || un && b.off) continue; n = r; k++; was[id] = b.was || 1; } if (!k) return null; if (un) box.was = was; box.moved = 1; return n; }
+  if (c.nw || c.rm) { const on = c.nw ? !un : un, w = c.was || c.nw || c.rm; if (on) { v = cur ? { ...cur } : { ...w }; delete v.x; } else { if (!cur) return null; if (cur.x) box.off = 1; v = { ...cur, x: 1 }; if (!farm) box.was = cur; } box.moved = 1; }
+  else { if (!cur) return null; v = { ...cur }; const C = L.filter(x => x.s === c.s && x.id === c.id && x.F), then = x => !x.un, next = x => x.n === c.n ? !un : !x.un;
+    for (const f in c.F) { const [a, b] = c.F[f], T = C.filter(x => x.F[f]);
+      if (f === 'ph' || f === 'ob') { const of = (x, i, id) => (Array.isArray(x.F[f][i]) ? x.F[f][i] : []).find(q => q && q.id === id) || null, sm = q => q ? chgSame([q]) : ''; let N = Array.isArray(cur[f]) ? cur[f].slice() : [];
+        for (const id of new Set([...ids(a), ...ids(b)])) { const Q = T.filter(x => sm(of(x, 0, id)) !== sm(of(x, 1, id))); if (!Q.some(x => x.n === c.n)) continue; const was = chgStand(Q, then, x => of(x, 0, id), x => of(x, 1, id), null), to = chgStand(Q, next, x => of(x, 0, id), x => of(x, 1, id), null), at = N.findIndex(q => q && q.id === id); if (!was !== (at < 0) || sm(was) === sm(to)) continue; box.moved = 1; if (at >= 0) { if (to) N[at] = to; else N.splice(at, 1); } else if (to) N.splice(Math.max(0, ids(c.F[f][un ? 0 : 1]).indexOf(id)), 0, to); }
+        if (N.length || Array.isArray(cur[f])) v[f] = N; continue; }
+      const was = chgStand(T, then, x => x.F[f][0], x => x.F[f][1]), to = chgStand(T, next, x => x.F[f][0], x => x.F[f][1]); if (chgSame(cur[f]) !== chgSame(was) || chgSame(was) === chgSame(to)) continue; box.moved = 1; if (to == null) delete v[f]; else v[f] = to; }
+    if (!box.moved) return j; }
+  v.ed = Math.max(t, (cur && +cur.ed || 0) + 1); const lost = [], back = []; for (const f of ['ph', 'ob']) { const a = ids(cur && cur[f]), b = ids(v[f]); lost.push(...a.filter(i => !b.includes(i))); back.push(...b.filter(i => !a.includes(i))); }
+  if (farm) { if (c.s === 'set') { delete v.id; return { ...j, set: v }; } if (lost.length || back.length) { v.phx = [...new Set((v.phx || []).concat(lost))].filter(i => !back.includes(i)); v.phk = [...new Set((v.phk || []).filter(i => !lost.includes(i)).concat(back))]; } if (c.F && c.F.done) v.doneT = v.ed; return { ...j, [c.s]: { ...j[c.s], [c.id]: v } }; }
+  const gone = { ...j.gone }, bk = { ...j.back }, off = !!v.x && (c.s === 'records' || c.s === 'feat'); lost.forEach(i => { gone[i] = t; delete bk[i]; }); back.concat(off ? [] : [c.id]).forEach(i => { if (gone[i]) { delete gone[i]; bk[i] = t; } });
+  if (off) { gone[c.id] = v.ed; delete bk[c.id]; return { ...j, gone, back: bk, [c.s]: j[c.s].filter(x => x.id !== c.id) }; }
+  if (cur && c.F && Array.isArray(cur.hx)) v.hx = hxU([{ at: v.ed, by: '', f: Object.fromEntries(Object.keys(c.F).filter(f => !/^(ph|ob)$/.test(f)).map(f => [f, cur[f] == null ? null : cur[f]])) }], cur.hx);
+  return { ...j, gone, back: bk, [c.s]: cur ? j[c.s].map(x => x.id === c.id ? v : x) : j[c.s].concat(v) }; }
+async function chgApi(env, req, p) { if (!env.MEDIA) return fail(503, 'no store'); if (p !== 'farm' && p !== 'pinetum') return fail(404, 'not found'); const w = p === 'farm' ? await farmWhich(env) : null; if (p === 'farm' && !w) return req.method === 'GET' ? json({ L: [], names: {} }) : fail(404, 'farm'); const k = chgKey(p, w && w.key);
+  if (req.method === 'GET') { const { L } = await chgRead(env, k), cut = v => typeof v === 'string' ? v.slice(0, 60) : typeof v === 'number' || typeof v === 'boolean' ? v : v == null ? null : 0, f = w && await env.MEDIA.get(`${PRE}keep/${w.key}/farm.json`), j = f ? await f.json().catch(() => ({})) : p === 'pinetum' ? (await pinRead(env)).j : {}, M = chgMaps(p, j), ob = (s, id) => (M[s] || {})[id] || {};
+    return json({ names: w ? Object.fromEntries(Object.values(j.o || {}).filter(o => o && o.k === 'who' && o.nm).map(o => [o.id.slice(4), o.nm])) : {}, L: L.slice(-200).reverse().map(c => { const o = { ...(c.nw || c.rm || {}), ...ob(c.s, c.id) }; return { n: c.n, t: c.t, by: c.by, adm: c.adm, un: c.un ? 1 : 0, s: c.s, id: c.id, k: cut(o.k), nm: cut(o.nm || o.n && typeof o.n === 'string' && o.n || o.l || o.w || ''), c: cut(o.c), no: cut(o.no), cls: cut(o.cls), pad: cut(o.pad), mob: cut(o.mob), ...(c.many ? { many: c.many.length } : c.nw ? { nw: 1 } : c.rm ? { rm: 1 } : { F: Object.fromEntries(Object.entries(c.F).map(([q, v]) => [q, v.map(cut)])) }) }; }) }); }
+  if (req.method !== 'POST') return fail(405, 'method'); const b = await body(req), un = !!b.un, all = (await chgRead(env, k)).L, one = all.find(c => c.n === b.n); let box = {}; if (!one) return fail(404, 'change'); if (!!one.un === un) return json({ ok: true });
+  if (p === 'pinetum') { const r = await pinWrite(env, j => { box = {}; const n = chgLay(p, j, one, un, all, box); if (!n) box.none = 1; return n === j ? null : n; }); if (typeof r === 'string') return fail(409, r); if (box.none) return fail(409, 'gone'); }
+  else { let ok = 0; for (let i = 0; i < 6 && !ok; i++) { const nm = `${PRE}keep/${w.key}/farm.json`, o = await env.MEDIA.get(nm); if (!o) return fail(404, 'farm'); let j; try { j = await o.json(); } catch (e) { return fail(409, 'gone'); } box = {}; const n = chgLay(p, j, one, un, all, box); if (!n) return fail(409, 'gone'); if (n === j) break; ok = await env.MEDIA.put(nm, JSON.stringify(n), { httpMetadata: { contentType: 'application/json' }, onlyIf: { etagMatches: o.etag } }); if (ok) await farmPub(env, n, w); } if (!ok && box.moved) return fail(409, 'busy'); }
+  for (let i = 0; i < 4; i++) { const { o, L } = await chgRead(env, k), c = L.find(x => x.n === b.n); if (!c) break; if (un) c.un = now(); else delete c.un; if (box.was) c.was = box.was; else if (!un && !c.rm) delete c.was; if (await chgPut(env, k, o, L)) break; } return json({ ok: true, ...(box.moved ? {} : { kept: 1 }) }); }
 async function keepApi(db, env, req, key, name) { const m = req.method;
   if (!KEEPS.key.test(key || '')) return fail(404, 'not found'); if (!env.MEDIA) return fail(503, 'no store'); const base = `${PRE}keep/${key}/`;
   /* a preview's farm starts empty; its conifer list starts from the live one, and is kept apart from there on */
@@ -2061,6 +2134,7 @@ async function keepApi(db, env, req, key, name) { const m = req.method;
         const out = JSON.stringify(farm ? farmMerge(old, j) : keepMerge(old, j)); if (out.length > KEEPS.json) return fail(400, 'size');
         const done = await env.MEDIA.put(base + name, out, { httpMetadata: { contentType: 'application/json' }, ...(own ? { onlyIf: { etagMatches: cur.etag } } : {}) });
         let pub = 0; if (done && farm) try { const w = await farmWhich(env); if (w && w.key === key) { await farmPub(env, JSON.parse(out), w); pub = 1; } } catch (e) { /* the phone asks again */ }
+        if (done && farm) await chgNote(env, 'farm', key, old, JSON.parse(out), '', 0);
         if (done) return new Response(out, { headers: { 'content-type': 'application/json', 'cache-control': 'private, no-store', etag: done.httpEtag, ...(pub ? { 'x-farm': '1' } : {}) } }); }
       return fail(409, 'busy'); }
     if (b[0] !== 0xFF || b[1] !== 0xD8) return fail(400, 'jpeg');
@@ -2691,6 +2765,8 @@ async function api(req, env, url, ctx) {
   if (p[0] === 'notes.csv' && !p[1] && m === 'GET') return notesFeed(db, env, url);
   if (p[0] === 'keep' && p[1] && !p[3]) return keepApi(db, env, req, p[1], p[2]);
   if (p[0] === 'pinetum' && !p[2]) return pinetumApi(db, env, req, p[1]);
+  if (p[0] === 'slips' && !p[1] && m === 'GET') return slipsGet(db);
+  if (p[0] === 'slips' && !p[1] && m === 'POST') return slipsSend(db, env, req);
   if (p[0] === 'farm' && !p[1]) return farmApi(env, req);
   if (p[0] === 'places' && !p[1] && m === 'GET') return listPlaces(db);
   if (p[0] === 'places' && !p[1] && m === 'POST') return suggestPlace(db, env, req);

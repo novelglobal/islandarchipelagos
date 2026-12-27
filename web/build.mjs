@@ -151,6 +151,8 @@ fs.writeFileSync(path.join(out, 'popup.js'), min(thermal + '\n' + read(path.join
 fs.writeFileSync(path.join(out, 'desk.js'), min(thermal + '\n' + read(path.join(root, 'repo-static', 'desk.js')), 'js'));
 fs.writeFileSync(path.join(out, 'paper.js'), min(thermal + '\n' + read(path.join(root, 'repo-static', 'paper.js')), 'js'));
 fs.writeFileSync(path.join(out, 'bookclub.js'), min(thermal + '\n' + read(path.join(root, 'repo-static', 'bookclub.js')), 'js'));
+/* the pinetum's and the farm's slips: one file, asked for by neither page until printing is on; in no list of what a phone or an island keeps */
+fs.writeFileSync(path.join(out, 'slips.js'), min([thermal, ...['kit.js', 'pinetum.js', 'farm.js'].map(f => path.join(src, 'slips', f)).filter(p => fs.existsSync(p)).map(read)].join('\n'), 'js'));
 fs.writeFileSync(path.join(out, 'wild.js'), min(thermal + '\n' + read(path.join(root, 'repo-static', 'wild.js')), 'js'));
 fs.writeFileSync(path.join(out, 'class.js'), min(thermal + '\n' + read(path.join(root, 'repo-static', 'class.js')), 'js'));
 fs.writeFileSync(path.join(out, 'courses.js'), min(thermal + '\n' + read(path.join(root, 'repo-static', 'courses.js')).replace('/*PLATE*/', read(path.join(root, 'src', 'worker', 'course-plate.js')).replace(/^export function /gm, 'function ')), 'js'));

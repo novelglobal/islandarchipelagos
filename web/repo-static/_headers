@@ -29,6 +29,12 @@
 /farm-t/*
   Cache-Control: public, max-age=31536000
 
+# asked for when wanted, kept nowhere
+/slips.js
+  Cache-Control: private, no-store
+/tree-sides.json
+  Cache-Control: private, no-store
+
 # the islands: asked fresh each time
 /islands
   Cache-Control: no-cache

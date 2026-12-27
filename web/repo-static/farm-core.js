@@ -148,7 +148,7 @@
       if (q) {
         if (e.k === 'start') { q.n = n; q.count = e.t; enter(q, e.pad, e.t); }
         else if (e.k === 'move' || e.k === 'wean') enter(q, e.to, e.t);
-        else if (e.k === 'split') { const r = M[e.mob2]; q.n = Math.max(0, q.n - n); if (r) { r.n += n; r.count = q.count; r.meat = q.meat; r.milk = q.milk; enter(r, e.to || q.pad, e.t); } }
+        else if (e.k === 'split') { const r = M[e.mob2]; if (e.mob2) q.n = Math.max(0, q.n - n); /* no group for them: they never left */ if (r) { r.n += n; r.count = q.count; r.meat = q.meat; r.milk = q.milk; enter(r, e.to || q.pad, e.t); } }
         else if (e.k === 'join') { const r = M[e.mob2]; if (r && r !== q) { r.n += q.n; r.meat = Math.max(r.meat, q.meat); r.milk = Math.max(r.milk, q.milk); q.n = 0; leave(q, e.t); q.pad = ''; } }
         else if (d === 'set') { if (e.n != null && e.n !== '') { q.off.push([e.t, n - q.n]); q.n = n; q.count = e.t; } }
         else if (d) { if (e.k === 'born' && !q.pad && e.pad) enter(q, e.pad, e.t); q.n = Math.max(0, q.n + d * n); }
