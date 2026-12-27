@@ -65,7 +65,7 @@ body.out #to, body.out #keep { opacity: .85; pointer-events: auto; transform: no
 #say.on { opacity: .9; }
 /* over a photograph the marks keep a thin edge of paper, so they can still be seen */
 #home svg, .mk svg { filter: drop-shadow(0 0 1px var(--paper)) drop-shadow(0 0 1px var(--paper)); }
-.pull { position: absolute; z-index: 3; left: 50%; bottom: 0; width: 96px; height: calc(env(safe-area-inset-bottom) + 22px); margin-left: -48px; display: grid; place-items: center; cursor: ns-resize; }
+.pull { position: absolute; z-index: 3; left: 50%; bottom: 0; width: 80px; height: calc(env(safe-area-inset-bottom) + 44px); margin-left: -40px; display: grid; align-items: end; justify-items: center; padding-bottom: 9px; cursor: ns-resize; } body.out .pull { z-index: 2; }
 .pull::after { content: ""; width: 34px; height: 4px; border-radius: 2px; background: currentColor; opacity: .22; }
 
 /* the wall: each piece whole, one at a time */

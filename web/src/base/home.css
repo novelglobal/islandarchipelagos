@@ -26,7 +26,7 @@ html.hm-away #hm > :not(#hm-top) { display: none; }
 #hm-top canvas { position: absolute; left: 0; top: 0; width: 100%; display: block; }
 #hm-jf { position: absolute; inset: 0; z-index: 4; width: 100%; height: 100%; pointer-events: none; }
 html.hm-away #hm-jf, html.hm-sheet.hm-nosea #hm-jf { visibility: hidden; }
-#hm-top nav { position: absolute; right: 8px; top: calc(env(safe-area-inset-top) + 10px); display: flex; align-items: center; gap: 4px; z-index: 1; }
+#hm-top nav { position: absolute; right: 2px; top: calc(env(safe-area-inset-top) + 4px); display: flex; align-items: center; gap: 0; z-index: 1; }
 /* which home: two small marks in the middle of the bar, the one in use lit and underlined by a dot */
 #hm-top #hm-env { position: absolute; left: 50%; top: calc(env(safe-area-inset-top) + var(--hm-top) / 2); transform: translate(-50%, -50%); z-index: 1; display: flex; align-items: center; gap: 2px; padding: 2px; border-radius: 16px; background: rgba(4, 18, 36, .22); }
 #hm-top #hm-env[hidden] { display: none; }
@@ -37,7 +37,8 @@ html.hm-away #hm-jf, html.hm-sheet.hm-nosea #hm-jf { visibility: hidden; }
 #hm-top #hm-env .ng-mark { width: 22px; height: auto; }
 #hm-top #hm-env .hm-bell { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 #hm-top #hm-env button.ghost .hm-bell { stroke-dasharray: 2.2 1.9; }
-#hm-top nav button { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; opacity: .85; color: #F4F1E8; }
+/* 32 to look at, 44 to press */
+#hm-top nav button { width: 44px; height: 44px; padding: 0; border: 6px solid transparent; background-clip: padding-box !important; border-radius: 50%; display: grid; place-items: center; opacity: .85; color: #F4F1E8; }
 #hm-top nav button[hidden] { display: none; }
 /* which home: novel.global or your island */
 #hm-top nav button:hover { opacity: 1; background: rgba(244, 241, 232, .1); }
@@ -80,6 +81,7 @@ html.hm-away #hm-top::after { content: ''; position: absolute; left: 50%; top: 5
 .hm-open { position: absolute; inset: 0; z-index: 0; }
 .hm-keys { position: absolute; right: 12px; top: 12px; z-index: 2; display: flex; gap: 6px; }
 .hm-rk { width: 30px; height: 30px; display: grid; place-items: center; border: 0 !important; background: none !important; color: var(--c-ink) !important; filter: drop-shadow(0 0 2px color-mix(in srgb, var(--c-bg) 80%, transparent)); transition: transform .2s; }
+.hm-rk { position: relative; } .hm-rk::after { content: ''; position: absolute; inset: -7px 0; }
 .hm-rk:hover { transform: scale(1.12); }
 .hm-rk svg { width: 19px !important; height: 19px !important; stroke-width: 1.7 !important; }
 .hm-rk svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
@@ -1606,6 +1608,7 @@ html.hm-on.hm-night:not(.hm-away), html.hm-on.hm-night:not(.hm-away) body { back
 #hm .sk-intro.flip .in-front { transform: rotateY(-180deg); opacity: 0; pointer-events: none; transition: transform .7s cubic-bezier(.3, .7, .2, 1), opacity .25s; }
 #hm .sk-intro.flip .in-f { transform: none; opacity: 1; pointer-events: auto; transition: transform .7s cubic-bezier(.3, .7, .2, 1), opacity .35s .15s; }
 #hm .sk-intro .in-flip { position: absolute; right: 12px; bottom: 12px; z-index: 6; width: 40px; height: 40px; padding: 0; display: grid; place-items: center; border: 1px solid rgba(244, 241, 232, .7); border-radius: 50%; background: rgba(14, 14, 13, .55); color: #F4F1E8; cursor: pointer; -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+#hm .sk-intro .in-flip::after { content: ''; position: absolute; inset: -5px; }
 #hm .sk-intro .in-flip svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 #hm .sk-intro .in-f .in-flip { position: sticky; align-self: flex-end; right: auto; bottom: 0; margin-top: 10px; flex: none; border-color: rgba(34, 34, 33, .5); background: rgba(227, 227, 222, .8); color: #222221; width: 34px; height: 34px; }
 @media (prefers-reduced-motion: reduce) { #hm .sk-intro .in-front, #hm .sk-intro .in-f { transition: opacity .2s; } #hm .sk-intro .in-prn .slot .paper { animation: none; transform: translateY(-40%); } }
