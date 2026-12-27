@@ -1307,8 +1307,11 @@
     d.innerHTML = '<div class="sn-disc"><h2>this card hasn\u2019t been made.</h2><div class="sn-card" aria-hidden="true"></div>' +
       '<p class="sn-tags"><span class="sn-t t1">' + cur + 'You can build it.</span><span class="sn-t t2">' + cur + 'Find the bluepaper card to increase the quality of your ideas.</span><span class="sn-t t3">' + cur + 'Do you want to create ' + esc(what) + '?</span></p>' +
       '<div class="sn-yn"><button type="button" data-a="1">Yes, start it</button><button type="button" data-a="0">No</button></div></div>';
-    var esc1 = function (e) { if (e.key === 'Escape') shut(); }, shut = function () { d.remove(); removeEventListener('keydown', esc1); };
-    d.addEventListener('click', function (e) { var b = e.target.closest('[data-a]'); if (!b && e.target.closest('.sn-disc')) return; shut(); if (b && b.dataset.a === '1') open('space', { mode: c.mode, t: c.t }); });
+    var then = null, out = 0, esc1 = function (e) { if (e.key === 'Escape') shut(); }, pop = function () { out = 1; shut(); removeEventListener('popstate', pop); if (then) setTimeout(then, 0); },
+      shut = function () { if (!d.isConnected) return; d.remove(); removeEventListener('keydown', esc1); if (!out) history.back(); };
+    /* the phone's own back puts it away, and stays on the page */
+    history.pushState({ hm: 'ask' }, ''); addEventListener('popstate', pop);
+    d.addEventListener('click', function (e) { var b = e.target.closest('[data-a]'); if (!b && e.target.closest('.sn-disc')) return; if (b && b.dataset.a === '1') then = function () { open('space', { mode: c.mode, t: c.t }); }; shut(); });
     addEventListener('keydown', esc1); document.body.appendChild(d); d.querySelector('[data-a="1"]').focus(); }
   /* a card opened is a print on its way: the printers are told to ask every few seconds for a while (one small call, at most every 90 s) */
   /* what opening a code from another phone last said: kept, so a redraw of HOME does not wipe it */
