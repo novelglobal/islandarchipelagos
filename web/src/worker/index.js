@@ -1894,7 +1894,8 @@ const NOTES_FEED = '7fcf9bfa47c316c0fca8a846dc2ea9a7d2325b599767ce0fa362b25f4ab7
 async function notesFeed(db, env, url) { const t = url.searchParams.get('t') || ''; if (!t || !((env.NOTES_FEED && t === env.NOTES_FEED) || await sha256(t) === NOTES_FEED)) return fail(404, 'not found');
   await noteTable(db); const { results } = await db.prepare('SELECT card, t, at FROM notes ORDER BY at DESC LIMIT 2000').all();
   const q = v => { const x = String(v == null ? '' : v).replace(/\r?\n/g, ' '); if (/^-?\d+(\.\d+)?$/.test(x)) return x; return /[",]/.test(x) || /^[=+\-@]/.test(x) ? '"' + (/^[=+\-@]/.test(x) ? "'" : '') + x.replace(/"/g, '""') + '"' : x; };
-  return new Response(['DATE,CARD,NOTE'].concat((results || []).map(n => [new Date(+n.at).toISOString().slice(0, 16).replace('T', ' '), n.card, n.t].map(q).join(','))).join('\n') + '\n', { headers: { 'content-type': 'text/csv; charset=utf-8', 'cache-control': 'private, no-store' } }); }
+  const PG = { conifers: 'PINETUM' }, two = t => { const i = String(t).lastIndexOf('\n— '); return i < 0 ? [t, ''] : [t.slice(0, i), t.slice(i + 3)]; };
+  return new Response(['DATE,PAGE,NOTE,WHERE'].concat((results || []).map(n => [new Date(+n.at).toISOString().slice(0, 16).replace('T', ' '), PG[n.card] || n.card.toUpperCase(), ...two(n.t)].map(q).join(','))).join('\n') + '\n', { headers: { 'content-type': 'text/csv; charset=utf-8', 'cache-control': 'private, no-store' } }); }
 /* ───────── KEEP: a card's own data and photographs, off the phone, in R2 under a key the phone made (26 letters and numbers; no name, no
    account, no list of keys). Only someone holding the key reads it back; a new phone given the key brings it all back ───────── */
 const KEEPS = { key: /^[a-z0-9]{26}$/, name: /^(conifers\.json|farm\.json|[pf]-[a-z0-9]{4,24}\.jpg)$/, json: 6 * 1024 * 1024, jpg: 3 * 1024 * 1024 };

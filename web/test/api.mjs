@@ -965,7 +965,7 @@ try {
   /* every card's notes as rows for the owner's spreadsheet, only with the feed's word */
   { await call('/api/notes', { method: 'POST', ip: '10.8.0.9', body: { card: 'conifers', t: 'Zoom jumps', w: 'ab12 · TERRAIN · -39.87840 175.96520' } });
     const f = await server.fetch(new URL('/api/notes.csv?t=feedwordfeedword', O)), ft = await f.text(), no = await server.fetch(new URL('/api/notes.csv?t=wrong', O)), none = await server.fetch(new URL('/api/notes.csv', O));
-    check('every card\'s notes as rows for the owner\'s spreadsheet, where it was and on which phone, only with the feed\'s word', f.status === 200 && ft.split('\n')[0] === 'DATE,CARD,NOTE' && /,conifers,Zoom jumps — ab12 · TERRAIN · -39\.87840 175\.96520/.test(ft) && no.status === 404 && none.status === 404, JSON.stringify({ s: f.status, ft: ft.slice(0, 300), no: no.status })); }
+    check('every card\'s notes as rows for the owner\'s spreadsheet, where it was and on which phone, only with the feed\'s word', f.status === 200 && ft.split('\n')[0] === 'DATE,PAGE,NOTE,WHERE' && /,PINETUM,Zoom jumps,ab12 · TERRAIN · -39\.87840 175\.96520\n/.test(ft) && no.status === 404 && none.status === 404, JSON.stringify({ s: f.status, ft: ft.slice(0, 300), no: no.status })); }
   /* notes on a list: kept with it, joined from every phone, read by a spreadsheet as rows, newest first */
   { const K = 'notestestnotestestnotestes', put = (d, ip) => call('/api/keep/' + K + '/conifers.json', { method: 'PUT', ip, raw: JSON.stringify({ v: 2, records: [], ...d }) });
     await put({ notes: [{ id: 'n1', t: 'Zoom jumps', at: 1000, ed: 1000, by: 'ab12', v: ['land', -39.8784, 175.9652] }] }, '10.9.1.1');
