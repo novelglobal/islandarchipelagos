@@ -123,7 +123,7 @@ body.edit #dock, body.edit #rec, body.edit #lg, body.edit #lk { display: none; }
 .in { width: 100%; height: 44px; padding: 0 14px; border: 1px solid var(--rule); border-radius: 12px; background: var(--field); font: 400 16px Pop, system-ui, sans-serif; } textarea.in { height: auto; min-height: 44px; padding: 10px 14px; resize: none; } .in::placeholder { font: var(--m); letter-spacing: .08em; color: var(--ink2); }
 .num { width: 124px; text-align: right; font: 600 17px Plex, ui-monospace, monospace; }
 .go { height: 46px; border-radius: 23px; background: var(--ink); color: var(--bg); font: 500 12px Plex, ui-monospace, monospace; letter-spacing: .1em; width: 100%; }
-a.go { display: grid; place-items: center; text-decoration: none; } .go { padding: 0 6px; } .go.w { background: none; color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); } .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .two:has(> :nth-child(3)) { grid-template-columns: repeat(3, 1fr); } .two:has(> :nth-child(3)) .go { letter-spacing: .04em; } .two > :only-child { grid-column: 1 / -1; }
+a.go { display: grid; place-items: center; text-decoration: none; } .go { padding: 0 6px; } .go.w { background: none; color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); } .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .two:has(> :nth-child(3)) { grid-template-columns: repeat(3, 1fr); } .two:has(> :nth-child(3)):not(:has(> .wd)) .go { letter-spacing: 0; height: auto; min-height: 46px; padding: 5px 4px; } .two > :only-child, .two > .wd { grid-column: 1 / -1; } .two:has(> .wd) { grid-template-columns: 1fr 1fr !important; } .go { line-height: 1.25; } .flt { gap: 6px; flex-wrap: nowrap; } .flt button { flex: 1 1 auto; justify-content: center; padding: 0 6px; letter-spacing: .02em; } .f.cl { color: var(--ink); font-weight: 600; }
 .sg { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 3px; border-radius: 20px; background: var(--tint); } .sg button { height: 36px; border-radius: 17px; font: var(--m); letter-spacing: .08em; color: var(--ink2); padding: 0 4px; } .sg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); } .sg.sc { min-height: 42px; grid-auto-columns: minmax(84px, 1fr); overflow-x: auto; scrollbar-width: none; }
 .pn .in { height: 44px; } .pn { display: grid; grid-template-columns: 84px 1fr; gap: 8px; } .pn label { height: 44px; border-radius: 12px; border: 1.5px dashed #8D9B8F; display: grid; place-items: center; font: var(--m); letter-spacing: .06em; color: var(--ink2); cursor: pointer; }
 input[type="search"]::-webkit-search-cancel-button { display: none; }
@@ -156,9 +156,9 @@ input[type="search"]::-webkit-search-cancel-button { display: none; }
 <div id="lk"><button id="lkb" class="gl" type="button" aria-expanded="false">LAND</button><div id="lkl" class="gl" hidden></div></div>
 <a id="pin" class="gl" href="/pinetum">PINETUM</a><button id="me" class="gl" type="button" aria-label="WHOLE"></button>
 <section id="lg" data-d="half" tabindex="-1" hidden><header class="hd" id="hd"></header><div id="bd"></div></section>
-<nav id="dock" class="gl"><div id="sw"><button type="button" data-s="day">DAY</button><button type="button" data-s="stock" hidden>STOCK</button><button type="button" data-s="book">BOOK</button></div></nav>
+<nav id="dock" class="gl"><div id="sw"><button type="button" data-s="day">TO DO</button><button type="button" data-s="stock">ANIMALS</button><button type="button" data-s="book">RECORDS</button></div></nav>
 <div id="yl" class="gl" hidden></div>
-<button id="rec" type="button">LOG</button>
+<button id="rec" type="button">ADD</button>
 <i id="cr" hidden></i>
 <div id="ed" class="gl" hidden><div><b id="edt"></b><em id="edm"></em></div><button type="button" id="edx">BACK</button><button type="button" id="edu" aria-label="Undo point">−</button><button type="button" id="eda" aria-label="Add point">+</button><button type="button" id="edk">DONE</button></div>
 <div id="un" hidden></div>

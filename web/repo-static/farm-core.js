@@ -61,7 +61,7 @@
     treat: { w: 'TREAT', g: 'STOCK', f: ['mob', 'n', 'prod', 'tag', 'meat', 'milk'], c: ['DRENCH', 'VACCINE', 'DIP', 'ANTIBIOTIC', 'ZINC', 'MINERAL', 'DOG DOSE', 'VARROA'] },
     weigh: { w: 'WEIGH', g: 'STOCK', f: ['mob', 'v:KG', 'v2:SCORE'], k: WARM },
     mate: { w: 'MATE', g: 'STOCK', f: ['mob'], c: ['MALES IN', 'MALES OUT', 'AI', 'ON HEAT'], k: WARM },
-    scan: { w: 'SCAN', g: 'STOCK', f: ['mob', 'v:PREGNANT', 'v2:DRY'], k: WARM },
+    scan: { w: 'SCAN', g: 'STOCK', f: ['mob', 'v:PREGNANT', 'v2:NOT PREGNANT'], k: WARM },
     mark: { w: 'TAIL', g: 'STOCK', f: ['mob', 'n'], d: 'set', c: ['TAILED', 'MARKED', 'DEHORNED', 'TAGGED'], k: ['sheep', 'beef', 'dairy', 'goats'] },
     shear: { w: 'SHEAR', g: 'STOCK', f: ['mob', 'v:BALES'], c: ['SHORN', 'CRUTCHED', 'DAGGED'], k: ['sheep', 'goats', 'alpacas'] },
     wean: { w: 'WEAN', g: 'STOCK', f: ['mob', 'to'], k: WARM },
@@ -82,6 +82,7 @@
     shed: { w: 'YARDS SHED', g: 'FIX', f: ['thing'], c: ['YARDS', 'SHED', 'MACHINE', 'POWER', 'TOOLS'], j: 2 },
     hazard: { w: 'HAZARD', g: 'FIX', f: [], c: ['HOLE', 'WIRE', 'POWER LINE', 'STEEP', 'BULL', 'SPRAY', 'FIRE', 'SHOOTING', 'WASPS'], j: 1, hot: ['POWER LINE', 'FIRE'] },
     shut: { w: 'SHUT UP', g: 'LAND', f: [], c: ['HAY', 'SILAGE', 'BALEAGE', 'CROP'] },
+    open: { w: 'OPEN', g: 'LAND', f: [] },
     grass: { w: 'GRASS', g: 'LAND', f: ['v:KG DM/HA', 'v2:CM'] },
     feed: { w: 'FEED OUT', g: 'LAND', f: ['mob', 'v:AMOUNT'], c: ['HAY', 'SILAGE', 'BALEAGE', 'NEW BREAK', 'GRAIN', 'MEAL', 'PALM KERNEL', 'SYRUP'] },
     spray: { w: 'SPRAY', g: 'LAND', f: ['prod', 'v:RATE/HA', 'v2:WIND KM/H', 'graze'], c: ['WEEDS', 'PEST', 'CROP', 'SPOT'] },
@@ -107,6 +108,14 @@
   /* whether something can happen to this kind of animal; one typed in is taken as warm-blooded */
   const fits = (k, kd) => !EV[k].k || EV[k].k.includes(kd) || !KINDS[kd] && EV[k].k.length >= WARM.length;
   const GROUPS = ['STOCK', 'FIX', 'LAND', 'DAY'];
+  /* what is read, where the word kept in the records is short for a farmer: the record never changes, only what is shown. TITLE is a kind of record,
+     CAUSE a reason that means something else under another kind, GW a group of them */
+  const PLAIN = { STOCK: 'ANIMALS', HEAD: 'ANIMALS', 'NEW MOB': 'ADD ANIMALS', 'ADD STOCK': 'ADD ANIMALS', 'MOVE HERE': 'MOVE ANIMALS HERE', GONE: 'NO LONGER HERE', 'DAYS IN': 'DAYS HERE', 'DAYS REST': 'DAYS RESTED', 'SHIFT EVERY': 'MOVE EVERY', ROTATION: 'PLANNED MOVES', THINGS: 'IN THIS PADDOCK', GROUND: 'GROUND COVER', 'CHANGE MAP': 'EDIT PADDOCK', PLOT: 'LAND PARCEL', PLOTS: 'LAND PARCELS', USE: 'USED FOR', GRAZED: 'GRAZING', COLOURS: 'MAP COLOURS', 'WATER SITE': 'WATER TEST PLACE', 'NEW SITE': 'ADD TEST PLACE', 'NOTHING DUE': 'NOTHING TO DO', 'TO GO': 'DISTANCE', HEIGHT: 'ALTITUDE', KEPT: 'SAVED', 'KEPT FOR NO SIGNAL': 'READY WITH NO SIGNAL', 'STOCK IN HERE': 'ANIMALS STILL HERE', 'WHICH MOB': 'WHICH ANIMALS', 'TAP THE PADDOCK': 'TAP A PADDOCK', START: 'GROUP ADDED', HOLD: 'NOT FOR MEAT', 'NO WORKS UNTIL': 'NOT FOR MEAT UNTIL', 'SOME TREATED UNTIL': 'SOME NOT FOR MEAT UNTIL', 'MEAT HOLD': 'NOT FOR MEAT', 'MILK HOLD': 'KEEP MILK OUT', 'KEEP STOCK OFF': 'KEEP ANIMALS OFF', 'NO STOCK UNTIL': 'KEEP ANIMALS OFF UNTIL', 'SU/HA': 'STOCK UNITS / HA', 'KG DM/HA': 'GRASS KG DM/HA', SIN: 'NITROGEN (SIN)', DRP: 'PHOSPHORUS (DRP)', 'OLSEN P': 'PHOSPHORUS (OLSEN P)', 'SOLIDS KG': 'MILK SOLIDS KG', CAST: 'CAST (ON BACK)', SCOUR: 'SCOURS', ECZEMA: 'FACIAL ECZEMA', WORKS: 'MEAT WORKS', FEC: 'WORM EGG COUNT', SPORES: 'SPORE COUNT', AI: 'INSEMINATED', SLIP: 'LANDSLIP', 'NEW BREAK': 'NEW FEED STRIP', SUPER: 'SUPERPHOSPHATE', 'SUPER ON': 'HONEY BOX ON', AFB: 'FOULBROOD (AFB)' },
+    TITLE = { loose: 'ESCAPED', stray: 'STRAY (NOT OURS)', treat: 'TREATMENT', mate: 'MATING', scan: 'PREGNANCY SCAN', mark: 'TAILING', shear: 'SHEARING', wean: 'WEANING', test: 'HEALTH TEST', milk: 'MILKING', on: 'CAME TO FARM', off: 'LEFT FARM', split: 'SPLIT GROUP', join: 'JOIN GROUPS', water: 'WATER PROBLEM', fence: 'FENCE PROBLEM', gate: 'GATE PROBLEM', track: 'TRACK PROBLEM', drain: 'DRAIN PROBLEM', shed: 'YARDS OR SHED', shut: 'CLOSE PADDOCK', open: 'REOPEN PADDOCK', grass: 'GRASS MEASURED', fert: 'FERTILISER', sow: 'SOWING', plant: 'PLANTING', prune: 'PRUNE OR THIN', soil: 'SOIL TEST', seen: 'SEEN ON A TREE', check: 'CHECK ANIMALS' },
+    CAUSE = { 'sick:DOWN': 'CANNOT GET UP', 'on:ARRIVED': 'NEW TO FARM', 'on:GRAZING': 'HERE TO GRAZE', 'off:GRAZING': 'AWAY TO GRAZE' }, GW = { STOCK: 'ANIMALS', FIX: 'REPAIRS', LAND: 'LAND', DAY: 'OTHER' };
+  const title = k => TITLE[k] || (EV[k] || {}).w || k, cause = (k, c) => CAUSE[k + ':' + c] || c;
+  /* a record or a job in one line: what is wrong is said once, and a paddock closed is not one still to be */
+  const line = (k, c, todo) => k === 'start' ? ['START'] : !todo && k === 'shut' ? ['PADDOCK CLOSED'].concat(c || []) : !todo && k === 'open' ? ['PADDOCK REOPENED'] : k === 'water' && c === 'NO WATER' ? [c] : c && /^(water|fence|gate|track|drain)$/.test(k) ? [EV[k].w, cause(k, c)] : [title(k)].concat(c ? cause(k, c) : []);
   /* the year on lower North Island hill and river land: [kind ('' any), event, cause, months]. A nudge, never a rule */
   const YEAR = [
     ['sheep', 'mate', 'MALES IN', [3, 4]], ['sheep', 'scan', '', [6, 7]], ['sheep', 'treat', 'VACCINE', [7, 8]], ['sheep', 'check', 'LAMBING', [8, 9, 10]], ['sheep', 'mark', 'TAILED', [9, 10]], ['sheep', 'wean', '', [11, 12, 1]], ['sheep', 'shear', 'SHORN', [12, 1]], ['sheep', 'shear', 'CRUTCHED', [2, 3, 7]], ['sheep', 'test', 'FEC', [12, 1, 2, 3, 4, 5]], ['sheep', 'treat', 'DIP', [11, 12, 1, 2, 3, 4]], ['sheep', 'test', 'SPORES', [1, 2, 3, 4, 5]],
@@ -199,6 +208,7 @@
   const area = P => { let a = 0; for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length]; a += p[0] * q[1] - q[0] * p[1]; } return a / 2; };
   const inside = (P, x, y) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
   const segD = (a, b, x, y) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy, t = l ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / l)) : 0; return [Math.hypot(a[0] + t * dx - x, a[1] + t * dy - y), t, a[0] + t * dx, a[1] + t * dy]; };
+  const keepIn = (P, x, y) => { if (inside(P, x, y)) return [x, y]; let b = [1e9]; for (let i = 0; i < P.length; i++) { const q = segD(P[i], P[(i + 1) % P.length], x, y); if (q[0] < b[0]) b = q; } return [b[2], b[3]]; };
   const edgeD = (P, x, y) => { let b = 1e9; for (let i = 0; i < P.length; i++) b = Math.min(b, segD(P[i], P[(i + 1) % P.length], x, y)[0]); return b; };
   /* the middle a name sits on: well inside, however odd the shape */
   function middle(P) { const xs = P.map(p => p[0]), ys = P.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys); let st = Math.max(x1 - x0, y1 - y0) / 14, b = [P[0][0], P[0][1], -1]; const tryAt = (x, y) => { if (!inside(P, x, y)) return; const d = edgeD(P, x, y); if (d > b[2]) b = [x, y, d]; };
@@ -224,10 +234,12 @@
 
   /* ───────── a shape painted with a finger: strokes laid on squares, then walked round into outlines ─────────
      strokes: [{ w: metres wide, rub, P: [[x, y]…] }], over a shape already there if any. Back: the outlines, biggest first */
-  function painted(strokes, base) { const A = strokes.flatMap(s => s.P.map(p => [p[0] - s.w, p[1] - s.w, p[0] + s.w, p[1] + s.w])).concat((base || []).map(p => [p[0] - 2, p[1] - 2, p[0] + 2, p[1] + 2])); if (!A.length) return [];
+  function painted(strokes, base, only) { const A = strokes.flatMap(s => s.P.map(p => [p[0] - s.w, p[1] - s.w, p[0] + s.w, p[1] + s.w])).concat((base || []).map(p => [p[0] - 2, p[1] - 2, p[0] + 2, p[1] + 2])); if (!A.length) return [];
     const x0 = Math.min(...A.map(a => a[0])), y0 = Math.min(...A.map(a => a[1])), x1 = Math.max(...A.map(a => a[2])), y1 = Math.max(...A.map(a => a[3])), c = Math.max(0.2, Math.max(x1 - x0, y1 - y0) / 700, Math.min(...strokes.map(s => s.w), 1e9) / 14), w = Math.ceil((x1 - x0) / c) + 3, h = Math.ceil((y1 - y0) / c) + 3, M = new Uint8Array(w * h), X = i => x0 + (i - 1) * c;
     if (base && base.length > 2) for (let j = 0; j < h; j++) { const y = y0 + (j - 1) * c, cut = []; for (let i = 0, k = base.length - 1; i < base.length; k = i++) { const a = base[i], b = base[k]; if ((a[1] > y) !== (b[1] > y)) cut.push((b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]); } cut.sort((a, b) => a - b); for (let i = 0; i + 1 < cut.length; i += 2) for (let q = Math.max(0, Math.ceil((cut[i] - x0) / c) + 1); q < w && X(q) < cut[i + 1]; q++) M[j * w + q] = 1; }
     for (const s of strokes) { const r = s.w / 2; for (let k = 0; k < s.P.length; k++) { const a = s.P[Math.max(0, k - 1)], b = s.P[k]; for (let j = Math.max(1, Math.floor((Math.min(a[1], b[1]) - r - y0) / c)); j < h - 1 && y0 + (j - 1) * c <= Math.max(a[1], b[1]) + r; j++) for (let i = Math.max(1, Math.floor((Math.min(a[0], b[0]) - r - x0) / c)); i < w - 1 && X(i) <= Math.max(a[0], b[0]) + r; i++) if (segD(a, b, X(i), y0 + (j - 1) * c)[0] <= r) M[j * w + i] = s.rub ? 0 : 1; } }
+    /* put in one paddock: nothing of it is past that paddock's fence */
+    if (only) for (let j = 0; j < h; j++) { const y = y0 + (j - 1) * c, cut = []; for (let i = 0, k = only.length - 1; i < only.length; k = i++) { const a = only[i], b = only[k]; if ((a[1] > y) !== (b[1] > y)) cut.push((b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]); } cut.sort((a, b) => a - b); for (let q = 0, n = 0; q < w; q++) { while (n < cut.length && cut[n] <= X(q)) n++; if (!(n & 1)) M[j * w + q] = 0; } }
     /* the edge of each piece, walked with the paint on the right; what is inside a piece is part of it */
     const on = (i, j) => i >= 0 && j >= 0 && i < w && j < h && M[j * w + i], E = new Map(), put = (a, b) => { const k = a[0] + ',' + a[1]; (E.get(k) || E.set(k, []).get(k)).push(b); };
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (M[j * w + i]) { if (!on(i, j - 1)) put([i, j], [i + 1, j]); if (!on(i + 1, j)) put([i + 1, j], [i + 1, j + 1]); if (!on(i, j + 1)) put([i + 1, j + 1], [i, j + 1]); if (!on(i - 1, j)) put([i, j + 1], [i, j]); }
@@ -243,6 +255,6 @@
     const E = un(a.e, b.e); for (const id in E) { const x = (a.e || {})[id], y = (b.e || {})[id]; if (!x || !y) continue; const d = (+y.doneT || 0) > (+x.doneT || 0) ? y : x; if (+d.doneT && (E[id].doneT !== d.doneT)) E[id] = { ...E[id], done: d.done || 0, dby: d.dby, doneT: d.doneT }; }
     const nm = (+(b.set || {}).ed || 0) > (+(a.set || {}).ed || 0) ? b.set : a.set; return { v: 1, set: nm || {}, o: un(a.o, b.o), e: E }; }
 
-  const api = { DAY, KINDS, BREEDS, CROPS, CROPC, GROUND, groundC, grounds, groundSet, kind, coat, crop, fits, route, EV, GROUPS, YEAR, causes, live, midnight, daysBetween, suOf, fold, urgency, jobs, ahead, holder, order, nextPads, season, area, inside, segD, edgeD, middle, split, join, merge, WATER, band, painted, simple, TREES };
+  const api = { DAY, KINDS, BREEDS, CROPS, CROPC, GROUND, groundC, grounds, groundSet, kind, coat, crop, fits, route, EV, GROUPS, PLAIN, TITLE, CAUSE, GW, title, cause, line, YEAR, causes, live, midnight, daysBetween, suOf, fold, urgency, jobs, ahead, holder, order, nextPads, season, area, inside, keepIn, segD, edgeD, middle, split, join, merge, WATER, band, painted, simple, TREES };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.FARM = api;
 })(typeof window !== 'undefined' ? window : globalThis);
