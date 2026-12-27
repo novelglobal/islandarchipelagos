@@ -665,7 +665,7 @@ const ON = 'on', ONE = 'one', TEXT = 'text', HIDE = 1;
 const SET = {
   /* ACCESS → SHOWING */ madeShow: [ON, false], sendLive: [ON, false], sandbox: [ON, true], exampleShow: [ON, true], exampleEdit: [ON, false],
   /* ACCESS → OPENING */ allOpen: [ON, true], freePrint: [ON, true], passOn: [ON, true], codeLen: [ONE, [3, 6]], ghostPrint: [ONE, ['approve', 'straight', 'off']],
-    openJoin: [ON, true], ghostOn: [ON, true], meshOn: [ON, false], coniferPrint: [ON, false], pinetumDays: [TEXT, 8000, HIDE], looks: [TEXT, 60000, HIDE], access: [ONE, ['open', 'pop']], codeNotes: [TEXT, 3000],
+    openJoin: [ON, true], ghostOn: [ON, true], meshOn: [ON, false], coniferPrint: [ON, false], editPass: [TEXT, 60, HIDE], pinetumDays: [TEXT, 8000, HIDE], looks: [TEXT, 60000, HIDE], access: [ONE, ['open', 'pop']], codeNotes: [TEXT, 3000],
   /* ISLANDS */ builds: [TEXT, 4000, HIDE], touchOn: [ON, false], touchPass: [ONE, ['', 'show', 'type']], welcome: [TEXT, 3000],
     popOn: [ON, false], popKey: [TEXT, 40, HIDE], pops: [TEXT, 600000, HIDE], isles: [TEXT, 400000, HIDE],
   /* PRINT */ printq: [TEXT, 800], styles: [TEXT, 100000], printGap: [ONE, [0, 30, 60, 120, 300, 600]],
@@ -1369,7 +1369,13 @@ async function adminAuth(db, env, req) {
   if (await same(bearer(req), env.ADMIN_KEY)) return null;
   await guessNote(db, env, req, 'admin', bearer(req)); return fail(401, 'password');
 }
+/* the password people type to change the farm and the pinetum: set on the approval page, it opens those two and nothing else. 2: the approval page's
+   own key; 1: that password, in any case, with or without its accents; 0: neither */
+const plainPass = v => String(v || '').normalize('NFD').replace(/[^\x20-\x7e]/g, '').trim().toLowerCase();
+async function editAuth(db, env, req) { const b = bearer(req); if (!b || await guessShut(db, env, req, 'admin')) return 0; if (env.ADMIN_KEY && await same(b, env.ADMIN_KEY)) return 2;
+  const p = plainPass((await settingsOf(db)).editPass); if (p.length > 3 && await same(plainPass(b), p)) return 1; await guessNote(db, env, req, 'admin', b); return 0; }
 async function admin(db, env, req, parts, ctx) {
+  if (parts[0] === 'changes' && parts[1] && !parts[2] || parts[0] === 'farm' && !parts[1] && req.method === 'POST') { const lv = await editAuth(db, env, req); if (!lv) return fail(401, 'password'); return parts[0] === 'farm' ? farmAdmin(env, req, lv) : chgApi(env, req, parts[1], lv); }
   const no = await adminAuth(db, env, req); if (no) return no;
   const [what, id] = parts;
   if (what === 'manual') return manualApi(env, req, parts.slice(1));
@@ -1383,8 +1389,7 @@ async function admin(db, env, req, parts, ctx) {
   if (what === 'links' && !id && req.method === 'GET') { await linkTable(db); const { results } = await db.prepare('SELECT who, k, v, at FROM links ORDER BY at DESC LIMIT 500').all(); return json({ links: results }); }
   if (what === 'slips' && !id && req.method === 'GET') { const s = await settingsOf(db); return json({ ok: true, days: daysOf(s.pinetumDays, true), looks: looksOf(s.looks) }); }
   if (what === 'pinetum' && !id) return pinetumAdmin(env, req);
-  if (what === 'farm' && !id) return farmAdmin(env, req);
-  if (what === 'changes' && id && !parts[2]) return chgApi(env, req, id);
+  if (what === 'farm' && !id) return farmAdmin(env, req, 2);
   if (what === 'notes' && !id && req.method === 'GET') { await noteTable(db); const { results } = await db.prepare('SELECT id, card, t, at FROM notes ORDER BY at DESC LIMIT 500').all(); return json({ notes: results }); }
   if (what === 'notes' && id && req.method === 'DELETE') { await noteTable(db); await db.prepare('DELETE FROM notes WHERE id = ?').bind(id).run(); return json({ ok: true }); }
   if (what === 'links' && id && parts[2] && req.method === 'DELETE') { await linkTable(db); await db.prepare('DELETE FROM links WHERE who = ? AND k = ?').bind(id, parts[2]).run(); return json({ ok: true }); }
@@ -2017,12 +2022,12 @@ async function pinetumApi(db, env, req, name) { const m = req.method; if (!env.M
   if (!name && m === 'PUT') { if (await tooMany(db, env, req, 'pinetum', 600, 10 * 60e3)) return fail(429, 'slow down');
     const b = await req.text(); if (!b || b.length > PIN.json) return fail(400, 'size'); let n; try { n = JSON.parse(b); } catch (e) { return fail(400, 'json'); } if (!n || !Array.isArray(n.records)) return fail(400, 'json');
     const me = typeof n.me === 'string' && /^[a-z0-9]{4}$/.test(n.me) ? n.me : '';
-    const kh = typeof n.key === 'string' && /^[a-z0-9]{20,40}$/.test(n.key) ? (await sha256('pin|' + n.key)).slice(0, 24) : '', purse = await pinPurse(db, env, req), used = { d: 0, i: 0, x: 0 }, t = now(), adm = !!bearer(req) && !(await adminAuth(db, env, req));
+    const kh = typeof n.key === 'string' && /^[a-z0-9]{20,40}$/.test(n.key) ? (await sha256('pin|' + n.key)).slice(0, 24) : '', purse = await pinPurse(db, env, req), used = { d: 0, i: 0, x: 0 }, t = now(), adm = !!bearer(req) && (await editAuth(db, env, req)) > 0;
     const w = await pinWrite(env, (j, tight) => pinLay(j, n, { me, kh, t, left: purse.left, used, adm }, tight), purse.left.g);
     if (w === 'size' || w === 'busy') return fail(w === 'size' ? 400 : 409, w); await purse.spend({ g: w.grew, d: used.d, i: used.i });
     await chgNote(env, 'pinetum', '', w.was, w.j, me, adm);
     try { if (used.x) await pinBefore(env, w.was, new Date().toISOString().replace(/T(..).*/, '-$10000')); await pinSnap(env, w.j, new Date().toISOString().slice(0, 7)); } catch (e) { /* the next one keeps it */ }
-    return new Response(JSON.stringify(pinOpen(w.j)), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store', etag: w.etag } }); }
+    return new Response(JSON.stringify(pinOpen(w.j)), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store', etag: w.etag, ...(bearer(req) ? { 'x-edit': adm ? '1' : '0' } : {}) } }); }
   if (name === 'snaps' && m === 'GET') return json({ snaps: await pinSnaps(env) });
   /* every open tree as rows, for a spreadsheet that reads it by itself (=IMPORTDATA): the pinetum's live master list, newest seen first */
   if (name === 'trees.csv' && m === 'GET') { const { j } = await pinRead(env), o = pinOpen(j), q = v => { const x = String(v == null ? '' : v).replace(/\r?\n/g, ' '); if (/^-?\d+(\.\d+)?$/.test(x)) return x; return /[",]/.test(x) || /^[=+\-@]/.test(x) ? '"' + (/^[=+\-@]/.test(x) ? "'" : '') + x.replace(/"/g, '""') + '"' : x; }, d = t => t ? new Date(+t).toISOString().slice(0, 10) : '';
@@ -2057,9 +2062,9 @@ function farmOpen(S, hide, an) { const o = {}; for (const [id, v] of Object.entr
 const farmWhich = async env => { const o = await env.MEDIA.get(PRE + 'farm/which.json'); let j = null; try { j = o ? await o.json() : null; } catch (e) { j = null; } return j && KEEPS.key.test(j.key || '') ? { key: j.key, hide: j.hide || {}, an: j.an ? 1 : 0 } : null; };
 const farmPub = (env, S, w) => r2Put(env, 'farm/open.json', JSON.stringify(farmOpen(S, w.hide, w.an)), 'application/json');
 async function farmApi(env, req) { if (req.method !== 'GET') return fail(405, 'method'); if (!env.MEDIA) return fail(503, 'no store'); const o = await r2Get(env, 'farm/open.json'), h = { 'content-type': 'application/json', 'cache-control': 'no-store', ...(o ? { etag: o.httpEtag } : {}) }; if (o && req.headers.get('if-none-match') === o.httpEtag) return new Response(null, { status: 304, headers: h }); return new Response(o ? o.body : '{"v":1,"nm":"","o":{}}', { headers: h }); }
-async function farmAdmin(env, req) { if (!env.MEDIA) return fail(503, 'no store'); const w = await farmWhich(env); if (req.method === 'GET') { const o = await r2Get(env, 'farm/open.json'); return json({ key: w ? w.key.slice(0, 5) : '', an: w ? w.an : 0, hide: w ? w.hide : {}, open: o ? await o.json() : null }); }
+async function farmAdmin(env, req, lv) { if (!env.MEDIA) return fail(503, 'no store'); const w = await farmWhich(env); if (req.method === 'GET') { const o = await r2Get(env, 'farm/open.json'); return json({ key: w ? w.key.slice(0, 5) : '', an: w ? w.an : 0, hide: w ? w.hide : {}, open: o ? await o.json() : null }); }
   /* in with the approval page's key: the farm itself, to open and change like any phone on it */
-  const b = await body(req); let n = w; if (b && b.enter) return json({ key: w ? w.key : '', an: w ? w.an : 0 }); if (b && b.key === '') { for (const k of ['farm/which.json', 'farm/open.json']) await env.MEDIA.delete(PRE + k); return json({ ok: true }); } if (b && typeof b.key === 'string') { if (!KEEPS.key.test(b.key)) return fail(400, 'key'); n = { key: b.key, ...(w && w.key === b.key ? { hide: w.hide, an: w.an } : { hide: {}, an: 0 }) }; } else if (b && b.an != null && w) n = { ...w, an: b.an ? 1 : 0 }; else if (b && typeof b.hide === 'string' && w) { n = { ...w, hide: { ...w.hide } }; if (b.on) n.hide[b.hide.slice(0, 60)] = 1; else delete n.hide[b.hide]; } else return fail(400, 'farm');
+  const b = await body(req); let n = w; if (b && b.enter) return json({ key: w ? w.key : '', an: w ? w.an : 0, full: lv > 1 ? 1 : 0 }); /* what everyone sees is the owner's to say */ if (lv < 2) return fail(403, 'key'); if (b && b.key === '') { for (const k of ['farm/which.json', 'farm/open.json']) await env.MEDIA.delete(PRE + k); return json({ ok: true }); } if (b && typeof b.key === 'string') { if (!KEEPS.key.test(b.key)) return fail(400, 'key'); n = { key: b.key, ...(w && w.key === b.key ? { hide: w.hide, an: w.an } : { hide: {}, an: 0 }) }; } else if (b && b.an != null && w) n = { ...w, an: b.an ? 1 : 0 }; else if (b && typeof b.hide === 'string' && w) { n = { ...w, hide: { ...w.hide } }; if (b.on) n.hide[b.hide.slice(0, 60)] = 1; else delete n.hide[b.hide]; } else return fail(400, 'farm');
   await r2Put(env, 'farm/which.json', JSON.stringify(n), 'application/json'); const f = await env.MEDIA.get(`${PRE}keep/${n.key}/farm.json`); let S = {}; try { S = f ? await f.json() : {}; } catch (e) { S = {}; } await farmPub(env, S, n); return json({ ok: true }); }
 const farmMerge = (a, b) => FARM.merge(a, b);
 /* ───────── CHANGES: every change kept on the farm or the pinetum, by what it was and what it became, so the approval page's key can take any one
@@ -2100,9 +2105,9 @@ function chgLay(p, j, c, un, L, box) { const t = now(), farm = p === 'farm', M =
   if (off) { gone[c.id] = v.ed; delete bk[c.id]; return { ...j, gone, back: bk, [c.s]: j[c.s].filter(x => x.id !== c.id) }; }
   if (cur && c.F && Array.isArray(cur.hx)) v.hx = hxU([{ at: v.ed, by: '', f: Object.fromEntries(Object.keys(c.F).filter(f => !/^(ph|ob)$/.test(f)).map(f => [f, cur[f] == null ? null : cur[f]])) }], cur.hx);
   return { ...j, gone, back: bk, [c.s]: cur ? j[c.s].map(x => x.id === c.id ? v : x) : j[c.s].concat(v) }; }
-async function chgApi(env, req, p) { if (!env.MEDIA) return fail(503, 'no store'); if (p !== 'farm' && p !== 'pinetum') return fail(404, 'not found'); const w = p === 'farm' ? await farmWhich(env) : null; if (p === 'farm' && !w) return req.method === 'GET' ? json({ L: [], names: {} }) : fail(404, 'farm'); const k = chgKey(p, w && w.key);
+async function chgApi(env, req, p, lv) { if (!env.MEDIA) return fail(503, 'no store'); if (p !== 'farm' && p !== 'pinetum') return fail(404, 'not found'); const w = p === 'farm' ? await farmWhich(env) : null; if (p === 'farm' && !w) return req.method === 'GET' ? json({ L: [], names: {}, full: lv > 1 ? 1 : 0 }) : fail(404, 'farm'); const k = chgKey(p, w && w.key);
   if (req.method === 'GET') { const { L } = await chgRead(env, k), cut = v => typeof v === 'string' ? v.slice(0, 60) : typeof v === 'number' || typeof v === 'boolean' ? v : v == null ? null : 0, f = w && await env.MEDIA.get(`${PRE}keep/${w.key}/farm.json`), j = f ? await f.json().catch(() => ({})) : p === 'pinetum' ? (await pinRead(env)).j : {}, M = chgMaps(p, j), ob = (s, id) => (M[s] || {})[id] || {};
-    return json({ names: w ? Object.fromEntries(Object.values(j.o || {}).filter(o => o && o.k === 'who' && o.nm).map(o => [o.id.slice(4), o.nm])) : {}, L: L.slice(-200).reverse().map(c => { const o = { ...(c.nw || c.rm || {}), ...ob(c.s, c.id) }; return { n: c.n, t: c.t, by: c.by, adm: c.adm, un: c.un ? 1 : 0, s: c.s, id: c.id, k: cut(o.k), nm: cut(o.nm || o.n && typeof o.n === 'string' && o.n || o.l || o.w || ''), c: cut(o.c), no: cut(o.no), cls: cut(o.cls), pad: cut(o.pad), mob: cut(o.mob), ...(c.many ? { many: c.many.length } : c.nw ? { nw: 1 } : c.rm ? { rm: 1 } : { F: Object.fromEntries(Object.entries(c.F).map(([q, v]) => [q, v.map(cut)])) }) }; }) }); }
+    return json({ full: lv > 1 ? 1 : 0, names: w ? Object.fromEntries(Object.values(j.o || {}).filter(o => o && o.k === 'who' && o.nm).map(o => [o.id.slice(4), o.nm])) : {}, L: L.slice(-200).reverse().map(c => { const o = { ...(c.nw || c.rm || {}), ...ob(c.s, c.id) }; return { n: c.n, t: c.t, by: c.by, adm: c.adm, un: c.un ? 1 : 0, s: c.s, id: c.id, k: cut(o.k), nm: cut(o.nm || o.n && typeof o.n === 'string' && o.n || o.l || o.w || ''), c: cut(o.c), no: cut(o.no), cls: cut(o.cls), pad: cut(o.pad), mob: cut(o.mob), ...(c.many ? { many: c.many.length } : c.nw ? { nw: 1 } : c.rm ? { rm: 1 } : { F: Object.fromEntries(Object.entries(c.F).map(([q, v]) => [q, v.map(cut)])) }) }; }) }); }
   if (req.method !== 'POST') return fail(405, 'method'); const b = await body(req), un = !!b.un, all = (await chgRead(env, k)).L, one = all.find(c => c.n === b.n); let box = {}; if (!one) return fail(404, 'change'); if (!!one.un === un) return json({ ok: true });
   if (p === 'pinetum') { const r = await pinWrite(env, j => { box = {}; const n = chgLay(p, j, one, un, all, box); if (!n) box.none = 1; return n === j ? null : n; }); if (typeof r === 'string') return fail(409, r); if (box.none) return fail(409, 'gone'); }
   else { let ok = 0; for (let i = 0; i < 6 && !ok; i++) { const nm = `${PRE}keep/${w.key}/farm.json`, o = await env.MEDIA.get(nm); if (!o) return fail(404, 'farm'); let j; try { j = await o.json(); } catch (e) { return fail(409, 'gone'); } box = {}; const n = chgLay(p, j, one, un, all, box); if (!n) return fail(409, 'gone'); if (n === j) break; ok = await env.MEDIA.put(nm, JSON.stringify(n), { httpMetadata: { contentType: 'application/json' }, onlyIf: { etagMatches: o.etag } }); if (ok) await farmPub(env, n, w); } if (!ok && box.moved) return fail(409, 'busy'); }

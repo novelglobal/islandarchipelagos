@@ -257,6 +257,9 @@
   "EDIT"
  ],
  "CONIFER LIST": [
+  "PASSWORD",
+  "WRONG PASSWORD",
+  "ON",
   "BACK TO GATE",
   "FROM",
   "CHANGED SINCE",
@@ -485,6 +488,8 @@
   "NOT SENT"
  ],
  "FARM": [
+  "PASSWORD",
+  "WRONG PASSWORD",
   "FROM",
   "NOT KNOWN",
   "RISES",
