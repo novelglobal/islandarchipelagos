@@ -54,5 +54,22 @@
   /* a yard's hurdle, a bay's ramp: about its middle */
   const YD = { yard: 'M-8 5V-5M8 5V-5M-8 -3.6H8M-8 0H8M-8 3.6H8', ramp: 'M-9 5H9V-5L-9 5M9 -5V-9M-1 .6V-4M-1 -4L9 -9' };
   function thing(g, x, y, k, bay) { g.save(); g.translate(x, y); g.scale(k, k); g.lineCap = g.lineJoin = 'round'; const p = path(bay ? YD.ramp : YD.yard); g.strokeStyle = 'rgba(246,247,242,.95)'; g.lineWidth = 5; g.stroke(p); g.strokeStyle = INK; g.lineWidth = 1.7; g.stroke(p); g.restore(); }
-  root.MARKS = { ground, beast, svg, plant, plantS, rows, thing, S };
+  /* the marks things on the map are known by, each drawn about its middle, in px. Round: a job. Its animal: a mob. A square: something kept there (a
+     photograph, a note, a named spot). A bar: a gate. Dark on its own pale edge, so it is read on grass, bush and scree alike */
+  const PAPER = '#F6F7F2', PLX = '600 11px Plex, ui-monospace, monospace', RR = (g, x, y, w, h, r) => { g.beginPath(); if (g.roundRect) g.roundRect(x - w / 2, y - h / 2, w, h, r); else g.rect(x - w / 2, y - h / 2, w, h); }, fil = (g, c) => { g.fillStyle = c; g.fill(); }, lin = (g, c, w) => { g.strokeStyle = c; g.lineWidth = w; g.stroke(); };
+  const num = (g, t, x, y, c) => { g.font = PLX; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = c; g.fillText(t, x, y + 0.5); };
+  const at = {
+    say(g, t, x, y, al, f, c) { g.font = f; g.textAlign = al; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.strokeStyle = 'rgba(246,247,242,.95)'; g.lineWidth = 3; g.strokeText(t, x, y); g.fillStyle = c || INK; g.fillText(t, x, y); },
+    beast(g, x, y, h, mk) { g.save(); g.shadowColor = PAPER; g.shadowBlur = 3 * ((g.getTransform ? g.getTransform().a : 1) || 1); beast(g, x, y + h / 2, h, mk); beast(g, x, y + h / 2, h, mk); g.restore(); beast(g, x, y + h / 2, h, mk); },
+    pill(g, x, y, w, t, mk) { RR(g, x, y, w - 1.2, 18.8, 9.4); fil(g, PAPER); lin(g, INK, 1.2); if (mk) beast(g, x - w / 2 + 17, y + 6, 12, mk); g.font = PLX; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = INK; g.fillText(t, x - w / 2 + (mk ? 28 : 8), y + 0.5); },
+    job(g, x, y, w, t, dark) { if (t === '') { g.beginPath(); g.arc(x, y, w / 2, 0, 7); fil(g, dark ? PAPER : INK); g.beginPath(); g.arc(x, y, dark ? 3.5 : 3, 0, 7); fil(g, dark ? INK : PAPER); return; } RR(g, x, y, w, 18, 9); fil(g, PAPER); RR(g, x, y, w - 3, 15, 7.5); fil(g, dark ? INK : PAPER); if (!dark) { RR(g, x, y, w - 4.5, 13.5, 6.8); lin(g, INK, 1.5); } num(g, t, x, y, dark ? PAPER : INK); },
+    sq(g, x, y, open) { RR(g, x, y, open ? 10 : 9, open ? 10 : 9, 3); fil(g, PAPER); RR(g, x, y, open ? 7 : 6, open ? 7 : 6, 2); fil(g, INK); if (open) { RR(g, x, y, 3, 3, 1); fil(g, PAPER); } },
+    count(g, x, y, w, t) { RR(g, x, y, w, 18, 6); fil(g, PAPER); RR(g, x, y, w - 3, 15, 4.5); fil(g, INK); num(g, t, x, y, PAPER); },
+    /* 32 wide; 37 high with its point on the place, the picture's own middle 2.5 above */
+    pic(g, x, y, im, t, tip) { const c = y - (tip ? 2.5 : 0), pt = () => { g.beginPath(); g.moveTo(x - 4.5, c + 15.5); g.lineTo(x, c + 21); g.lineTo(x + 4.5, c + 15.5); }; g.save(); g.shadowColor = 'rgba(20,33,26,.35)'; g.shadowBlur = 5; g.shadowOffsetY = 2; RR(g, x, c, 32, 32, 7); fil(g, PAPER); g.restore(); RR(g, x, c, 32, 32, 7); lin(g, 'rgba(20,33,26,.55)', 1); if (tip) { pt(); fil(g, PAPER); } g.save(); RR(g, x, c, 28, 28, 5); fil(g, '#D3DCCF'); if (im) { g.clip(); g.drawImage(im, x - 14, c - 14, 28, 28); } g.restore(); if (t) { const w = Math.max(15, t.length * 6.6 + 7), u = x + 20 - w / 2; RR(g, u, c - 13, w + 3, 18, 9); fil(g, PAPER); RR(g, u, c - 13, w, 15, 7.5); fil(g, INK); num(g, t, u, c - 13, PAPER); } },
+    ring(g, x, y, w, h) { RR(g, x, y, w + 9, h + 9, Math.min(w, h) / 2 + 4); lin(g, PAPER, 4.5); lin(g, INK, 2); },
+    /* back to the place a mark had to step off */
+    lead(g, x, y, u, v) { g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y); g.lineTo(u, v); lin(g, PAPER, 3); lin(g, INK, 1.2); g.beginPath(); g.arc(u, v, 1.8, 0, 7); fil(g, INK); }
+  };
+  root.MARKS = { ground, beast, svg, plant, plantS, rows, thing, S, at };
 })(window);

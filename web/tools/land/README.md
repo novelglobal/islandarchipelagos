@@ -14,5 +14,6 @@ Ground of `/farm` and `/pinetum`, from open surveys (LINZ, CC BY 4.0). Python: r
 | `python plate.py` | `pinetum-art.webp` |
 
 - One square again: delete its `tmp/bX_Y.npy`, run `ground.py all`, then `tiles.py --put`.
+- `farm-t/3-9-0.webp` was missing (one blurred square). It is made from `2-4-0.webp`, doubled and eased to its neighbours; after `tiles.py --put`, see that it is still there and counted in `has`.
 - `masks.npz`: river bed, running water, farm, roofs, river line; 1 m grid of the farm frame.
 - Paddocks, fences, gates, troughs, ponds, buildings: `farm-map.json`, drawn by eye from the photographs.

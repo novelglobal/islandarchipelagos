@@ -148,6 +148,26 @@ input[type="search"]::-webkit-search-cancel-button { display: none; }
 @media (min-width: 900px) and (hover: hover) { #lg, #lg[data-d] { left: 16px; right: auto; width: 372px; top: calc(var(--top) + 48px); bottom: auto; height: auto; max-height: calc(100dvh - var(--top) - var(--dk-b) - var(--dk-h) - 116px); } .hd { cursor: default; } .hd::before { content: none; } .hd { padding-top: 14px; } #dock { left: 16px; right: auto; width: 372px; } #rec { left: 396px; right: auto; } #yl { left: 16px; right: auto; width: 476px; } #ed { left: 50%; right: auto; width: 480px; margin-left: -240px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 #sb { position: fixed; pointer-events: none; color: #14211A; font: 500 10px/12px Plex, ui-monospace, monospace; } #sb[hidden] { display: none; } #sb b { display: block; margin-bottom: 6px; font-weight: 500; text-shadow: 0 0 2px rgba(240,242,234,.95), 0 0 2px rgba(240,242,234,.95), 0 0 3px rgba(240,242,234,.9); } #sb i { display: block; height: 2px; background: currentColor; }
+/* a spot named, a record read, the marks on the map */
+#mc, #edg, .cr { -webkit-touch-callout: none; }
+#glo { position: fixed; left: 0; top: 0; width: 0; height: 0; z-index: 2; pointer-events: none; }
+#glo::before { content: ''; position: absolute; left: -24px; top: -24px; width: 48px; height: 48px; border-radius: 50%; box-shadow: 0 0 0 2.5px var(--ink), 0 0 0 5px var(--bg); opacity: 0; animation: glo 1.4s var(--e-out); }
+@keyframes glo { 0% { opacity: 0; transform: scale(.3); } 25% { opacity: 1; transform: scale(1); } 60% { opacity: 1; } 100% { opacity: 0; transform: scale(1.15); } }
+#gop { position: fixed; z-index: 3; height: 40px; padding: 0 16px; border-radius: 20px; transform: translate(-50%, -50%); background: var(--ink); color: var(--bg); font: var(--m); letter-spacing: .1em; white-space: nowrap; box-shadow: var(--lift2); animation: fd 160ms var(--e-out); }
+#gop::after { content: ''; position: absolute; inset: -3px 0; }
+@keyframes fd { from { opacity: 0; } }
+#hd > b.wt { font: 600 17px/1.3 Pop, system-ui, sans-serif; letter-spacing: 0; text-transform: none; white-space: normal; overflow: visible; }
+#hd .wh[data-a="pinM"] { white-space: nowrap; }
+#pst:empty { display: none; }
+.two label.go { display: grid; place-items: center; text-align: center; cursor: pointer; }
+.ph.one { grid-template-columns: repeat(3, 1fr); }
+.ph.one div:first-child { grid-column: 1 / -1; }
+.ph.one div:first-child img { aspect-ratio: 3 / 2; border-radius: 16px; }
+.ph.one div:nth-child(n + 5) { display: none; }
+.wd1 { margin: 0; font: 500 16px/1.45 Pop, system-ui, sans-serif; white-space: pre-wrap; overflow-wrap: anywhere; }
+.fr { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.fr button { height: 44px; padding: 0 14px; font: var(--m); letter-spacing: .1em; color: var(--ink2); }
+@media (prefers-reduced-motion: reduce) { #glo::before { animation-name: glos; } @keyframes glos { 0%, 80% { opacity: 1; } 100% { opacity: 0; } } }
 </style>
 </head>
 <body>
