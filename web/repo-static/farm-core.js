@@ -151,8 +151,8 @@
         else if (e.k === 'move') { const from = q.pad; enter(q, e.to, e.t); if (e.to) foot(q.m.id).filter(r => r.pad === from).forEach(r => enter(r, e.to, e.t)); }
         else if (e.k === 'wean') { foot(q.m.id).forEach(r => { r.ma = ''; }); q.ma = ''; enter(q, e.to, e.t); }
         else if (e.k === 'split') { const r = M[e.mob2]; if (e.mob2) q.n = Math.max(0, q.n - n); /* no group for them: they never left */ if (r) { r.n += n; r.count = q.count; r.meat = q.meat; r.milk = q.milk; r.part = q.part; enter(r, e.to || q.pad, e.t); } }
-        else if (e.k === 'join') { const r = M[e.mob2]; if (r && r !== q) { foot(q.m.id).forEach(y => { if (y.pad === q.pad) enter(y, r.pad, e.t); y.ma = r.m.id; }); r.n += q.n; r.part = Math.max(r.part, q.part); r.meat = Math.max(r.meat, q.meat); r.milk = Math.max(r.milk, q.milk); q.n = 0; leave(q, e.t); q.pad = ''; } }
-        else if (d === 'set') { if (e.n != null && e.n !== '' && !(e.k === 'mark' && /^(TAGGED|DEHORNED)$/.test(e.c)) /* some of them, not all there are */) { if (e.k === 'count') diff[e.id] = n - q.n; q.off.push([e.t, n - q.n]); q.n = n; q.count = e.t; if (e.foot && !q.pad && e.pad) enter(q, e.pad, e.t); } }
+        else if (e.k === 'join') { const r = M[e.mob2]; if (r && r !== q) { if (!r.pad && q.pad) enter(r, q.pad, e.t); /* what it was split from was taken back: it is where they are */ foot(q.m.id).forEach(y => { if (y.pad === q.pad) enter(y, r.pad, e.t); y.ma = r.m.id; }); r.n += q.n; r.part = Math.max(r.part, q.part); r.meat = Math.max(r.meat, q.meat); r.milk = Math.max(r.milk, q.milk); q.n = 0; leave(q, e.t); q.pad = ''; } }
+        else if (d === 'set') { if (e.n != null && e.n !== '' && !(e.pt && !e.foot) /* some of them, not all there are */) { if (e.k === 'count') diff[e.id] = n - q.n; q.off.push([e.t, n - q.n]); q.n = n; q.count = e.t; if (e.foot && !q.pad && e.pad) enter(q, e.pad, e.t); } }
         else if (d) { if (e.k === 'born' && !q.pad && e.pad) enter(q, e.pad, e.t); q.n = Math.max(0, q.n + d * n); }
         if (e.foot && e.ma) q.ma = e.ma;
         if (e.k === 'lost' && !e.done) q.lost += n || 1;
