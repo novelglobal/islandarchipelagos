@@ -489,6 +489,7 @@ body.keyon #pk { visibility: hidden; }
 @media (max-width: 420px) { #st { gap: 8px; padding: 0 9px; } #dock .sw button { min-width: 44px; padding: 0 5px; }
   #st > span { display: grid; grid-template-columns: auto auto auto; align-items: baseline; line-height: 15px; text-align: left; } #st s { display: none; } #st em { grid-area: 1 / 1 / 3; align-self: center; margin-right: 8px; } #st b { grid-column: 2; text-align: right; line-height: 15px; } #st i { grid-column: 3; margin-left: 5px; } }
 #st::before { content: ''; position: absolute; inset: -4px 0; }
+#dock .sw button { position: relative; } #dock .sw button::before { content: ''; position: absolute; inset: -8px 0; }
 #st b { font: 600 13px Plex, ui-monospace, monospace; letter-spacing: 0; color: var(--ink); }
 #st em { font-style: normal; color: var(--ink2); }
 #st:active { transform: scale(.97); }
