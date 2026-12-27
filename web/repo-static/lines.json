@@ -476,7 +476,16 @@
   "CALIFORNIA",
   "MEXICO",
   "CHILE",
-  "QUEENSLAND"
+  "QUEENSLAND",
+  "SPOT",
+  "SPOTS",
+  "PHOTOS",
+  "PADDOCK",
+  "RIVER",
+  "CREEK",
+  "YARDS",
+  "BUILDING",
+  "TROUGH"
  ],
  "WILD AXIS": [
   "MAKE YOURS",
