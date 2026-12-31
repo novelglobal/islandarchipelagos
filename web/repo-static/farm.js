@@ -297,7 +297,7 @@
     return { n: String(o.n || '').slice(0, 60), P, s: (Array.isArray(o.s) ? o.s : []).slice(0, 12).filter(q => Array.isArray(q) && P[q[0]]).map(q => [q[0], String(q[1] || '').slice(0, 40)]) }; }
   function walkIn() { const w = MAP && walkOf(location.hash); if (!w) return; WK = Object.assign(w, { P: w.P.map(p => fromLL(p[0], p[1])) }); const xs = WK.P.map(p => p[0]), ys = WK.P.map(p => p[1]); show([Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], 1, 1); if (WK.n) note(WK.n); dirty(); }
   function walkOn(g, X, Y) { g.save(); g.lineJoin = g.lineCap = 'round'; g.beginPath(); path(g, WK.P, X, Y); g.strokeStyle = 'rgba(20,33,26,.9)'; g.lineWidth = 8; g.stroke(); g.setLineDash([1, 8]); g.strokeStyle = '#F6F7F2'; g.lineWidth = 4; g.stroke(); g.setLineDash([]);
-    for (const [i, t] of WK.s) { const x = X(WK.P[i][0]), y = Y(WK.P[i][1]); g.beginPath(); g.arc(x, y, 6, 0, 7); g.fillStyle = '#F6F7F2'; g.fill(); g.strokeStyle = '#14211A'; g.lineWidth = 3; g.stroke(); if (t) MK.at.say(g, t, x + 12, y, 'left', FN); } g.restore(); }
+    for (const [i, t] of WK.s) { const x = X(WK.P[i][0]), y = Y(WK.P[i][1]); g.beginPath(); g.arc(x, y, 6, 0, 7); g.fillStyle = '#F6F7F2'; g.fill(); g.strokeStyle = '#14211A'; g.lineWidth = 3; g.stroke(); if (t) { g.font = FN; const l = x + 18 + g.measureText(t).width > cv.clientWidth; MK.at.say(g, t, l ? x - 12 : x + 12, y, l ? 'right' : 'left', FN); } } g.restore(); }
   /* the paddock whose details are open: the only one whose code is shown */
   const detail = () => FACE === 'pad' && !$('#lg').hidden && $('#lg').dataset.d !== 'peek' ? ARG.id : '';
   const desk = () => !!(window.matchMedia && matchMedia('(min-width: 900px) and (hover: hover)').matches);
