@@ -959,7 +959,7 @@
      crown was several trees, each is its own. From here every tap, outline and finding goes by these */
   function stand() { if (!BK || !BK.ok || !BK.s || !LID || !LID.ok || LID.st) return; LID.st = 1; BK.s.forEach(function (o) { var c = o.cid && LID.by[o.cid];
       if (!c) { c = { id: o.cid || 'c' + String(Math.round(-o.la * 1e6) % 100000 + 100000).slice(1) + String(Math.round(o.lo * 1e6) % 100000 + 100000).slice(1) }; while (LID.by[c.id]) c.id += '0'; LID.by[c.id] = c; LID.c.push(c); }
-      c.la = c.la0 = o.la; c.lo = c.lo0 = o.lo; c.h = o.h; c.rr = c.rr0 = o.rr; c.rm = o.rr.reduce(function (a, b) { return a + b; }, 0) / o.rr.length; c.s = o; o.c = c; }); LIDK = ''; LID.top = 0; LID.colOk = 0; if (MAP.intro && Date.now() - MAP.intro < 9000 && !MAP.touched && MAP.gon) setTimeout(function () { if (!MAP.touched) reopen(); }, 0); HDC = {}; HDL = {}; HDN = 0; STK = ''; MAP.dirty = 1; }
+      c.la = c.la0 = o.la; c.lo = c.lo0 = o.lo; c.h = o.h; c.rr = c.rr0 = o.rr; c.rm = o.rr.reduce(function (a, b) { return a + b; }, 0) / o.rr.length; c.s = o; o.c = c; }); LIDK = ''; LID.top = 0; LID.colOk = 0; if (MAP.intro && Date.now() - MAP.intro < 9000 && !MAP.touched && MAP.gon) setTimeout(function () { if (!MAP.touched && !MAP.mode && !CUR && $('#pk').hidden) reopen(); }, 0); HDC = {}; HDL = {}; HDN = 0; STK = ''; MAP.dirty = 1; }
   var bookFor = function (l) { return bkOn() && BK.l[l] || []; };
   /* the finding kept beside a surveyed tree, the newest; and the surveyed tree a finding is about (its own mark, or the same kind within 1.5 m) */
   var metresOf = function (r, b) { return Math.hypot((r.lat - b.la) * 111320, (r.lon - b.lo) * 85450); };
