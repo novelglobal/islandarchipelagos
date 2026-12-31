@@ -656,6 +656,24 @@ body.in #rec::before, .back::after, #me::after, #fm::after, #tpb::before, #lgq::
 .pka button[data-a="open"], .pka button[data-a="aname"], .pka button[data-a="cname"], .pka button[data-a="wshape"] { background-color: var(--on); color: #EEF1EC; } .pka button[data-a="del"], .pka button[data-a="wdel"], #pk .mo, #dwr2 { background: none; color: var(--ink2); }
 .chips button.on, .pkr .on, .pkr .grp[aria-expanded="true"], #obs .obb[aria-expanded="true"], #hxw .obb[aria-expanded="true"], #out.due, #gpsm.due, #phs figure.on .tg { background-color: var(--ink); color: var(--bg); } #pk .pka .seg button { background: none; } #pk .pka .seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); } #fdel, #rdel { background: none !important; color: var(--ink2) !important; }
 #lg .lgy button, #lg .lgm button { box-shadow: none; }
+/* THE SURVEY over the map: what the colours are, and a tap to see only those */
+#bkw { position: absolute; left: 0; right: 0; top: calc(env(safe-area-inset-top) + 52px); z-index: 3; display: grid; gap: 6px; justify-items: start; pointer-events: none; }
+#bkm { pointer-events: auto; margin-left: 10px; background: var(--glass); -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2); box-shadow: 0 2px 10px rgba(20,33,26,.14); }
+#bkm button { padding: 0 13px; border: 0; background: none; font: 500 12px Plex, ui-monospace, monospace; letter-spacing: .08em; cursor: pointer; } #bkm button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+#bkc { pointer-events: auto; display: flex; gap: 6px; max-width: 100%; overflow-x: auto; padding: 0 10px 8px; scrollbar-width: none; -webkit-overflow-scrolling: touch; } #bkc::-webkit-scrollbar { display: none; }
+#bkc button { position: relative; flex: none; display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px 0 10px; border: 0; border-radius: 16px; background: var(--glass); box-shadow: 0 1px 6px rgba(20,33,26,.14); font: 500 11px Plex, ui-monospace, monospace; letter-spacing: .05em; color: var(--ink); white-space: nowrap; cursor: pointer; }
+#bkc button::before { content: ''; position: absolute; inset: -6px 0; }
+#bkc i { width: 11px; height: 11px; border-radius: 6px; box-shadow: 0 0 0 1.5px var(--ink) inset; } #bkc b { font-weight: 500; color: var(--ink2); }
+#bkc button[aria-pressed="true"] { background: var(--ink); color: var(--bg); } #bkc button[aria-pressed="true"] b { color: var(--bg); }
+body.bkon #ttl { top: calc(env(safe-area-inset-top) + 142px); }
+body.placing #bkw, body.drawing #bkw, body.reffing #bkw, body.spotting #bkw { display: none; }
+#pk .bkd { display: grid; place-items: center; font: 600 13px Plex, ui-monospace, monospace; font-style: normal; color: var(--ink); background: var(--c); border: 2px solid var(--ink); border-radius: 50%; }
+#pk .bki b { white-space: normal; } #pk .bki em i { text-transform: none; letter-spacing: 0; }
+#pk .bki p { display: block; margin: 5px 0 0; font: 400 14px/1.4 Pop, system-ui, sans-serif; color: var(--ink); white-space: normal; overflow: visible; max-height: none; -webkit-line-clamp: none; }
+#pk .bki p.q { color: #8A3B12; } #pk .bki p.f { font-weight: 600; }
+#pk:has(.bki) .pka { grid-column: 1 / 4; } #pk:has(.bki) .pka > button { flex: 1 1 auto; height: 38px; border-radius: 19px; } #pk:has(.bki) .pka .seg button { height: 36px; }
+#pk button[data-a="bnext"] { background: var(--on); border-color: var(--on); color: #EEF1EC; }
+#pk:has(.bki) > :nth-child(2) { grid-row: 1; align-self: start; } #pk:has(.bki) > .tl { align-self: end; }
 </style>
 </head>
 <body class="boot">
@@ -672,7 +690,7 @@ body.in #rec::before, .back::after, #me::after, #fm::after, #tpb::before, #lgq::
 </main>
 <section id="gd" hidden></section>
 <section id="mp" hidden><canvas id="mc" role="application" aria-label="Map"></canvas><div id="sb" aria-hidden="true" hidden><b></b><i></i></div>
-  <div class="mtop"><button id="fo" type="button" hidden></button></div><div id="tp"><button id="tpb" type="button" aria-expanded="false">TOP 10</button><div id="tpl" hidden></div></div><div id="ttl" hidden></div>
+  <div class="mtop"><button id="fo" type="button" hidden></button></div><div id="tp"><button id="tpb" type="button" aria-expanded="false">TOP 10</button><div id="tpl" hidden></div></div><div id="bkw" hidden><div id="bkm" class="seg" role="group" aria-label="Show"></div><div id="bkc"></div></div><div id="ttl" hidden></div>
   <div id="pk" hidden></div>
   <div id="pl" hidden><i class="cross" aria-hidden="true"></i><div class="plp"><button id="plx" type="button" aria-label="Back">←</button><div><b id="plh">PLACE</b><em id="plr"></em></div><button id="plk0" type="button" aria-label="Smaller">−</button><button id="plk1" type="button" aria-label="Larger">+</button><button id="plg" type="button">GPS</button><button id="pls" type="button">SET</button></div>
     <div class="dwp" id="dw"><button id="dwx" type="button" aria-label="Back">←</button><div><b id="dwh"></b><em id="dwr"></em></div><button id="dwr2" type="button" hidden>REDO</button><button id="dwg" type="button" aria-pressed="false">GPS</button><button id="dwu" type="button" aria-label="Undo point">−</button><button id="dwa" type="button" aria-label="Add point">+</button><button id="dws" type="button">DONE</button></div>

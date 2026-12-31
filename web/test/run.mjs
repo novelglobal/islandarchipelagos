@@ -30,7 +30,7 @@ const apiServer = createTestHarness({ root: ROOT, workers: [{ configPath: './wra
 const API_O = (await apiServer.listen()).url.origin;
 const admin = async (p, body) => { const r = await apiServer.fetch(new URL('/api/admin/' + p, API_O), { method: body ? 'POST' : 'GET', headers: { authorization: `Bearer ${ADMIN_KEY}`, 'content-type': 'application/json', origin: API_O }, body: body ? JSON.stringify(body) : undefined }); return r.json(); };
 
-async function wire(ctx, { inat = true, config = BASE_CONFIG, tmax = 33, night = 0, worst = 30, ens = true, comOK = true, overpass = true, net = { down: false }, first = false, nocode = false, dark = false, front = false, journey = false, plain = false } = {}) {
+async function wire(ctx, { inat = true, config = BASE_CONFIG, tmax = 33, night = 0, worst = 30, ens = true, comOK = true, overpass = true, net = { down: false }, first = false, nocode = false, dark = false, front = false, journey = false, plain = false, survey = false } = {}) {
   /* the label a first visit meets is put away, so each check sees the page under it */
   await ctx.addInitScript(() => { try { localStorage.setItem('da.label.never', '1'); } catch (e) { /* none */ } });
   /* the studio, the back of every page, unless a check is about the fronts */
@@ -57,6 +57,8 @@ async function wire(ctx, { inat = true, config = BASE_CONFIG, tmax = 33, night =
     if (own && u.pathname.startsWith('/api/inat/')) u = new URL('https://api.inaturalist.org/v1/' + u.pathname.slice('/api/inat/'.length) + u.search);
     else if (own && u.pathname === '/api/osm') u = new URL('https://overpass-api.de/api/interpreter?data=' + (u.searchParams.get('q') === 'water' ? 'waterway' : 'places'));
     if (net.down) return route.abort('internetdisconnected');
+    /* the pinetum's survey is left out, so a tree recorded in a check is the only one; its own check (ONLY=survey) has it */
+    if (own && u.pathname === '/pinetum-trees.json' && !survey) return route.fulfill({ status: 200, body: '{}', headers: { 'content-type': 'application/json' } });
     const ok = (body, type, extra = {}) => route.fulfill({ status: 200, body, headers: { 'content-type': type, 'access-control-allow-origin': '*', ...extra } });
     const json = o => ok(JSON.stringify(o), 'application/json');
     /* the conifer list's map: a stand-in height grid, and a track and the pinetum's edge as the ground */
@@ -2408,6 +2410,21 @@ if (run('notice')) try {
       sa.url === '/pinetum' && sa.key.includes('pinetumgrouppinetumgroup12') && sa.hash === '' && sa.back && sa.hp === 10 && sa.man && /^7 TREES/.test(sa.st) && sa.back2 && sa.pin.seen && !sa.pin.far && /\/pinetum#k=pinetumgrouppinetumgroup12$/.test(sa.link) && sa.ways.peek === 'path' && sa.ways.k === 'road' && sa.ways.handles && sa.ways.moved && sa.ways.hx === '1:g,k' && sa.ways.del && sa.ways.undo && sa.ways.shared && sa.extra, JSON.stringify(sa)); await p2.close(); }
   await ctx.close();
 } catch (e) { results.push(`FAIL  section notice: ${e.message.split("\n").slice(0, 12).join(" | ")} ${(e.stack.match(/run.mjs:\d+/) || [])[0]}`); }
+// ───────── the pinetum's survey: every tree on its place, HOME AGE CHECK, a number found, one tap kept with its day, and off again (ONLY=survey) ─────────
+if (run('survey')) try {
+  const c = await newCtx({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }); await wire(c, { survey: true }); const p = await c.newPage(); watch(p, 'survey'); const s = {};
+  await p.goto('https://oan.test/pinetum'); await p.waitForSelector('#bkw:not([hidden]) #bkc button', { timeout: 20000 }); await sleep(3000); await p.screenshot({ path: path.join(SHOTS, 'survey-1-whole.png') });
+  s.st = await p.locator('#st').innerText(); s.book = +await p.evaluate(() => document.getElementById('mp').dataset.book); s.wide = await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+  for (const m of ['from', 'age', 'check']) { await p.click(`#bkm [data-m="${m}"]`); await sleep(500); s[m] = await p.locator('#bkc button').count(); await p.screenshot({ path: path.join(SHOTS, `survey-2-${m}.png`) }); } await p.click('#bkm [data-m="kind"]');
+  const find = async n => { await p.evaluate(v => { const q = document.getElementById('q'); q.value = v; q.dispatchEvent(new Event('input', { bubbles: true })); }, n); await sleep(1300); return p.locator('#pk').innerText(); };
+  await find('371'); s.card = await find('371'); await p.screenshot({ path: path.join(SHOTS, 'survey-3-card.png') }); s.fits = await p.evaluate(() => { const k = document.getElementById('pk'), r = k.getBoundingClientRect(); return r.top > 150 && r.left >= 0 && r.right <= innerWidth && [...k.querySelectorAll('button')].every(b => b.scrollWidth <= b.clientWidth + 1); });
+  const rec = () => p.evaluate(() => JSON.parse(localStorage.getItem('da.conifers.rec.v1') || '[]').filter(r => /^b/.test(r.ar || '')).map(r => [r.no, r.st, r.vf || ''].join(':')).join());
+  await p.click('#pk [data-v="here"]'); await sleep(300); s.here = await rec(); await p.click('#pk [data-v="wrong"]'); await sleep(300); s.wrong = await rec(); await p.click('#pk [data-v="wrong"]'); await sleep(300); s.off = await rec();
+  const was = await p.locator('.bki > b').innerText(); await p.click('#pk [data-a="bnext"]'); await sleep(900); s.next = (await p.locator('.bki > b').innerText()) !== was; await p.screenshot({ path: path.join(SHOTS, 'survey-4-next.png') }); await p.click('#pk .pkb');
+  await p.click('#st'); await sleep(400); await p.click('#lg [data-k="recs"]'); await p.click('#lg [data-k="book"]'); await sleep(600); s.out = await p.evaluate(() => document.getElementById('bkw').hidden + ':' + document.getElementById('st').textContent);
+  check('PINETUM, THE SURVEY: 1268 trees on the map, by kind, home, age and what to check; a number found, still here, gone or wrong in one tap, the next tree; RECORDS takes the survey off', /1268/.test(s.st) && s.book > 1000 && s.wide && s.from === 11 && s.age === 5 && s.check === 5 && /371/.test(s.card) && /370/.test(s.card) && s.fits && s.here === '371:ALIVE:' && s.wrong === '371::CF.' && s.off === '371::' && s.next && /^true:2/.test(s.out), JSON.stringify(s)); await c.close();
+} catch (e) { check('PINETUM, THE SURVEY', false, e.message); }
+
 // ───────── the pinetum's record held safe, on a real phone and the real approval page: a phone takes its own tree away, PUT BACK returns it there too (ONLY=record) ─────────
 if (run('record')) try {
   /* a walk kept as a picture: its metres are the way round by the paths, the same on the paper and on the screen, and every stop has a name */
