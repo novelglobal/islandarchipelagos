@@ -311,7 +311,7 @@ body.onmap #dock .sw::before { transform: translateX(100%); }
 /* ME: round, above RECORD, on the map only */
 #me { position: fixed; right: 10px; top: calc(env(safe-area-inset-top) + 8px); z-index: 4; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; font-size: 0; color: transparent; background: var(--glass); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: var(--lift); cursor: pointer; }
 #me::before { content: ''; position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; margin: -8px 0 0 -8px; border: 3px solid var(--ink); border-radius: 50%; }
-body:not(.onmap) #me, body.keyon #me, body.placing #me, body.drawing #me, body.reffing #me { display: none; }
+body:not(.onmap) #me, body:has(#fs:not([hidden]), #fl:not([hidden])) #me, body.keyon #me, body.placing #me, body.drawing #me, body.reffing #me { display: none; }
 /* FARM, beside the ring: the farm about it, on its own page */
 #fm { position: fixed; right: 54px; top: calc(env(safe-area-inset-top) + 8px); z-index: 3; height: 36px; padding: 0 14px; border-radius: 18px; background: var(--glass); -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2); box-shadow: 0 2px 10px rgba(20,33,26,.14); color: var(--ink); font: 500 12px/36px Plex, ui-monospace, monospace; letter-spacing: .1em; text-decoration: none; animation: tpIn 240ms var(--e-out); }
 #fm[hidden], body:not(.onmap) #fm, body.keyon #fm, body.placing #fm, body.drawing #fm, body.reffing #fm, body.past #fm { display: none; }
