@@ -23,3 +23,26 @@ window.FACING = (function () {
     stop: function () { if (on) { on = 0; listen(0); } }, at: function (cv, x, y) { pos = cv ? [cv, x, y] : null; if (!cv) { if (el) el.style.display = 'none'; } else if (on && v) draw(); },
     /* whether it shows, and the way it points, for the page's own tests */ now: function () { return on && v && pos && el && el.style.display !== 'none' ? { deg: (cur % 360 + 360) % 360, half: half } : null; } };
 })();
+
+/* THE MAP KEEPS ITS SHAPE, on /pinetum and /farm. A browser, and another app's own browser most of all, can change the room the map has without saying so, or say so
+   before the change is made; the picture was then stretched into the new room until the page was started again. So the room is measured whenever it changes and each
+   time the page comes back, and the map drawn again to fit it. A phone short of memory lets go of what was painted while the page was away: what was kept is looked at
+   on coming back, and painted again if it is gone. Two fingers on a button made the whole page larger, and it stayed so: only the map itself is made larger now.
+   o: cv the map, dpr() its sharpness, size() gives the map its room, draw() paints it now, made() a few kept drawings with paint in their middle, drop() lets all go */
+window.MAPFIT = function (o) {
+  var D = document, W = window, cv = o.cv, vv = W.visualViewport, T = [], away = 0, busy = 0;
+  var off = function () { var w = cv.clientWidth, h = cv.clientHeight, d = o.dpr(); return w > 0 && h > 0 && (Math.abs(cv.width - w * d) > 1.5 || Math.abs(cv.height - h * d) > 1.5); };
+  var fit = function () { if (busy || !off()) return false; busy = 1; try { o.size(); o.draw(); } finally { busy = 0; } return true; };
+  var gone = function (c) { try { if (!c.width) return true; var d = c.getContext('2d').getImageData(c.width >> 1, c.height >> 1, 2, 2).data; return !(d[3] || d[7] || d[11] || d[15]); } catch (e) { return false; } };
+  var look = function () { var M = o.made(); if (M.length && M.every(gone)) { o.drop(); return true; } return false; };
+  /* a page left larger than the screen is put back, unless someone is writing in it */
+  var plain = function () { if (!vv || vv.scale < 1.02) return; var a = D.activeElement; if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return; var m = D.querySelector('meta[name=viewport]'); if (!m) return; var c = m.content; if (/maximum-scale/.test(c)) return; m.content = c + ', minimum-scale=1, maximum-scale=1'; var n = 0, t = setInterval(function () { if (vv.scale < 1.02 || ++n > 12) { clearInterval(t); m.content = c; } }, 200); };
+  var soon = function () { T.forEach(clearTimeout); T = [0, 120, 400, 1000, 2200].map(function (t) { return setTimeout(fit, t); }); };
+  var back = function () { if (D.hidden) { away = Date.now(); return; } if (away) { away = 0; look(); o.draw(); } plain(); soon(); };
+  if (W.ResizeObserver) { var ro = new W.ResizeObserver(function () { fit(); }); ro.observe(cv); if (cv.parentElement) ro.observe(cv.parentElement); } /* and looked at now and then, whatever the browser says */ setInterval(function () { if (!D.hidden) fit(); }, 1500);
+  ['resize', 'orientationchange', 'focus'].forEach(function (k) { W.addEventListener(k, soon); }); W.addEventListener('pageshow', function (e) { if (e.persisted) away = 1; back(); }); D.addEventListener('visibilitychange', back);
+  if (vv) vv.addEventListener('resize', function () { soon(); clearTimeout(vv._t); vv._t = setTimeout(plain, 500); });
+  cv.addEventListener('contextrestored', function () { o.drop(); o.size(); o.draw(); });
+  ['gesturestart', 'gesturechange'].forEach(function (k) { D.addEventListener(k, function (e) { e.preventDefault(); }, { passive: false }); });
+  return { fit: fit, off: off, made: o.made, back: back };
+};

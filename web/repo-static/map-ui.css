@@ -109,3 +109,5 @@ body.mvf .plp #plk0, body.mvf .plp #plk1 { display: none !important; } body.mvf 
 #pk .cdh .none.spt { background: radial-gradient(circle, #FFF6DA 0 7px, transparent 7.5px), #B08E68 !important; } #pk .none.spt::before, #pk .none.spt::after { content: none !important; } body.placing .back { visibility: hidden; }
 /* a chosen name put aside, and the admin's sign-in, on the tree's own card */
 #pk .nma { margin: 2px 0 6px; } #pk .nma button small, #pk .cdw button[data-a="nmr"] small { display: block; font: 400 12.5px/1.3 var(--m-f); opacity: .8; } #pk #nmaf p { margin: 0 0 8px; } #pk #nmaf input { width: 100%; box-sizing: border-box; height: 46px; padding: 0 14px; border: 1px solid rgba(20,33,26,.25); border-radius: 14px; background: #fff; color: var(--ink); font: 400 16px/1.2 var(--m-f); margin: 0 0 8px; }
+
+#pk .adl { display: block; margin: 10px 0 2px; padding: 8px 0; min-height: 36px; border: 0; background: none; font: 400 14px var(--m-f); color: var(--m-in2, #55635B); text-decoration: underline; text-underline-offset: 3px; }

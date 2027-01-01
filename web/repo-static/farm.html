@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#DDE3DA">
-<link rel="preload" href="farm-map.json" as="fetch" crossorigin><link rel="preload" href="farm-core.js?v=462" as="script"><link rel="preload" href="farm.js?v=482" as="script"><link rel="manifest" href="/farm.webmanifest">
+<link rel="preload" href="farm-map.json" as="fetch" crossorigin><link rel="preload" href="farm-core.js?v=462" as="script"><link rel="preload" href="farm.js?v=483" as="script"><link rel="manifest" href="/farm.webmanifest">
 <link rel="apple-touch-icon" href="/tex-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Farm map</title>
@@ -23,7 +23,7 @@
   --top: calc(env(safe-area-inset-top) + 8px); --t: 200ms; --e-out: cubic-bezier(.2,.8,.2,1); --f: Pop, system-ui, sans-serif; --low: calc(env(safe-area-inset-bottom) + 6px + var(--kb, 0px)); }
 * { box-sizing: border-box; min-width: 0; }
 [hidden] { display: none !important; }
-html { background: #E8ECE2; color-scheme: only light; overscroll-behavior: none; }
+html { background: #E8ECE2; color-scheme: only light; overscroll-behavior: none; touch-action: pan-x pan-y; }
 body { margin: 0; font: 400 15px/1.45 var(--f); color: var(--ink); -webkit-text-size-adjust: 100%; overflow: hidden; }
 button, input, textarea { font: inherit; color: inherit; }
 button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; cursor: pointer; border: 0; background: none; transition: transform 160ms var(--e-out), background-color var(--t), color var(--t), box-shadow var(--t), opacity var(--t); }
@@ -162,7 +162,7 @@ body.edit :is(#nav, #me, #lg, #ttl, .mtop), body.keyon #ttl { display: none !imp
 <script src="farm-air.js"></script>
 <script src="pics.js"></script>
 <script src="map-walks.js?v=461"></script>
-<script src="map-face.js?v=482"></script>
-<script src="farm.js?v=482"></script>
+<script src="map-face.js?v=483"></script>
+<script src="farm.js?v=483"></script>
 </body>
 </html>
