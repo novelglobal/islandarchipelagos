@@ -923,14 +923,14 @@
   var rgb = function (c, k) { var f = function (v) { return Math.max(0, Math.min(255, Math.round(k >= 0 ? v + (255 - v) * k : v * (1 + k)))); }; return 'rgb(' + f(c[0]) + ',' + f(c[1]) + ',' + f(c[2]) + ')'; };
   var topZ = function (c) { return c.h + (c.add || c.up ? 99 + 60 / Math.max(0.6, c.rm) : 0); };
   var rrK = function (c) { if (c.rk && c.rk[0] === c.rr) return c.rk[1]; var k = (c.rr[0] || 0).toFixed(2); if (c.cut || c.add) { var s = 0; c.rr.forEach(function (v, i) { s = (s * 31 + Math.round(v * 20) + i) % 1e9; }); k += '.' + s; } c.rk = [c.rr, k]; return k; };
-  var HDM = 320; /* a crown is painted no larger than this, and stretched a little beyond it */
+  var HDM = 230; /* a crown is painted no larger than this, and stretched a little beyond it */
   function hdKey(c, R, tc) { var sq = R < 26 ? 1.5 : 3, Rb = Math.min(HDM, Math.pow(2, Math.round(Math.log(Math.max(3, R)) / Math.LN2 * sq) / sq)), v = tc && c.s && c.s.v, l = v && v.nm ? v.gn || v.l || '?' : ''; return { R: Rb, v: l ? v : null, l: l, k: c.id + '|' + Rb.toFixed(1) + '|' + rrK(c) + (tc || '') + '|' + l }; }
   function hdSprite(c, R, tc, K) { K = K || hdKey(c, R, tc); var sp = HDC[K.k]; if (sp) return sp; var t9 = performance.now(); if (++HDN > 3200) { HDC = {}; HDL = {}; HDN = 1; }
     var f = K.R / (c.rm || 1), sz = Math.ceil(Math.max.apply(0, c.rr) * f * 2.6 + 10), o = sz / 2, cv1 = D.createElement('canvas'), seed = hsh(c.id); cv1.width = cv1.height = sz;
     window.TREES.crown(cv1.getContext('2d'), { x: o, y: o, f: f, rr: c.rr, rm: c.rm, h: c.h, R: K.R, kind: K.v ? K.v.k : '', genus: K.l.split(' ')[0], latin: K.l, hue: tc || '', mode: BKM, photo: c.col || [84, 116, 88], rnd: function () { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; } });
-    sp = HDC[K.k] = { cv: cv1, o: o, f: K.R }; HDL[c.id + (tc || '')] = sp; HDT += performance.now() - t9; return sp; }
+    sp = HDC[K.k] = { cv: cv1, o: o, f: K.R }; HDL[c.id + (tc || '')] = sp; /* what it took, or what its size will take the screen to paint, whichever is more */ HDT += Math.max(performance.now() - t9, 0.3 + K.R * K.R / 1500); return sp; }
   /* the drawing of many crowns is spread over a few frames: until its own is made, a crown shows the one it last had, or a small quick one */
-  function hdSoon(c, R, tc) { var K = hdKey(c, R, tc); if (HDC[K.k]) return HDC[K.k]; if (HDT < 40) return hdSprite(c, R, tc, K); HDW = 1; return HDL[c.id + (tc || '')] || (K.R > 9 ? hdSprite(c, 6, tc) : null); }
+  function hdSoon(c, R, tc) { var K = hdKey(c, R, tc); if (HDC[K.k]) return HDC[K.k]; if (HDT < 22) return hdSprite(c, R, tc, K); HDW = 1; return HDL[c.id + (tc || '')] || (K.R > 9 && HDT < 60 ? hdSprite(c, 6, tc) : null); }
   function hdGrain() { if (GRN) return GRN; var c0 = D.createElement('canvas'); c0.width = c0.height = 256; var g = c0.getContext('2d'), seed = 7, rnd = function () { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
     g.fillStyle = 'rgb(128,128,128)'; g.fillRect(0, 0, 256, 256); for (var i = 0; i < 2600; i++) { var x = rnd() * 256, y = rnd() * 256, v = Math.round(128 + (rnd() - 0.5) * 70), a = rnd() * 6.283, l = 1.5 + rnd() * 4; g.strokeStyle = 'rgb(' + v + ',' + v + ',' + v + ')'; g.lineWidth = 0.6 + rnd() * 0.9; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
     GRN = c0; return GRN; }
