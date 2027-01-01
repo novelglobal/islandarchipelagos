@@ -810,11 +810,12 @@ body.onmap #sh #shb { width: 44px; height: 44px; } body.onmap #sh .sht { top: 10
 @media (max-width: 350px) { #bkx.lgnd button { font-size: 13px; padding: 0 8px 0 13px; gap: 8px; height: 36px; } #bkx.lgnd em { font-size: 12px; } }
 body.onmap #sh #shb { padding: 0; line-height: 0; place-content: center; } body.onmap #sh #shb::before { display: block; }
 </style>
+<link rel="stylesheet" href="/map-ui.css?v=460">
 </head>
 <body class="boot">
 <a class="back" href="/" aria-label="Back">←</a>
 <main id="main">
-  <div class="bar"><input id="q" type="search" placeholder="Tree name or number" enterkeyhint="search" autocomplete="off" autocapitalize="sentences" autocorrect="off" spellcheck="false" aria-label="Find a tree"><div class="seg" role="group"><button data-s="all" data-w="ALL">All</button><button data-s="want" data-w="TO FIND">To find</button><button data-s="got" data-w="FOUND">Found</button></div><b id="n"></b></div>
+  <div class="bar"><input id="q" type="search" placeholder="Tree name or number" enterkeyhint="search" autocomplete="off" autocapitalize="sentences" autocorrect="off" spellcheck="false" aria-label="Find a tree"><div class="seg" role="group"><button data-s="here" data-w="Here now">Here now</button><button data-s="want" data-w="To find">To find</button><button data-s="got" data-w="Found">Found</button><button data-s="all" data-w="All kinds">All kinds</button></div><b id="n"></b></div>
   <section id="hero"><div id="hp"></div></section>
   <ul id="list"></ul>
   <div class="foot"><button id="add" type="button">Add</button><form id="addf" hidden><input maxlength="60" aria-label="A tree's name"></form>
@@ -845,9 +846,12 @@ body.onmap #sh #shb { padding: 0; line-height: 0; place-content: center; } body.
   <div class="chips"><button id="fsh" type="button">Move</button><button id="fsv" type="button" hidden>Save</button><button id="fdel" type="button">Delete</button></div>
 </div></section>
 <section id="fl" hidden><div class="shb"><div class="sht"><button id="flb" type="button" aria-label="Back">←</button></div><ul id="fll"></ul></div></section>
-<div id="yl" hidden></div><nav id="nav" aria-label="Pinetum"><button type="button" data-n="find" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.4 15.4 5 5"/></svg><span>Find</span></button><button type="button" data-n="near" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2" class="f"/><circle cx="12" cy="12" r="7.5"/><path d="M12 2v2.5M12 19.500V22M2 12h2.500M19.500 12H22"/></svg><span>Near me</span></button><button type="button" data-n="new" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.500v15M4.500 12h15"/></svg><span>Add</span></button><button type="button" data-n="key" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>More</span></button></nav><button id="me" type="button" hidden>Whole map</button><a id="fm" href="/farm" hidden>Farm</a>
+<div id="yl" hidden></div><nav id="nav" aria-label="Pinetum"><button type="button" data-n="find" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.4 15.4 5 5"/></svg><span>Find</span></button><button type="button" data-n="near" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2" class="f"/><circle cx="12" cy="12" r="7.5"/><path d="M12 2v2.5M12 19.500V22M2 12h2.500M19.500 12H22"/></svg><span>Near me</span></button><button type="button" data-n="new" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.500v15M4.500 12h15"/></svg><span>Add</span></button><button type="button" data-n="key" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>More</span></button></nav><button id="me" type="button" aria-label="Whole map" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button><a id="fm" href="/farm" hidden>Farm</a>
 <div id="lg" data-face="find" data-d="half" role="dialog" aria-labelledby="lgt" hidden><div class="lgh"><button id="lgk" type="button" aria-label="Back" hidden></button><b class="lgt" id="lgt"></b><button class="lgz" type="button" aria-label="Close"><i></i></button></div><div class="lgb"><div class="fc fk"><div id="lgc"></div></div>
-  <div class="fc fd"><div id="lgq"></div><div id="fnr" hidden></div><div id="fnb"><div id="bkp"><div id="bkm" class="seg" role="group" aria-label="Sort by"></div><div id="bkc"></div><button id="bko" type="button" data-g="open" aria-pressed="false" hidden></button></div><div id="fnl"><button type="button" class="rw" data-t="ten" aria-expanded="false"><b>Ten trees to look for</b></button><div id="tpl" hidden></div><button type="button" class="rw" data-t="all"><b>The list of every kind</b></button><button type="button" class="rw" data-t="mine"><b>The ones I have found</b></button></div><p id="fnn"></p></div></div>
+  <div class="fc fd"><div id="lgq"></div><div id="fnr" hidden></div><div id="fnb"><div id="bkp"><div id="bkm" class="seg" role="group" aria-label="Sort by"></div><div id="bkc"></div><button id="bko" type="button" data-g="open" aria-pressed="false" hidden></button></div><div id="fnl"><button type="button" class="rw" data-t="all"><b>Every kind of tree, A to Z</b></button><button type="button" class="rw" data-t="ten" aria-expanded="false" hidden><b>Ten trees to look for</b></button><div id="tpl" hidden></div></div><p id="fnn"></p></div></div>
+  <div class="fc fx"><div id="fxb"></div></div>
+  <div class="fc fg"><p class="lgn1" id="kdn"></p><div id="list1"></div></div>
+  <div class="fc fv"></div>
   <div class="fc fr"><div id="nrb" aria-live="polite"></div></div>
   <div class="fc fe"><div id="neb"><button type="button" data-e="photo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3.500l1.500-2.500h6L16.500 8H20v11H4z"/><circle cx="12" cy="13" r="3.500"/></svg><span><b>Take a photo</b><small>Of a tree you are standing beside</small></span></button><button type="button" data-e="tree"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 6.500 11h3L5 18h14l-4.500-7h3z"/><path d="M12 18v3.500"/></svg><span><b>Add a tree</b><small>One that is missing from the map</small></span></button><button type="button" data-e="note"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.500s6.500-6 6.500-11.300a6.500 6.500 0 0 0-13 0C5.500 15.500 12 21.500 12 21.500z"/><circle cx="12" cy="10" r="2.200"/></svg><span><b>Add a note or place</b><small>A gate, a seat or something you saw</small></span></button></div></div>
   <div class="fc fa"><div class="fh"><b id="adh">Add</b><button class="x" type="button" data-x="key" aria-label="Back"><i></i></button></div><div id="am"></div></div>
@@ -871,6 +875,7 @@ body.onmap #sh #shb { padding: 0; line-height: 0; place-content: center; } body.
   </div>
 </div></section>
 <script src="farm-air.js"></script><script src="pics.js"></script>
-<script src="conifers.js?v=459"></script>
+<script src="map-walks.js?v=460"></script>
+<script src="conifers.js?v=460"></script>
 </body>
 </html>
