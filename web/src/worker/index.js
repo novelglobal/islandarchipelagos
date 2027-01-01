@@ -2036,6 +2036,11 @@ async function pinetumApi(db, env, req, name) { const m = req.method; if (!env.M
     try { if (used.x) await pinBefore(env, w.was, new Date().toISOString().replace(/T(..).*/, '-$10000')); await pinSnap(env, w.j, new Date().toISOString().slice(0, 7)); } catch (e) { /* the next one keeps it */ }
     return new Response(JSON.stringify(pinOpen(w.j)), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store', etag: w.etag, ...(bearer(req) ? { 'x-edit': String(lv > 0 ? 1 : lv) } : {}) } }); }
   if (name === 'snaps' && m === 'GET') return json({ snaps: await pinSnaps(env) });
+  /* the words on the one-page sign (/pinetum-sign): open to read, changed with the password alone */
+  if (name === 'sign') { if (m === 'GET') { const r = await db.prepare("SELECT v FROM settings WHERE k = '~pinsign'").first(); let w = {}; try { w = r ? JSON.parse(r.v) : {}; } catch (e) { w = {}; } return json(w); }
+    if (m !== 'PUT') return fail(405, 'method'); if (await tooMany(db, env, req, 'pinsign', 60, 10 * 60e3)) return fail(429, 'slow down'); if ((await editAuth(db, env, req)) < 1) return fail(403, 'key');
+    const b = await body(req), w = {}; for (const [k, n] of Object.entries({ h: 60, l: 130, a: 90, b: 90, c: 90, d: 90, f: 90 })) { const t = b && typeof b[k] === 'string' ? b[k].replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, n) : ''; if (!t) return fail(400, 'words'); w[k] = t; }
+    await db.prepare("INSERT INTO settings (k, v) VALUES ('~pinsign', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(JSON.stringify(w)).run(); return json(w); }
   /* every open tree as rows, for a spreadsheet that reads it by itself (=IMPORTDATA): the pinetum's live master list, newest seen first */
   if (name === 'trees.csv' && m === 'GET') { const { j } = await pinRead(env), o = pinOpen(j), q = v => { const x = String(v == null ? '' : v).replace(/\r?\n/g, ' '); if (/^-?\d+(\.\d+)?$/.test(x)) return x; return /[",]/.test(x) || /^[=+\-@]/.test(x) ? '"' + (/^[=+\-@]/.test(x) ? "'" : '') + x.replace(/"/g, '""') + '"' : x; }, d = t => t ? new Date(+t).toISOString().slice(0, 10) : '';
     const seen = r => Math.max(+r.at || 0, ...(r.ob || []).map(x => +x.at || 0), ...(r.ph || []).map(x => +x.at || 0)), rows = o.records.filter(r => r && r.lat != null).sort((a, b) => seen(b) - seen(a));
@@ -2475,7 +2480,8 @@ async function linkSet(db, env, req) {
 /* the showcase: nine at a time, by what is liked, what is fresh, or from the start (archive); the first play stands first */
 const playTables = new WeakMap();
 const playTable = db => { if (!playTables.has(db)) playTables.set(db, db.batch([db.prepare('CREATE TABLE IF NOT EXISTS play_likes (code TEXT NOT NULL, who TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (code, who))'), db.prepare('CREATE TABLE IF NOT EXISTS play_stats (code TEXT PRIMARY KEY, opens INTEGER NOT NULL DEFAULT 0)')]).catch(e => { playTables.delete(db); throw e; })); return playTables.get(db); };
-const PLAY_ORDER = { fresh: 's.decided DESC', archive: 's.decided ASC', liked: 'lk DESC, s.decided DESC' };
+/* two made in the same moment keep one order by their code, or a page could show one twice and lose the other */
+const PLAY_ORDER = { fresh: 's.decided DESC, s.code', archive: 's.decided ASC, s.code', liked: 'lk DESC, s.decided DESC, s.code' };
 /* the island's own picks: a keeper's shelf of plays, shown as its own group */
 const islePlays = new WeakMap();
 const islePlayTable = db => { if (!islePlays.has(db)) islePlays.set(db, db.prepare('CREATE TABLE IF NOT EXISTS isle_plays (isle TEXT NOT NULL, code TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (isle, code))').run().catch(e => { islePlays.delete(db); throw e; })); return islePlays.get(db); };
