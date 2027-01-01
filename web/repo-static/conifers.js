@@ -749,7 +749,7 @@
     var cen = function (g) { var x = 0, y = 0; g.forEach(function (q) { x += q.x0; y += q.y0; }); return [x / g.length, y / g.length]; };
     if (me) claim(box(me[0] * S, me[1] * S, 8), {}, 'me');
     /* the stops, jobs and spots: each on its place, smaller where there is little room, or one with what it would lie on */
-    I.forEach(function (m, n) { m.i = n; if (m.t === 't') return; var F = m.t === 'n' ? [[10.5, 1]] : m.t === 'j' ? [[8.5, 1], [5, 0]] : m.ty ? [[10, 1], [7.5, 0]] : [[m.ph ? 6 : 7.5, 1], [4.5, 0]], o = null;
+    I.forEach(function (m, n) { m.i = n; if (m.t === 't') return; var F = m.t === 'n' ? [[10.5, 1]] : m.t === 'j' ? [[8.5, 1], [5, 0]] : m.ty ? [[S < 2 ? 9 : 10, 1], [7.5, 0]] : [[m.ph ? 6 : 7.5, 1], [4.5, 0]], o = null;
       for (var f = m.pro || F.length < 2 || S >= 0.9 && (m.ty || room(m, F[0][0] * F[0][0] * 4 * 6)) ? 0 : 1; f < F.length; f++) { var h = F[f][0], k = 2 * h + 3; for (var q = -1; q < (m.t === 'n' ? 18 : m.ty && f === F.length - 1 ? 6 : 0); q++) { var an = q * Math.PI / 3 + (q > 5 ? Math.PI / 6 : 0), d = q < 0 ? 0 : q < 6 ? k : k * 1.75, x = m.x0 + Math.cos(an) * d, y = m.y0 + Math.sin(an) * d, b = box(x, y, h + 1.5), c; if (m.t === 'n') b.r = h + 1.5; if ((c = hit(b, m))) { if (c.t === 'd') o = c.m; continue; } m.x = x; m.y = y; m.h = h; m.big = F[f][1]; m.b = claim(b, m, 'd', h * h * 4); return; } }
       if (o && (o.t === 'n' || o.pro)) { (o.u = o.u || []).push(m); m.in = o; return; } if (o) { (o.g = o.g || [o]).push(m); m.in = o; return; } m.x = m.x0; m.y = m.y0; m.h = 4.5; m.big = 0; m.b = claim(box(m.x, m.y, 4.5), m, 'd', 81); });
     /* a count stands in the middle of what it counts; what it would lie on joins it */
