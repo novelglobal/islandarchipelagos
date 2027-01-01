@@ -33,12 +33,12 @@ window.MAPFIT = function (o) {
   var D = document, W = window, cv = o.cv, vv = W.visualViewport, T = [], away = 0, busy = 0;
   var off = function () { var w = cv.clientWidth, h = cv.clientHeight, d = o.dpr(); return w > 0 && h > 0 && (Math.abs(cv.width - w * d) > 1.5 || Math.abs(cv.height - h * d) > 1.5); };
   var fit = function () { if (busy || !off()) return false; busy = 1; try { o.size(); o.draw(); } finally { busy = 0; } return true; };
-  var gone = function (c) { try { if (!c.width) return true; var d = c.getContext('2d').getImageData(c.width >> 1, c.height >> 1, 2, 2).data; return !(d[3] || d[7] || d[11] || d[15]); } catch (e) { return false; } };
-  var look = function () { var M = o.made(); if (M.length && M.every(gone)) { o.drop(); return true; } return false; };
+  var gone = function (c) { try { if (!c.width) return true; /* a crown may be open at its middle: a whole line across it and one down it are looked along */ var g = c.getContext('2d'), E = function (d) { for (var i = 3; i < d.length; i += 4) if (d[i]) return false; return true; }; return E(g.getImageData(0, c.height >> 1, c.width, 1).data) && E(g.getImageData(c.width >> 1, 0, 1, c.height).data); } catch (e) { return false; } };
+  var shed = 0, look = function () { var M = o.made(); if (Date.now() - shed > 20000 && M.some(gone)) { shed = Date.now(); o.drop(); return true; } return false; };
   /* a page left larger than the screen is put back, unless someone is writing in it */
   var plain = function () { if (!vv || vv.scale < 1.02) return; var a = D.activeElement; if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return; var m = D.querySelector('meta[name=viewport]'); if (!m) return; var c = m.content; if (/maximum-scale/.test(c)) return; m.content = c + ', minimum-scale=1, maximum-scale=1'; var n = 0, t = setInterval(function () { if (vv.scale < 1.02 || ++n > 12) { clearInterval(t); m.content = c; } }, 200); };
   var soon = function () { T.forEach(clearTimeout); T = [0, 120, 400, 1000, 2200].map(function (t) { return setTimeout(fit, t); }); };
-  var back = function () { if (D.hidden) { away = Date.now(); return; } if (away) { away = 0; look(); o.draw(); } plain(); soon(); };
+  var back = function () { if (D.hidden) { away = Date.now(); return; } if (away) { /* long away, a phone may have taken the map's own picture back too: it is asked for anew */ if (Date.now() - away > 4000) { cv.width = 0; away = 0; look(); o.size(); o.draw(); } else { away = 0; look(); o.draw(); } } plain(); soon(); };
   if (W.ResizeObserver) { var ro = new W.ResizeObserver(function () { fit(); }); ro.observe(cv); if (cv.parentElement) ro.observe(cv.parentElement); } /* and looked at now and then, whatever the browser says */ setInterval(function () { if (!D.hidden) fit(); }, 1500);
   ['resize', 'orientationchange', 'focus'].forEach(function (k) { W.addEventListener(k, soon); }); W.addEventListener('pageshow', function (e) { if (e.persisted) away = 1; back(); }); D.addEventListener('visibilitychange', back);
   if (vv) vv.addEventListener('resize', function () { soon(); clearTimeout(vv._t); vv._t = setTimeout(plain, 500); });
