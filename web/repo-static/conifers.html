@@ -810,7 +810,7 @@ body.onmap #sh #shb { width: 44px; height: 44px; } body.onmap #sh .sht { top: 10
 @media (max-width: 350px) { #bkx.lgnd button { font-size: 13px; padding: 0 8px 0 13px; gap: 8px; height: 36px; } #bkx.lgnd em { font-size: 12px; } }
 body.onmap #sh #shb { padding: 0; line-height: 0; place-content: center; } body.onmap #sh #shb::before { display: block; }
 </style>
-<link rel="stylesheet" href="/map-ui.css?v=461">
+<link rel="stylesheet" href="/map-ui.css?v=463">
 </head>
 <body class="boot">
 <a class="back" href="/" aria-label="Back">←</a>
@@ -828,7 +828,7 @@ body.onmap #sh #shb { padding: 0; line-height: 0; place-content: center; } body.
 <section id="mp" hidden><canvas id="mc" role="application" aria-label="Map"></canvas><div id="sb" aria-hidden="true" hidden><b></b><i></i></div>
   <div class="mtop"><button id="fo" type="button" hidden></button></div><div id="bkw" hidden><div id="bkx" hidden></div></div><div id="ttl" hidden></div>
   <div id="pk" hidden></div>
-  <div id="pl" hidden><i class="cross" aria-hidden="true"></i><div class="plp"><button id="plx" type="button" aria-label="Back">←</button><div><b id="plh">Move the map until the cross is on the tree.</b><em id="plr"></em></div><button id="plk0" type="button" aria-label="Smaller">−</button><button id="plk1" type="button" aria-label="Larger">+</button><button id="plg" type="button">Use my location</button><button id="pls" type="button">It is here</button></div>
+  <div id="pl" hidden><div class="plp"><button id="plx" type="button" aria-label="Back">←</button><div><b id="plh"></b><em id="plr"></em><button id="plo" type="button" hidden>Put it back where it was</button></div><button id="plk0" type="button" aria-label="Smaller">−</button><button id="plk1" type="button" aria-label="Larger">+</button><button id="plg" type="button">I am under it</button><button id="pls" type="button">Done</button></div>
     <div class="dwp" id="dw"><button id="dwx" type="button" aria-label="Back">←</button><div><b id="dwh"></b><em id="dwr"></em></div><button id="dwr2" type="button" hidden>Redo</button><button id="dwg" type="button" aria-pressed="false">Use my location</button><button id="dwu" type="button" aria-label="Undo point">−</button><button id="dwa" type="button" aria-label="Add point">+</button><button id="dws" type="button">Done</button></div>
     <div class="dwp" id="rfp"><button id="rfx" type="button" aria-label="Back">←</button><div><b id="rfh">Picture</b></div><button id="rfo" type="button">55%</button><button id="rfd" type="button">Delete</button><button id="rfs" type="button">It is here</button></div><input id="rfi" type="file" accept="image/*" hidden></div>
 </section>
@@ -859,7 +859,7 @@ body.onmap #sh #shb { padding: 0; line-height: 0; place-content: center; } body.
 <button id="rec" type="button">Add</button><input id="cam" type="file" accept="image/*" capture="environment" multiple hidden>
 <section id="sh" tabindex="-1" role="dialog" aria-label="Record" hidden><div class="shb">
   <div class="sht"><button id="shb" type="button" aria-label="Back">←</button><button id="shx" type="button">Done</button></div>
-  <b id="shh"></b><div id="shq" hidden></div>
+  <b id="shh"></b><div id="shp" hidden></div><div id="shq" hidden></div>
   <input id="sp" placeholder="What kind of tree is it?" autocomplete="off" autocapitalize="sentences" autocorrect="off" spellcheck="false" aria-label="Name">
   <div id="sug"></div>
   <div id="phs"></div>
@@ -876,6 +876,6 @@ body.onmap #sh #shb { padding: 0; line-height: 0; place-content: center; } body.
 </div></section>
 <script src="farm-air.js"></script><script src="pics.js"></script>
 <script src="map-walks.js?v=461"></script>
-<script src="conifers.js?v=462"></script>
+<script src="conifers.js?v=463"></script>
 </body>
 </html>
