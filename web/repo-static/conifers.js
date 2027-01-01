@@ -914,7 +914,7 @@
   var mix = function (a, b, t) { var p = function (h, i) { return parseInt(h.substr(1 + i * 2, 2), 16); }; return 'rgb(' + [0, 1, 2].map(function (i) { return Math.round(p(a, i) + (p(b, i) - p(a, i)) * t); }).join(',') + ')'; };
   /* CLOSE IN, SHARP: past what the drawing holds (2 px a metre), each crown the laser found is drawn again crisp at any closeness, in the
      drawing's own colour at that crown, its foliage in clumps lit from the north-west, its edge and its shadow; the ground takes a fine grain */
-  var HDC = {}, HDL = {}, HDN = 0, HDT = 0, HDW = 0, GRN = null;
+  var HDC = {}, HDL = {}, HDN = 0, HDT = 0, GRN = null;
   function hdCols() { if (!LID || !LID.ai || LID.colOk || !LID.gr) return; LID.colOk = 1; try { var W = LID.ai.naturalWidth || LID.ai.width, H = LID.ai.naturalHeight || LID.ai.height, cv0 = D.createElement('canvas'); cv0.width = W; cv0.height = H; var g0 = cv0.getContext('2d'); g0.drawImage(LID.ai, 0, 0); var px = g0.getImageData(0, 0, W, H).data, gr = LID.gr;
       LID.c.forEach(function (c) { var m = toM(c.la0 != null ? c.la0 : c.la, c.lo0 != null ? c.lo0 : c.lo), cx0 = (m[0] - gr[0]) / gr[2] * W, cy0 = (m[1] - gr[1]) / gr[3] * H, rp = Math.max(1, (c.rm || 2) * 0.45 * W / gr[2]), t = [0, 0, 0], n = 0;
         for (var k = 0; k < 9; k++) { var a = k / 9 * 6.283, rr = k ? rp : 0, x = Math.round(cx0 + Math.cos(a) * rr), y = Math.round(cy0 + Math.sin(a) * rr); if (x < 0 || y < 0 || x >= W || y >= H) continue; var i = (y * W + x) * 4; t[0] += px[i]; t[1] += px[i + 1]; t[2] += px[i + 2]; n++; }
@@ -929,8 +929,11 @@
     var f = K.R / (c.rm || 1), sz = Math.ceil(Math.max.apply(0, c.rr) * f * 2.6 + 10), o = sz / 2, cv1 = D.createElement('canvas'), seed = hsh(c.id); cv1.width = cv1.height = sz;
     window.TREES.crown(cv1.getContext('2d'), { x: o, y: o, f: f, rr: c.rr, rm: c.rm, h: c.h, R: K.R, kind: K.v ? K.v.k : '', genus: K.l.split(' ')[0], latin: K.l, hue: tc || '', mode: BKM, photo: c.col || [84, 116, 88], rnd: function () { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; } });
     sp = HDC[K.k] = { cv: cv1, o: o, f: K.R }; HDL[c.id + (tc || '')] = sp; /* what it took, or what its size will take the screen to paint, whichever is more */ HDT += Math.max(performance.now() - t9, 0.3 + K.R * K.R / 1500); return sp; }
-  /* the drawing of many crowns is spread over a few frames: until its own is made, a crown shows the one it last had, or a small quick one */
-  function hdSoon(c, R, tc) { var K = hdKey(c, R, tc); if (HDC[K.k]) return HDC[K.k]; if (HDT < 22) return hdSprite(c, R, tc, K); HDW = 1; return HDL[c.id + (tc || '')] || (K.R > 9 && HDT < 60 ? hdSprite(c, 6, tc) : null); }
+  /* the drawing of many crowns is spread out: a few at once, the rest a handful at a time between frames, and the map painted again only now and then while
+     they come. Until its own is made, a crown shows the one it last had, or a small quick one */
+  var HDQ = {}, HDP = 0, HDR = 0;
+  function hdSoon(c, R, tc) { var K = hdKey(c, R, tc); if (HDC[K.k]) return HDC[K.k]; if (HDT < 30) return hdSprite(c, R, tc, K); HDQ[K.k] = [c, R, tc, K]; if (!HDP) { HDR = Date.now(); HDP = setTimeout(hdPump, 12); } return HDL[c.id + (tc || '')] || (K.R > 9 && HDT < 60 ? hdSprite(c, 6, tc) : null); }
+  function hdPump() { HDP = 0; HDT = 0; var k, q; for (k in HDQ) { q = HDQ[k]; delete HDQ[k]; hdSprite(q[0], q[1], q[2], q[3]); if (HDT > 16) break; } for (k in HDQ) { if (Date.now() - HDR > 400) { HDR = Date.now(); MAP.dirty = 1; } HDP = setTimeout(hdPump, 10); return; } MAP.dirty = 1; }
   function hdGrain() { if (GRN) return GRN; var c0 = D.createElement('canvas'); c0.width = c0.height = 256; var g = c0.getContext('2d'), seed = 7, rnd = function () { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
     g.fillStyle = 'rgb(128,128,128)'; g.fillRect(0, 0, 256, 256); for (var i = 0; i < 2600; i++) { var x = rnd() * 256, y = rnd() * 256, v = Math.round(128 + (rnd() - 0.5) * 70), a = rnd() * 6.283, l = 1.5 + rnd() * 4; g.strokeStyle = 'rgb(' + v + ',' + v + ',' + v + ')'; g.lineWidth = 0.6 + rnd() * 0.9; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
     GRN = c0; return GRN; }
@@ -957,7 +960,7 @@
     for (var b = 0; b < 6 && !art && !onP; b++) { g.beginPath(); var any = 0; K.forEach(function (q) { if (q.r && q.r.l) return; var t = Math.max(0, Math.min(0.999, (q.c.h - 5) / 30)); if (Math.floor(t * 6) !== b) return; shape(q.c, q.k); any = 1; }); if (!any) continue;
       if (onP && fill < 1) { g.strokeStyle = 'rgba(238,241,236,' + (0.4 * (1 - fill)).toFixed(3) + ')'; g.lineWidth = 1; g.stroke(); }
       if (fill > 0) { g.globalAlpha = (V === 'plan' ? 1 : 0.92) * fill; g.fillStyle = mix(lo, hi, (b + 0.5) / 6); g.fill(); g.globalAlpha = 1; if (V === 'plan' || S >= 2.5) { g.strokeStyle = V === 'plan' ? 'rgba(20,33,26,.28)' : 'rgba(20,33,26,.16)'; g.lineWidth = 0.75; g.stroke(); } } }
-    HDT = HDW = 0; var ST = stOn() && !recOn() && !HID.trees, ik = intro ? Math.min(1, Math.max(0, (NOW - intro - 700) / 900)) : 1; if (ST) K.sort(function (a, b) { return topZ(a.c) - topZ(b.c); });
+    HDT = 0; HDQ = {}; var ST = stOn() && !recOn() && !HID.trees, ik = intro ? Math.min(1, Math.max(0, (NOW - intro - 700) / 900)) : 1; if (ST) K.sort(function (a, b) { return topZ(a.c) - topZ(b.c); });
     if (art && !HID.lidar) paintHD(g, X, Y, S, K, W2, H2);
     if (ST) { if (art) paintLeaf(g, X, Y, S, K, ik); else paintTint(g, X, Y, S, V, ik); }
     /* the named crowns in their family's colour, a fine ring; just named, the colour opens out from the top */
@@ -972,7 +975,7 @@
     /* a tree begun: the crowns its fix could mean, each with a fine line, and the one it stands on in full; a tap on any is the tree */
     var nr = NEW && CUR === NEW.id && recOf(CUR); if (nr && nr.lat != null) { var nm = toM(nr.lat, nr.lon), nR = Math.max(8, nr.acc || 0), nc = linkOf(nr); if (!nr.cr && nr.src === 'gps') { g.beginPath(); K.forEach(function (q) { if (q.c !== nc && Math.hypot(q.c.m[0] - nm[0], q.c.m[1] - nm[1]) < nR + q.c.rm) shape(q.c, 1); }); g.strokeStyle = 'rgba(246,247,242,.9)'; g.lineWidth = 1.4; g.stroke(); }
       if (nc && !nc.add) ring(nc); }
-    return more || HDW; }
+    return more; }
   /* a crown tapped that no one has named: its height, how far, any 1994 mark on it; RECORD makes it a tree met, here */
   function peekC(id) { var c = LID && LID.by[id]; if (!c) return; peek(null); MAP.csel = id; var p = $('#pk'), am = archOn(c), nr9 = oldBy({ lat: c.la, lon: c.lo }); hinted();
     p.className = 'cd'; p.innerHTML = cdHead(tall(c, c.h, '#4F6B4E'), say('Tree with no name yet'), '', 1).replace('data-a="x"', 'data-a="cx"') + '<div class="cdb">' + tgChip() + cdFacts([[hSay(c.h), 'tall'], [hSay(c.rm * 2), 'wide'], cdAway(c.la, c.lo)]) + '<p>' + esc(am ? tw('The 1994 map marks number {n} here, with no name.', { n: am.no + (am.w ? ', ' + am.w : '') }) : say(c.s && c.s.air ? 'The newest photo from the air shows a plant here. The old records give it no name.' : 'This tree is not in the old records.')) + '</p><div class="nms"><strong>' + esc(say(nr9.length ? 'The 2000 survey wrote these names close by. Is it one of them?' : 'Do you know its name?')) + '</strong><div>' + nr9.map(function (q) { var t = info(q[0]); return '<button type="button" data-a="cnm" data-t="' + esc(q[0]) + '">' + esc(t[1] || q[0]) + ' <small>' + esc(tw('{d} m', { d: q[1] })) + '</small></button>'; }).join('') + '<button type="button" data-a="cname">' + esc(say(nr9.length ? 'Another name' : 'Type its name')) + '</button></div></div>' +
