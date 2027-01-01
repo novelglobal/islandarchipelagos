@@ -1975,6 +1975,7 @@
       o.s.forEach(function (s, i) { if (!Array.isArray(s) || !isFinite(+s[2]) || !isFinite(+s[3])) return; var sid = id + '.' + i; f.g.push([+s[2], +s[3]]); f.pi.push(sid); f.ss[sid] = [String(s[0] || '').slice(0, 60), String(s[1] || '').slice(0, 20)]; }); if (f.g.length) { FEAT.push(f); put('da.conifers.feat.v1', FEAT); } }
     setTimeout(function () { showMap(true); var b = $('#fll'); b.innerHTML = '<li><button type="button" data-id="' + id + '"></button></li>'; b.querySelector('button').click(); }, 0); }
   walkIn(); window.addEventListener('hashchange', walkIn);
+  if (location.hash === '#walks') { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { } setTimeout(function () { showMap(true); sheet(true, 'walks'); }, 0); }
   /* ───────── the hero: the pinetum drawn from its heights, the canopy in the aerial photograph and its paths, its trees as dots and the
      trees the entrance board numbers, in squares to open ───────── */
   var HL0 = ['Wollemia nobilis', 'Pinus pinea', 'Araucaria araucana', 'Pinus coulteri', 'Pinus aristata', 'Sequoia sempervirens', 'Dacrycarpus dacrydioides', 'Pseudotsuga menziesii', 'Agathis australis', 'Sequoiadendron giganteum'], HL = get('da.conifers.top.v1', null), heroT = 0, HF = null; if (!Array.isArray(HL) || !HL.length) HL = HL0.slice();
