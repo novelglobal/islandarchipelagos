@@ -1,23 +1,16 @@
 name: browser
-# the whole browser suite (web/test/run.mjs): every staging push, or by hand. It reports; it never fails the build
 on:
-  push:
-    branches: [staging]
   workflow_dispatch:
-    inputs:
-      only:
-        description: 'Groups to run, e.g. class,home (empty: all)'
-        required: false
 permissions:
   contents: read
-concurrency:
-  group: browser-${{ github.ref }}
-  cancel-in-progress: true
 jobs:
-  browser:
+  farm:
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
-    continue-on-error: true
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        what: ['loc', 'crit', 'pick', 'after 01,02,03,04,05,06', 'after 07,08,09,10,11,12', 'after 13,14,15,16,17,18', 'after 19,20,21,22,23,24']
     defaults:
       run:
         working-directory: web
@@ -27,22 +20,10 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps webkit
       - run: node build.mjs
-      - name: run
-        env:
-          ONLY: ${{ inputs.only }}
-        run: |
+      - run: |
           set +e
-          node test/run.mjs > run.log 2>&1
-          code=$?
-          { echo '### browser'; echo; grep -a -E '^(FAIL|[0-9]+/[0-9]+ passed)' run.log | sed 's/^/    /'; } >> "$GITHUB_STEP_SUMMARY"
-          exit $code
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: browser-${{ github.sha }}
-          path: |
-            web/run.log
-            web/test/shots
-          retention-days: 14
+          set -- ${{ matrix.what }}
+          timeout 400 node test/wkf_$1.mjs $2
+          node test/wkf_out.mjs

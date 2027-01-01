@@ -1,0 +1,2 @@
+import fs from 'node:fs'; import { createRequire } from 'module'; const sharp = createRequire(import.meta.url)('sharp');
+for (const f of fs.readdirSync('wkshots').sort()) { const s = (await sharp('wkshots/' + f).resize({ width: 560 }).jpeg({ quality: 55 }).toBuffer()).toString('base64'); for (let i = 0; i * 5600 < s.length; i++) console.log('GATE PIC ' + f.replace('.png', '') + ' ' + i + ' ' + s.slice(i * 5600, i * 5600 + 5600)); }
