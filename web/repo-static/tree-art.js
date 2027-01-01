@@ -16,7 +16,7 @@ var MID = {
 var FAR = {
   pine: [96, 132, 44], soft: [84, 136, 104], fir: [30, 92, 92], spruce: [112, 136, 142], cedar: [176, 196, 182],
   juniper: [158, 178, 190], cypress: [186, 184, 70], redwood: [130, 92, 54], larch: [172, 200, 104], doug: [62, 124, 82],
-  hemlock: [40, 88, 52], arau: [92, 84, 36], south: [134, 102, 58], yew: [26, 56, 44], other: [126, 176, 72]
+  hemlock: [40, 88, 52], arau: [92, 84, 36], south: [116, 118, 60], yew: [26, 56, 44], other: [126, 176, 72]
 };
 /* The cypress group is large, so its green moves a little from genus to genus. */
 var CYP = { Cupressus: [124, 140, 64], Hesperocyparis: [120, 140, 74], Chamaecyparis: [114, 142, 74], Thuja: [122, 148, 64], Calocedrus: [128, 146, 64], Thujopsis: [100, 136, 62], Platycladus: [138, 152, 66] };
@@ -238,7 +238,7 @@ var DRAW = {
   cypress: function () {
     var nf = 5 + round(rnd() * 3), tw = j(1.2), ph = rnd() * 6;
     body(0.93, T[2], 1, 0.06);
-    tiers({ t: 6, n: R > 60 ? 29 : 38, lean: tw * 0.35, L: 0.28, w: R > 60 ? 1.25 : 1, ja: 1, rag: 0.08, cv: 0.75, sw: 1.9, dp: 0.72, pk: 0.45, fat: 0.3, sh: R < 24 ? 0.14 : 0.28, c: 0.7, fold: function (a, t) { return 0.8 * sin(nf * a + tw * nf * t + ph + 1.5 * sin(t * 6 + a * 2)); } });
+    tiers({ t: 6, n: R > 60 ? 29 : 38, lean: tw * 0.35, L: 0.28, w: R > 60 ? 1.25 : 1, ja: 1, rag: 0.08, cv: 0.75, sw: 1.9, dp: 0.72, pk: 0.45, fat: 0.3, sh: R < 24 ? 0.05 : 0.28, c: 0.7, fold: function (a, t) { return 0.8 * sin(nf * a + tw * nf * t + ph + 1.5 * sin(t * 6 + a * 2)); } });
   },
   /* stiff ropes that fork, in whorls: long ones below, a shorter ring above, the stem in shade between */
   arau: function () {
