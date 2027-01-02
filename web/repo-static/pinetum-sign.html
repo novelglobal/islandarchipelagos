@@ -9,6 +9,7 @@
 <style>
 @font-face { font-family: Pop; font-weight: 400; font-display: block; src: url(/vendor/fonts/poppins-latin-400-normal.woff2) format('woff2'); }
 @font-face { font-family: Pop; font-weight: 600; font-display: block; src: url(/vendor/fonts/poppins-latin-600-normal.woff2) format('woff2'); }
+@font-face { font-family: Ins; font-display: block; src: url(/vendor/instrument-serif.woff2) format('woff2'); }
 @page { size: A4 portrait; margin: 0; }
 * { box-sizing: border-box; margin: 0; }
 html { -webkit-text-size-adjust: 100%; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -16,7 +17,7 @@ body { background: #DFE4DA; color: #14211A; font: 400 16px/1.5 Pop, system-ui, s
 /* the sheet is drawn in its own unit, a hundredth of its width, so it is the same on a phone and on paper */
 #s { --u: calc(min(100vw - 24px, 820px) / 100); width: calc(var(--u) * 100); height: calc(var(--u) * 141.4); margin: 12px auto; padding: calc(var(--u) * 7.6) calc(var(--u) * 8) calc(var(--u) * 6.6); background: #fff; display: flex; flex-direction: column; box-shadow: 0 10px 40px rgba(12, 24, 18, .16); overflow: hidden; }
 #s [data-t] { white-space: pre-wrap; overflow-wrap: break-word; outline: 0; }
-h1 { font: 600 calc(var(--u) * 4.9)/1.2 Pop, system-ui, sans-serif; letter-spacing: -.012em; }
+h1 { font: 400 calc(var(--u) * 6.6)/1.06 Ins, Georgia, serif; }
 .lead { margin-top: calc(var(--u) * 1.2); font-size: calc(var(--u) * 2.75); line-height: 1.45; color: #2F4B38; }
 #m { flex: 1; min-height: 0; display: block; width: 100%; margin: calc(var(--u) * 3.4) 0 calc(var(--u) * 3.6); }
 /* a walk, only when one is chosen: its line, its name, how long it is */
@@ -28,7 +29,7 @@ li { display: grid; grid-template-columns: calc(var(--u) * 5.6) 1fr; font-weight
 li [data-t], .lead { text-wrap: balance; }
 li i { font-style: normal; color: #C8430C; }
 footer { margin-top: calc(var(--u) * 4.4); padding-top: calc(var(--u) * 2); border-top: calc(var(--u) * .14) solid #14211A; display: flex; justify-content: space-between; align-items: baseline; gap: calc(var(--u) * 3); font-size: calc(var(--u) * 1.85); color: #2F4B38; }
-footer b { font-weight: 600; font-size: calc(var(--u) * 2.3); color: #14211A; white-space: nowrap; }
+footer b { font: 400 calc(var(--u) * 3)/1.2 Ins, Georgia, serif; color: #14211A; white-space: nowrap; }
 #bar { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: calc(env(safe-area-inset-top) + 10px) 14px 10px; background: #F6F7F2; border-bottom: 1px solid rgba(20, 33, 26, .14); }
 #bar[hidden] { display: none; } #bar p { flex: 1 1 190px; font-size: 14px; line-height: 1.4; }
 #bar button, #bar a { min-height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: #E3E8DD; color: #14211A; font: 600 14px/44px Pop, system-ui, sans-serif; text-decoration: none; cursor: pointer; }
@@ -55,7 +56,7 @@ footer b { font-weight: 600; font-size: calc(var(--u) * 2.3); color: #14211A; wh
   <footer><b>novel.global/pinetum</b><span data-t="f"></span></footer>
 </main>
 <script src="/vendor/qrcode.js"></script>
-<script src="/map-walks.js?v=488"></script>
-<script src="/pinetum-sign.js?v=488"></script>
+<script src="/map-walks.js?v=489"></script>
+<script src="/pinetum-sign.js?v=489"></script>
 </body>
 </html>
