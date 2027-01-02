@@ -828,7 +828,7 @@ body.onmap #sh #shb { width: 44px; height: 44px; } body.onmap #sh .sht { top: 10
 @media (max-width: 350px) { #bkx.lgnd button { font-size: 13px; padding: 0 8px 0 13px; gap: 8px; height: 36px; } #bkx.lgnd em { font-size: 12px; } }
 body.onmap #sh #shb { padding: 0; line-height: 0; place-content: center; } body.onmap #sh #shb::before { display: block; }
 </style>
-<link rel="stylesheet" href="/map-ui.css?v=492"><link rel="stylesheet" href="/pinetum-look.css?v=492">
+<link rel="stylesheet" href="/map-ui.css?v=493"><link rel="stylesheet" href="/pinetum-look.css?v=493">
 </head>
 <body class="boot">
 <a class="back" href="/" aria-label="Back">←</a>
@@ -843,7 +843,7 @@ body.onmap #sh #shb { padding: 0; line-height: 0; place-content: center; } body.
     <button id="fb" type="button" aria-expanded="false">Send feedback</button></div>
 </main>
 <section id="gd" hidden></section>
-<section id="mp" hidden><canvas id="mc" role="application" aria-label="Map"></canvas><div id="sb" aria-hidden="true" hidden><b></b><i></i></div>
+<section id="mp" hidden><canvas id="mc" role="application" aria-label="Map"></canvas><div id="l3" hidden></div><div id="sb" aria-hidden="true" hidden><b></b><i></i></div>
   <div class="mtop"><button id="fo" type="button" hidden></button></div><div id="bkw" hidden><div id="bkx" hidden></div></div><div id="ttl" hidden></div><button id="gtp" type="button" hidden></button>
   <div id="pk" hidden></div>
   <div id="plsay" role="status" hidden></div><div id="pl" hidden><div class="plp"><button id="plx" type="button" aria-label="Back">←</button><div><b id="plh"></b><em id="plr"></em><button id="plo" type="button" hidden>Put it back as it was</button><button id="plf" type="button" hidden>Shape it from the laser again</button></div><button id="plk0" type="button" aria-label="Smaller">−</button><button id="plk1" type="button" aria-label="Larger">+</button><button id="plg" type="button">I am under it</button><button id="pls" type="button">Done</button></div>
@@ -867,7 +867,7 @@ body.onmap #sh #shb { padding: 0; line-height: 0; place-content: center; } body.
   <div class="chips"><button id="fsh" type="button">Move</button><button id="fsv" type="button" hidden>Save</button><button id="fdel" type="button">Delete</button></div>
 </div></section>
 <section id="fl" hidden><div class="shb"><div class="sht"><button id="flb" type="button" aria-label="Back">←</button></div><ul id="fll"></ul></div></section>
-<div id="yl" hidden></div><nav id="nav" aria-label="Pinetum"><button type="button" data-n="find" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.4 15.4 5 5"/></svg><span>Find</span></button><button type="button" data-n="near" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2" class="f"/><circle cx="12" cy="12" r="7.5"/><path d="M12 2v2.5M12 19.500V22M2 12h2.500M19.500 12H22"/></svg><span>Near me</span></button><button type="button" data-n="new" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.500v15M4.500 12h15"/></svg><span>Add</span></button><button type="button" data-n="key" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>More</span></button></nav><button id="me" type="button" aria-label="Whole map" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button><a id="fm" href="/farm" hidden>Farm</a>
+<button type="button" id="l3n" aria-label="Look straight down, north at the top"><i></i></button><p id="l3h" hidden>Drag to turn it. Pinch to come closer.</p><div id="yb" aria-live="polite" hidden></div><div id="yl" hidden></div><nav id="nav" aria-label="Pinetum"><button type="button" data-n="find" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.4 15.4 5 5"/></svg><span>Find</span></button><button type="button" data-n="near" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2" class="f"/><circle cx="12" cy="12" r="7.5"/><path d="M12 2v2.5M12 19.500V22M2 12h2.500M19.500 12H22"/></svg><span>Near me</span></button><button type="button" data-n="new" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.500v15M4.500 12h15"/></svg><span>Add</span></button><button type="button" data-n="key" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>More</span></button></nav><button id="me" type="button" aria-label="Whole map" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button><a id="fm" href="/farm" hidden>Farm</a>
 <div id="lg" data-face="find" data-d="half" role="dialog" aria-labelledby="lgt" hidden><div class="lgh"><button id="lgk" type="button" aria-label="Back" hidden></button><b class="lgt" id="lgt"></b><button class="lgz" type="button" aria-label="Close"><i></i></button></div><div class="lgb"><div class="fc fk"><div id="lgc"></div></div>
   <div class="fc fd"><div id="lgq"></div><div id="fnr" hidden></div><div id="fnb"><div id="lkw"><button type="button" class="rw" data-t="lmk" aria-expanded="false"><svg class="lmi" style="background:#8A4B1F" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.500 5.500h15v8h-15zM12 13.500V20M8 9.500h8"/></svg><svg class="lmi" style="background:#14211A" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v14M20 5v14M4 8.500h16M4 15.500h16M4 15.500l16-7"/></svg><b>Signs, gates and landmarks</b></button><div id="lkl" hidden></div></div><div id="bkp"><div id="bkm" class="seg" role="group" aria-label="Sort by"></div><div id="bkc"></div><button id="bko" type="button" data-g="open" aria-pressed="false" hidden></button></div><div id="fnl"><button type="button" class="rw" data-t="all"><b>Every kind of tree, A to Z</b></button><button type="button" class="rw" data-t="ten" aria-expanded="false" hidden><b>Ten trees to look for</b></button><div id="tpl" hidden></div></div><p id="fnn"></p></div></div>
   <div class="fc fx"><div id="fxb"></div></div>
@@ -896,9 +896,9 @@ body.onmap #sh #shb { padding: 0; line-height: 0; place-content: center; } body.
   </div>
 </div></section>
 <script src="farm-air.js"></script><script src="pics.js"></script>
-<script src="map-walks.js?v=492"></script>
-<script src="map-face.js?v=492"></script>
-<script src="tree-art.js?v=492"></script>
-<script src="conifers.js?v=492"></script>
+<script src="map-walks.js?v=493"></script>
+<script src="map-face.js?v=493"></script>
+<script src="tree-art.js?v=493"></script>
+<script src="conifers.js?v=493"></script>
 </body>
 </html>

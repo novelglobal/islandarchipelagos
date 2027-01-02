@@ -22,6 +22,8 @@
 # the history: for those who come by the map, not by a search
 /pinetum-history
   X-Robots-Tag: noindex
+/pinetum-photos
+  X-Robots-Tag: noindex
 
 # the farm: its map is open, its records are under its own key; never indexed
 /farm

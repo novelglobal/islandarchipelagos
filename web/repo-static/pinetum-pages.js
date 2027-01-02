@@ -1,0 +1,14 @@
+/* THE HISTORY and THE OLD PHOTOS: a photograph pressed opens whole (pics.js), the hill then and now under one line, and the cone that grows */
+(function () { var B = [].slice.call(document.querySelectorAll('figure button')), L = B.map(function (b) { var i = b.firstElementChild, t = i.getAttribute('src'); return { s: b.dataset.f || t, t: t, c: b.nextElementSibling.textContent }; });
+  B.forEach(function (b, k) { b.addEventListener('click', function () { PICS.open(document.getElementById('pv'), L, k, { src: function (q) { return q.s; }, th: function (q) { return q.t; }, cap: function (q) { return q.c; } }); }); }); })();
+
+(function () { var d = document.querySelector('.ba div'); if (!d) return; var r = d.querySelector('input'), f = function () { d.style.setProperty('--x', r.value + '%'); r.setAttribute('aria-valuetext', r.value > 50 ? '1984' : '2026'); }; r.step = 0.1; r.addEventListener('input', f);
+  /* the line follows a finger from wherever it is put down */ d.addEventListener('pointerdown', function (e) { var b = d.getBoundingClientRect(); r.value = (e.clientX - b.left) / b.width * 100; f(); }); })();
+
+/* a picture of each tree to look for, as the map's own cards have it; with no signal the words stand alone */
+(function () { [].forEach.call(document.querySelectorAll('nav a[data-l]'), function (a) { fetch('https://en.wikipedia.org/api/rest_v1/page/summary/' + encodeURIComponent(a.dataset.l.replace(/ /g, '_')) + '?redirect=true').then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { var t = j && j.thumbnail && j.thumbnail.source; if (!t) return; t = t.replace('https://thumb.wikimedia.org/', 'https://upload.wikimedia.org/').split('?')[0]; var i = new Image(); i.alt = ''; i.onload = function () { a.insertBefore(i, a.firstChild); }; i.src = t; }).catch(function () {}); }); })();
+
+/* the cone: the player comes only where motion is welcome; without it the drawing stands still */
+(function () { var c = document.getElementById('cone'), a; if (!c) return; if (matchMedia('(prefers-reduced-motion: reduce)').matches) return; c.className = 'w'; var t = setTimeout(function () { if (!a) c.className = ''; }, 2500), s = document.createElement('script');
+  s.src = 'vendor/lottie_light.min.js'; s.onerror = function () { c.className = ''; }; s.onload = function () { if (c.className !== 'w') return; var d = document.createElement('span'), l = lottie.loadAnimation({ container: d, renderer: 'svg', loop: false, autoplay: false, path: 'pinetum-history/cone.json' }); c.appendChild(d); l.addEventListener('DOMLoaded', function () { if (c.className !== 'w') return; a = l; clearTimeout(t); c.className = 'p'; l.play(); }); l.addEventListener('data_failed', function () { c.className = ''; }); };
+  document.head.appendChild(s); c.addEventListener('click', function () { if (a) a.goToAndPlay(0, true); }); })();
