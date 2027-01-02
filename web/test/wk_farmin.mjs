@@ -1,0 +1,4 @@
+import { webkit, devices } from 'playwright';
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+export default async ({ log }) => { const b = await webkit.launch(); for (const age of [0, 5]) { const c = await b.newContext({ ...devices['iPhone 14 Pro'], viewport: { width: 402, height: 660 }, serviceWorkers: 'block' }), p = await c.newPage(); p.on('pageerror', e => log('ERR', e.message));
+  await p.goto('http://localhost:8099/old'); await p.evaluate(age => { if (age) localStorage.setItem('da.conifers.here.v1', JSON.stringify({ at: null, nr: 0, s: '', r: '', w: '', u: '', t: Date.now() - age * 36e5 })); sessionStorage.setItem('da.conifers.at', JSON.stringify([-39.87748, 175.96459, 6])); }, age); await p.goto('http://localhost:8099/pinetum?at=-39.87748,175.96459,6'); await sleep(7000); log('FARM', age + 'h', await p.evaluate(() => document.getElementById('mp').dataset.s)); await c.close(); } await b.close(); };

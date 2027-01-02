@@ -1,0 +1,8 @@
+import { createRequire } from 'module'; const sharp = createRequire(import.meta.url)('sharp');
+export default async ({ open, log, sleep }) => {
+  const big = p => async n => { const f = await p.screenshot(), j = await sharp(f).resize({ width: 786 }).jpeg({ quality: 78 }).toBuffer(), s = j.toString('base64'); for (let i = 0; i * 5600 < s.length; i++) console.log('GATE PIC ' + n + ' ' + i + ' ' + s.slice(i * 5600, i * 5600 + 5600)); };
+  const V = { width: 393, height: 700 };
+  { const h = await open('iPhone 14 Pro', { vp: V }), pic = big(h.p); await pic('1-first-screen'); await h.tap('#nav [data-n=find]'); await sleep(500); await pic('4-find'); await h.p.fill('#q', '9'); await sleep(500); await h.p.evaluate(() => [...document.querySelectorAll('#fnr button')].find(b => /Coast redwood/.test(b.textContent)).click()); await sleep(1800); await pic('2-tree-card'); log('T', await h.txt('#pk')); await h.tap('#pk [data-k=hist] summary'); await sleep(700); await pic('5-history'); await h.c.close(); }
+  { const h = await open('iPhone 14 Pro', { vp: V, geo: { latitude: -39.8784, longitude: 175.9652, accuracy: 4 } }), pic = big(h.p); await h.tap('#nav [data-n=near]'); await sleep(1500); for (let i = 1; i < 9; i++) { await h.c.setGeolocation({ latitude: -39.8784 + i * .00006, longitude: 175.9652 - i * .00004, accuracy: 4 + i % 3 }); await sleep(900); } await sleep(1200); await pic('3-walking'); await h.tap('.nrl li button'); await sleep(1500); await pic('6-from-near'); await h.c.close(); }
+  { const h = await open('Desktop Safari', { vp: { width: 1280, height: 800 } }), { p, pic } = h; await p.click('#nav [data-n=new]'); await sleep(500); await p.click('#neb [data-e=tree]'); await sleep(1200); await pic('d-add'); await h.c.close(); }
+};
