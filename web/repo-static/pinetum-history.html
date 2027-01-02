@@ -22,7 +22,7 @@ header { position: relative; background: var(--g); color: var(--c); padding: cal
 header > a { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; text-decoration: none; } header > a svg { width: 16px; height: 16px; }
 /* his own drawing of a cone, grown from the stem down one scale at a time */
 #cone { position: relative; display: block; width: min(54vw, 30vh, 300px); aspect-ratio: 680 / 1270; margin: 2px auto 22px; padding: 0; border: 0; background: none; } #cone > * { position: absolute; inset: 0; width: 100%; height: 100%; } #cone.w img, #cone.p img { visibility: hidden; }
-h1 { font: 400 31px/1.1 Ins, Georgia, serif; letter-spacing: -.005em; max-width: 15em; padding: 18px 0 26px; text-wrap: balance; }
+h1 { font: 400 31px/1.1 Ins, Georgia, serif; letter-spacing: -.005em; max-width: 15em; padding: 18px 0 26px; text-wrap: balance; } h1 span { display: block; }
 figure button { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; } figure img { display: block; width: 100%; height: auto; background: #D9DFD1; }
 figcaption { font-size: 13px; line-height: 1.4; }
 header figure { margin: 0 calc(var(--m) * -1); } header figcaption { padding: 10px var(--m) 18px; }
@@ -37,8 +37,8 @@ section figure { margin: 30px 0 0; } section figcaption { padding: 8px var(--m) 
 /* two trees to go to, as the labels on the trees are made */
 nav { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 32px var(--m) 0 0; } nav a { display: flex; flex-direction: column; aspect-ratio: 1; padding: 14px; background: var(--g); color: var(--c); text-decoration: none; } nav b { font: 400 27px/1 Ins, Georgia, serif; } nav i { font: italic 400 17px/1.2 Ins, Georgia, serif; padding-top: 6px; } nav span { margin-top: auto; font-size: 13px; }
 main > footer { margin: 46px var(--m) 0 var(--x); padding: 10px 0 calc(env(safe-area-inset-bottom) + 30px); border-top: 1px solid var(--g); font-size: 13px; line-height: 1.5; max-width: 40em; }
-@media (min-width: 760px) { :root { --m: 40px; --x: 30vw; } header { padding-left: var(--x); position: relative; } header > a { position: absolute; left: var(--m); } #cone { width: min(23vw, 36vh); margin: 0 0 28px; } h1, .big { font-size: 44px; } header figure { margin-left: 0; } header figcaption { padding-left: 0; }
-  section { display: block; max-width: 1180px; } section::before { width: calc(var(--x) * .2 + var(--w) * .7); } h2 { position: absolute; left: calc(var(--m) + 20px); } section > p:first-of-type { padding-top: 22px; } blockquote { font-size: 36px; } section figure { padding-right: var(--m); } nav { grid-template-columns: 240px 240px; } }
+@media (min-width: 760px) { :root { --m: 40px; --x: 30vw; } header { padding-left: var(--x); position: relative; } header > a { position: absolute; left: var(--m); } #cone { width: min(23vw, 36vh); margin: 0 0 28px -20px; } h1, .big { font-size: 44px; } header figure { margin-left: 0; } header figcaption { padding-left: 0; }
+  section { display: block; max-width: 1180px; } section::before { width: calc(var(--x) * .2 + var(--w) * .7); } h2 { position: absolute; left: calc(var(--m) + 20px); } section > p:first-of-type { padding-top: 22px; } blockquote { font-size: 36px; } section figure { padding-right: var(--m); } .two figure { padding-right: 0; } section:first-of-type::before { width: calc(var(--x) - var(--m)); } nav { grid-template-columns: 240px 240px; } }
 @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
 </style>
 </head>
@@ -46,7 +46,7 @@ main > footer { margin: 46px var(--m) 0 var(--x); padding: 10px 0 calc(env(safe-
 <header>
   <a href="/pinetum"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M10 2 4 8l6 6"/></svg>Map</a>
   <button type="button" id="cone" aria-label="A green cone. Press to see it grow again"><img src="pinetum-history/cone.webp" width="680" height="1270" alt=""></button>
-  <h1>Ian McKean set out to plant one acre of conifers. The pinetum now covers 14 hectares.</h1>
+  <h1>Ian McKean set out to plant one acre of conifers. <span>The pinetum now covers 14 hectares.</span></h1>
   <figure><button type="button"><img src="/pinetum-history/air.webp" width="1280" height="987" alt="The pinetum and its tracks seen from above"></button><figcaption>The pinetum from the air. The year is not known.</figcaption></figure>
 </header>
 <main>
