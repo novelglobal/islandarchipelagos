@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#2F4B38">
+<title>History of the Rawhiti J. D. (Ian) McKean Pinetum</title>
+<link rel="icon" href="pinetum-cone.svg">
+<style>
+/* two faces and four sizes: the serif for names, years and quotes, the sans for reading and for what is pressed */
+@font-face { font-family: Ins; font-display: swap; src: url(/vendor/instrument-serif.woff2) format('woff2'); }
+@font-face { font-family: Ins; font-style: italic; font-display: swap; src: url(/vendor/instrument-serif-italic.woff2) format('woff2'); }
+@font-face { font-family: Pop; font-weight: 400; font-display: swap; src: url(/vendor/fonts/poppins-latin-400-normal.woff2) format('woff2'); }
+:root { --g: #2F4B38; --c: #FBFAF1; --i: #14211A; --m: 22px; --x: 46px; }
+* { box-sizing: border-box; margin: 0; }
+html { -webkit-text-size-adjust: 100%; background: var(--g); }
+body { background: var(--c); color: var(--i); font: 400 16px/1.55 Pop, system-ui, sans-serif; overflow-x: hidden; }
+a { color: inherit; } button { font: inherit; color: inherit; }
+:is(a, button):focus-visible { outline: 2px solid #C8430C; outline-offset: 3px; }
+header { position: relative; background: var(--g); color: var(--c); padding: calc(env(safe-area-inset-top) + 14px) var(--m) 0; }
+header > a { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; text-decoration: none; } header > a svg { width: 16px; height: 16px; }
+/* his own drawing of a cone, grown from the stem down one scale at a time */
+#cone { position: relative; display: block; width: min(54vw, 30vh, 300px); aspect-ratio: 680 / 1270; margin: 2px auto 22px; padding: 0; border: 0; background: none; } #cone > * { position: absolute; inset: 0; width: 100%; height: 100%; } #cone.w img, #cone.p img { visibility: hidden; }
+h1 { font: 400 31px/1.1 Ins, Georgia, serif; letter-spacing: -.005em; max-width: 15em; padding: 18px 0 26px; text-wrap: balance; }
+figure button { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; } figure img { display: block; width: 100%; height: auto; background: #D9DFD1; }
+figcaption { font-size: 13px; line-height: 1.4; }
+header figure { margin: 0 calc(var(--m) * -1); } header figcaption { padding: 10px var(--m) 18px; }
+/* the years: one line down the page with its lines out, each longer than the last, as a conifer grows. The dot keeps your place */
+main { position: relative; padding: 0 0 20px; } .tr { position: absolute; left: var(--m); top: 0; bottom: 0; width: 1px; background: var(--g); } .tr i { position: sticky; top: 42vh; display: block; width: 11px; height: 11px; margin-left: -5px; border-radius: 50%; background: var(--g); box-shadow: 0 0 0 4px var(--c); }
+section { padding: 54px 0 0 var(--x); position: relative; } section::before { content: ''; position: absolute; left: var(--m); top: 54px; height: 1px; width: var(--w); background: var(--g); }
+h2 { font: 400 56px/1 Ins, Georgia, serif; letter-spacing: -.02em; padding-top: 12px; }
+section p { max-width: 34em; padding: 8px var(--m) 0 0; } section p + p { padding-top: 12px; }
+blockquote { font: italic 400 27px/1.16 Ins, Georgia, serif; max-width: 20em; padding: 26px var(--m) 0 0; text-wrap: pretty; } blockquote footer { font: 400 13px/1.4 Pop, system-ui, sans-serif; padding-top: 10px; }
+section figure { margin: 30px 0 0; } section figcaption { padding: 8px var(--m) 0 0; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding-right: var(--m); margin-top: 30px; } .two figure { margin: 0; } .two img { aspect-ratio: 4 / 5; object-fit: cover; } .two figcaption { padding-right: 0; }
+/* two trees to go to, as the labels on the trees are made */
+nav { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 32px var(--m) 0 0; } nav a { display: flex; flex-direction: column; aspect-ratio: 1; padding: 14px; background: var(--g); color: var(--c); text-decoration: none; } nav b { font: 400 27px/1 Ins, Georgia, serif; } nav i { font: italic 400 17px/1.2 Ins, Georgia, serif; padding-top: 6px; } nav span { margin-top: auto; font-size: 13px; }
+main > footer { margin: 46px var(--m) 0 var(--x); padding: 10px 0 calc(env(safe-area-inset-bottom) + 30px); border-top: 1px solid var(--g); font-size: 13px; line-height: 1.5; max-width: 40em; }
+@media (min-width: 760px) { :root { --m: 40px; --x: 30vw; } header { padding-left: var(--x); position: relative; } header > a { position: absolute; left: var(--m); } #cone { width: min(23vw, 36vh); margin: 0 0 28px; } h1, .big { font-size: 44px; } header figure { margin-left: 0; } header figcaption { padding-left: 0; }
+  section { display: block; max-width: 1180px; } section::before { width: calc(var(--x) * .2 + var(--w) * .7); } h2 { position: absolute; left: calc(var(--m) + 20px); } section > p:first-of-type { padding-top: 22px; } blockquote { font-size: 36px; } section figure { padding-right: var(--m); } nav { grid-template-columns: 240px 240px; } }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+</style>
+</head>
+<body>
+<header>
+  <a href="/pinetum"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M10 2 4 8l6 6"/></svg>Map</a>
+  <button type="button" id="cone" aria-label="A green cone. Press to see it grow again"><img src="pinetum-history/cone.webp" width="680" height="1270" alt=""></button>
+  <h1>Ian McKean set out to plant one acre of conifers. The pinetum now covers 14 hectares.</h1>
+  <figure><button type="button"><img src="/pinetum-history/air.webp" width="1280" height="987" alt="The pinetum and its tracks seen from above"></button><figcaption>The pinetum from the air. The year is not known.</figcaption></figure>
+</header>
+<main>
+  <div class="tr" aria-hidden="true"><i></i></div>
+  <section style="--w:34%">
+    <p>Rawhiti “Ian” McKean was born in 1917 and took over the family farm in 1946. His mother gave him his love of plants. In 1958 he planted the first redwoods, pines and spruces.</p>
+    <blockquote>“All I intended to do was plant one acre of big North American conifers.”<footer>Ian McKean in Farm Forestry, about 1997</footer></blockquote>
+    <p style="padding-top:26px">He raised many of the trees from seed. He swapped seed with growers around the world, and he travelled to see the trees in the wild.</p>
+    <div class="two"><figure><button type="button"><img loading="lazy" src="/pinetum-history/seed.webp" width="1280" height="1193" alt="A hand beside rows of conifer seedlings"></button><figcaption>Conifer seedlings</figcaption></figure><figure><button type="button"><img loading="lazy" src="/pinetum-history/cones.webp" width="1280" height="1234" alt="A branch of Korean fir with purple cones"></button><figcaption>Korean fir</figcaption></figure></div>
+    <figure><button type="button"><img loading="lazy" src="/pinetum-history/wind.webp" width="1280" height="1165" alt="A tree bent over by the wind, with mountains behind"></button><figcaption>A wind bent tree in the mountains</figcaption></figure>
+  </section>
+  <section style="--w:52%">
+    <h2>1998</h2>
+    <p>Ian McKean agreed to protect the land through the QEII National Trust. He died on 5 May 1998, aged 81.</p>
+    <blockquote>“He was planting right up until the end of his life, trees he knew he could not possibly live to see grow to their full height.”<footer>His wife in the Feilding Herald, April 2000</footer></blockquote>
+  </section>
+  <section style="--w:70%">
+    <h2>2000</h2>
+    <p>The pinetum opened on 31 March 2000. About 150 people came, and five young bristlecone pines were planted.</p>
+    <figure><button type="button"><img loading="lazy" src="/pinetum-history/gate.webp" width="1040" height="1280" alt="A visitor on the stile, with the gazebo on the hill"></button><figcaption>The way in on opening day</figcaption></figure>
+    <div class="two"><figure><button type="button"><img loading="lazy" src="/pinetum-history/gazebo.webp" width="1280" height="941" alt="The new gazebo"></button><figcaption>The gazebo</figcaption></figure><figure><button type="button"><img loading="lazy" src="/pinetum-history/pond.webp" width="981" height="1280" alt="The pond below the young trees"></button><figcaption>The pond</figcaption></figure></div>
+    <p style="padding-top:30px">The trees were mapped and numbered that year. That survey is the base of the map you use today.</p>
+    <figure><button type="button"><img loading="lazy" src="/pinetum-history/sketch.webp" width="1280" height="889" alt="A map of the pinetum drawn by hand"></button><figcaption>Map drawn by hand in May 2000</figcaption></figure>
+  </section>
+  <section style="--w:calc(100% - var(--m) * 2)">
+    <h2>Today</h2>
+    <p>Alexander Robertson, a grandchild of Ian McKean, is the farmer of the land and the main custodian of the pinetum. Lachlan Ian McKean, also a grandchild, developed this web experience.</p>
+    <nav aria-label="Trees on the map"><a href="/pinetum?t=bd41169"><b>Coast redwood</b><i>Sequoia sempervirens</i><span>See it on the map</span></a><a href="/pinetum?t=bb4e8068n1783"><b>Bristlecone pine</b><i>Pinus aristata</i><span>See it on the map</span></a></nav>
+  </section>
+  <footer>Photos from the family. Facts from the pinetum’s own notes, the Wanganui Chronicle, the Feilding Herald, Farm Forestry and the New Zealand Farm Forestry Association.</footer>
+</main>
+<div id="pv" hidden></div>
+<script src="/pics.js?v=488"></script>
+<script>
+(function () { var B = [].slice.call(document.querySelectorAll('figure button')), L = B.map(function (b) { var i = b.firstElementChild; return { s: i.getAttribute('src'), c: b.nextElementSibling.textContent }; });
+  B.forEach(function (b, k) { b.addEventListener('click', function () { PICS.open(document.getElementById('pv'), L, k, { src: function (q) { return q.s; }, th: function (q) { return q.s; }, cap: function (q) { return q.c; } }); }); }); })();
+
+/* the cone: the player comes only where motion is welcome; without it the drawing stands still */
+(function () { var c = document.getElementById('cone'), a; if (matchMedia('(prefers-reduced-motion: reduce)').matches) return; c.className = 'w'; var t = setTimeout(function () { if (!a) c.className = ''; }, 2500), s = document.createElement('script');
+  s.src = 'vendor/lottie_light.min.js'; s.onerror = function () { c.className = ''; }; s.onload = function () { if (c.className !== 'w') return; var d = document.createElement('span'), l = lottie.loadAnimation({ container: d, renderer: 'svg', loop: false, autoplay: false, path: 'pinetum-history/cone.json' }); c.appendChild(d); l.addEventListener('DOMLoaded', function () { if (c.className !== 'w') return; a = l; clearTimeout(t); c.className = 'p'; l.play(); }); l.addEventListener('data_failed', function () { c.className = ''; }); };
+  document.head.appendChild(s); c.addEventListener('click', function () { if (a) a.goToAndPlay(0, true); }); })();
+</script>
+</body>
+</html>
