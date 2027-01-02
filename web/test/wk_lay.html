@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#2F4B38">
+<title>Layout</title>
+<link rel="icon" href="/icon.svg">
+<style>
+/* two faces and four sizes: the serif for names, years and quotes, the sans for reading and for what is pressed */
+@font-face { font-family: Ins; font-display: swap; src: url(/vendor/instrument-serif.woff2) format('woff2'); }
+@font-face { font-family: Ins; font-style: italic; font-display: swap; src: url(/vendor/instrument-serif-italic.woff2) format('woff2'); }
+@font-face { font-family: Pop; font-weight: 400; font-display: swap; src: url(/vendor/fonts/poppins-latin-400-normal.woff2) format('woff2'); }
+:root { --g: #2F4B38; --c: #FBFAF1; --i: #14211A; --m: 22px; --x: 46px; }
+* { box-sizing: border-box; margin: 0; }
+html { -webkit-text-size-adjust: 100%; background: var(--g); }
+body { background: var(--c); color: var(--i); font: 400 16px/1.55 Pop, system-ui, sans-serif; overflow-x: hidden; }
+a { color: inherit; } button { font: inherit; color: inherit; }
+:is(a, button):focus-visible { outline: 2px solid #C8430C; outline-offset: 3px; }
+header { background: var(--g); color: var(--c); padding: calc(env(safe-area-inset-top) + 14px) var(--m) 0; }
+header > a { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; text-decoration: none; } header > a svg { width: 16px; height: 16px; }
+.y0 { display: block; margin: 34px 0 10px -3px; font: 400 clamp(118px, 36vw, 230px)/.78 Ins, Georgia, serif; letter-spacing: -.035em; }
+h1 { font: 400 31px/1.1 Ins, Georgia, serif; letter-spacing: -.005em; max-width: 15em; padding: 18px 0 26px; text-wrap: balance; }
+figure button { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; } figure img { display: block; width: 100%; height: auto; background: #D9DFD1; }
+figcaption { font-size: 13px; line-height: 1.4; }
+header figure { margin: 0 calc(var(--m) * -1); } header figcaption { padding: 10px var(--m) 18px; }
+/* the years: one line down the page with its lines out, each longer than the last, as a conifer grows. The dot keeps your place */
+main { position: relative; padding: 0 0 20px; } .tr { position: absolute; left: var(--m); top: 0; bottom: 0; width: 1px; background: var(--g); } .tr i { position: sticky; top: 42vh; display: block; width: 11px; height: 11px; margin-left: -5px; border-radius: 50%; background: var(--g); box-shadow: 0 0 0 4px var(--c); }
+section { padding: 54px 0 0 var(--x); position: relative; } section::before { content: ''; position: absolute; left: var(--m); top: 54px; height: 1px; width: var(--w); background: var(--g); }
+h2 { font: 400 56px/1 Ins, Georgia, serif; letter-spacing: -.02em; padding-top: 12px; }
+section p { max-width: 34em; padding: 8px var(--m) 0 0; } section p + p { padding-top: 12px; }
+blockquote { font: italic 400 27px/1.16 Ins, Georgia, serif; max-width: 20em; padding: 26px var(--m) 0 0; text-wrap: pretty; } blockquote footer { font: 400 13px/1.4 Pop, system-ui, sans-serif; padding-top: 10px; }
+section figure { margin: 30px 0 0; } section figcaption { padding: 8px var(--m) 0 0; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding-right: var(--m); margin-top: 30px; } .two figure { margin: 0; } .two img { aspect-ratio: 4 / 5; object-fit: cover; } .two figcaption { padding-right: 0; }
+/* two trees to go to, as the labels on the trees are made */
+nav { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 32px var(--m) 0 0; } nav a { display: flex; flex-direction: column; aspect-ratio: 1; padding: 14px; background: var(--g); color: var(--c); text-decoration: none; } nav b { font: 400 27px/1 Ins, Georgia, serif; } nav i { font: italic 400 17px/1.2 Ins, Georgia, serif; padding-top: 6px; } nav span { margin-top: auto; font-size: 13px; }
+main > footer { margin: 46px var(--m) 0 var(--x); padding: 10px 0 calc(env(safe-area-inset-bottom) + 30px); border-top: 1px solid var(--g); font-size: 13px; line-height: 1.5; max-width: 40em; }
+@media (min-width: 760px) { :root { --m: 40px; --x: 30vw; } header { padding-left: var(--x); position: relative; } header > a { position: absolute; left: var(--m); } .y0 { margin-top: 20px; } h1, .big { font-size: 44px; } header figure { margin-left: 0; } header figcaption { padding-left: 0; }
+  section { display: block; max-width: 1180px; } section::before { width: calc(var(--x) * .2 + var(--w) * .7); } h2 { position: absolute; left: calc(var(--m) + 20px); } section > p:first-of-type { padding-top: 22px; } blockquote { font-size: 36px; } section figure { padding-right: var(--m); } nav { grid-template-columns: 240px 240px; } }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+</style>
+</head>
+<body>
+<header>
+  <a href="/pinetum"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M10 2 4 8l6 6"/></svg>Sit</a>
+  <b class="y0">1958</b>
+  <h1>Sed Tempor sit sit sit ipsum sit esse sit laboris. Sit nostrud sed fugiat 14 laboris.</h1>
+  <figure><button type="button"><img alt="" width="1280" height="987" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1280' height='987'%3E%3Crect width='100%25' height='100%25' fill='%237D9465'/%3E%3C/svg%3E"></button><figcaption>Sed commodo aute sed sed. Sed nisi sit sed nulla.</figcaption></figure>
+</header>
+<main>
+  <div class="tr" aria-hidden="true"><i></i></div>
+  <section style="--w:34%">
+    <p>Commodo “Sed” Tempor sit duis sed 1917 sed esse amet sed cillum nisi sed 1946. Sed veniam nisi sit sed duis sit aliqua. Sed 1958 sed commodo sed irure commodo, ullam sed laboris.</p>
+    <blockquote>“Sed Sit nostrud sit sit sed dolor sit amet sit sit Magna Commodo nostrud.”<footer>Sed Aliqua sit Amet Nostrud, dolor 1997</footer></blockquote>
+    <p style="padding-top:26px">Sed fugiat aute sit sed lorem nisi amet. Sed nostrud elit nisi nostrud cillum sed ipsum, sed sit commodo sit sed sed ullam sed sed amet.</p>
+    <div class="two"><figure><button type="button"><img alt="" width="1280" height="1193" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1280' height='1193'%3E%3Crect width='100%25' height='100%25' fill='%23B9A98A'/%3E%3C/svg%3E"></button><figcaption>Laboris nostrud</figcaption></figure><figure><button type="button"><img alt="" width="1280" height="1234" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1280' height='1234'%3E%3Crect width='100%25' height='100%25' fill='%236F8E5A'/%3E%3C/svg%3E"></button><figcaption>Aliqua sit</figcaption></figure></div>
+    <figure><button type="button"><img alt="" width="1280" height="1165" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1280' height='1165'%3E%3Crect width='100%25' height='100%25' fill='%238FB3CF'/%3E%3C/svg%3E"></button><figcaption>Sit amet nisi amet sed sed laboris</figcaption></figure>
+  </section>
+  <section style="--w:52%">
+    <h2>1998</h2>
+    <p>Sit Cillum veniam sit laboris sed duis laboris sed Duis Commodo Magna. Sit nisi sit 5 Sed 1998, nisi 81.</p>
+    <blockquote>“Sit sit commodo dolor sed magna sit sed sit sit aute, ullam sit duis sed magna sed nostrud elit sed sed elit sed velit amet tempor.”<footer>Sed amet sit sed Nostrud Veniam, Ullam 2000</footer></blockquote>
+  </section>
+  <section style="--w:70%">
+    <h2>2000</h2>
+    <p>Sed laboris fugiat sed 31 Irure 2000. Irure 150 tempor nisi, sit amet nulla commodo dolor amet laboris.</p>
+    <figure><button type="button"><img alt="" width="1040" height="1280" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1040' height='1280'%3E%3Crect width='100%25' height='100%25' fill='%239DB07F'/%3E%3C/svg%3E"></button><figcaption>Sit sed sit sit nostrud sed</figcaption></figure>
+    <div class="two"><figure><button type="button"><img alt="" width="1280" height="941" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1280' height='941'%3E%3Crect width='100%25' height='100%25' fill='%23A99B82'/%3E%3C/svg%3E"></button><figcaption>Sit aliqua</figcaption></figure><figure><button type="button"><img alt="" width="981" height="1280" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='981' height='1280'%3E%3Crect width='100%25' height='100%25' fill='%237F9A70'/%3E%3C/svg%3E"></button><figcaption>Sed duis</figcaption></figure></div>
+    <p style="padding-top:30px">Sed magna elit tempor sit commodo elit elit. Elit aliqua sed sit aute sed sed sit sed sit nulla.</p>
+    <figure><button type="button"><img alt="" width="1280" height="889" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1280' height='889'%3E%3Crect width='100%25' height='100%25' fill='%23C9C6BC'/%3E%3C/svg%3E"></button><figcaption>Sed irure sit amet sed Sed 2000</figcaption></figure>
+  </section>
+  <section style="--w:calc(100% - var(--m) * 2)">
+    <h2>Irure</h2>
+    <p>Laboris Laboris, sed commodo sit Sed Veniam, sit sed aliqua sed sit esse sit sit amet commodo sit sed laboris. Nostrud Sed Aliqua, nisi sit nostrud, nostrud aute sed commodo.</p>
+    <nav aria-label="Trees on the map"><a href="/pinetum?t=bd41169"><b>Magna laboris</b><i>Nostrud commodo</i><span>Sed sed sit sed sed</span></a><a href="/pinetum?t=bb4e8068n1783"><b>Laboris esse</b><i>Nulla nostrud</i><span>Sit sit sed sed sed</span></a></nav>
+  </section>
+  <footer>Fugiat duis sed cillum. Nulla duis sed commodo sit nulla, sit Commodo Nostrud, sed Nostrud Cillum, Amet Commodo sit sit Sed Laboris Nisi Commodo Laboris.</footer>
+</main>
+<div id="pv" hidden></div>
+<script src="/pics.js?v=488"></script>
+<script>
+(function () { var B = [].slice.call(document.querySelectorAll('figure button')), L = B.map(function (b) { var i = b.firstElementChild; return { s: i.getAttribute('src'), c: b.nextElementSibling.textContent }; });
+  B.forEach(function (b, k) { b.addEventListener('click', function () { PICS.open(document.getElementById('pv'), L, k, { src: function (q) { return q.s; }, th: function (q) { return q.s; }, cap: function (q) { return q.c; } }); }); }); })();
+</script>
+</body>
+</html>

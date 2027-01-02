@@ -1,0 +1,15 @@
+export default async ({ open, log, sleep }) => { const V = { width: 390, height: 690 };
+  const at = s => `if (!sessionStorage.getItem('da.conifers.at')) sessionStorage.setItem('da.conifers.at', '${s}');`, adm = `localStorage.setItem('da.edit.v1', '"x"');`;
+  const run = async (tag, init, f, o = {}) => { try { const h = await open('iPhone 14 Pro', { vp: V, init, ...o }); await sleep(6500); const c = async (q, w = 1500) => { await h.p.evaluate(q => { const e = [...document.querySelectorAll(q)].find(e => e.getBoundingClientRect().height); if (!e) throw Error('no ' + q); e.click(); }, q); await sleep(w); }; await f(h, c); await h.c.close(); } catch (e) { log('BAD', tag, String(e).slice(0, 200)); } };
+  const say = async (h, n, q) => { await h.pic(n); log('TEXT', n, await h.txt(q)); };
+  await run('open', '', async (h, c) => { await say(h, 'a01-open', '#mp'); await c('#gtp', 2600); await say(h, 'a02-gate', '#pk'); await c('#pk [data-a=gwk]', 2000); await say(h, 'a03-walk', '#pk'); await c('#pk .wkl li:nth-child(6) .st', 1800); await h.pic('a04-gazebo'); });
+  for (const n of ['find', 'near', 'new', 'key']) await run(n, '', async (h, c) => { await c(`#nav [data-n=${n}]`, 1400); await say(h, 'b-' + n, '#lg'); });
+  for (const g of ['walks', 'kinds', 'guide', 'old', 'look', 'foot', 'photos', 'add']) await run(g, '', async (h, c) => { await c('#nav [data-n=key]', 1200); await c(`#lg [data-go=${g}]`, 1600); await say(h, 'c-' + g, '#lg, #sh, #am, body > div[role=dialog]'); });
+  await run('fb', '', async (h, c) => { await c('#nav [data-n=key]', 1200); await c('#lg [data-fb]', 1500); await say(h, 'c-feedback', '#lg'); });
+  const card = async (h, c, t) => { await sleep(1500); await h.p.touchscreen.tap(195, 345).catch(() => 0); await sleep(1800); await say(h, t, '#pk'); await h.p.evaluate(() => { const p = document.getElementById('pk'); p.dataset.d = 'full'; p.querySelectorAll('.cdb button[aria-expanded=false]').forEach(b => b.click()); }); await sleep(1200); await say(h, t + '-full', '#pk'); await h.p.evaluate(() => { const b = document.querySelector('#pk .cdb'); if (b) b.scrollTop = 9999; }); await sleep(500); await h.pic(t + '-end'); };
+  await run('tree', at('[-39.8785325,175.9653454,7]'), (h, c) => card(h, c, 'd-tree'));
+  await run('treeA', at('[-39.8785325,175.9653454,7]') + adm, (h, c) => card(h, c, 'e-admin'));
+  await run('small', '', async h => { await h.pic('f-320'); }, { vp: { width: 320, height: 520 } });
+  await run('water', at('[-39.87755,175.9671,5]'), async h => { await h.pic('g-water'); });
+  await run('wide', '', async (h, c) => { await h.pic('h-wide'); await c('#nav [data-n=key]', 1400); await h.pic('h-wide-more'); }, { vp: { width: 1280, height: 760 }, desk: 1 });
+};

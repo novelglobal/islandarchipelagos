@@ -1,0 +1,2 @@
+export default async ({ open, log, sleep }) => { const g = await open('iPhone 15 Pro', { vp: { width: 402, height: 660 }, wait: 6000 }), p = g.p; await g.tap('#nav [data-n="key"]'); await p.evaluate(() => document.querySelector('[data-v="hills"]').click()); await sleep(9000);
+  await p.evaluate(() => document.querySelector('#nav [data-n="new"]').click()); await sleep(1200); await p.locator('#lg button', { hasText: 'Add a tree' }).first().click(); await sleep(2500); log('add', await p.evaluate(() => document.body.className)); await g.pic('a'); };

@@ -1,0 +1,14 @@
+export default async ({ open, log, sleep }) => { const E = process.env.ENG === 'c' ? 'cr' : 'wk';
+  const init = `(() => { const all = [], ce = Document.prototype.createElement; Document.prototype.createElement = function (n, o) { const e = ce.call(this, n, o); if (String(n).toLowerCase() === 'canvas') all.push(new WeakRef(e)); return e; };
+   window.__mem = () => { let n = 0, a = 0; all.forEach(r => { const e = r.deref(); if (!e || !e.width) return; n++; a += e.width * e.height; }); return n + 'c ' + Math.round(a * 4 / 1e6) + 'MB'; };
+   const gc = HTMLCanvasElement.prototype.getContext; window.__nul = 0; HTMLCanvasElement.prototype.getContext = function (...a) { const g = gc.apply(this, a); if (!g) window.__nul++; return g; };
+   window.__fr = []; let l = performance.now(); const f = () => { const t = performance.now(); window.__fr.push(t - l); l = t; requestAnimationFrame(f); }; requestAnimationFrame(f); })();`;
+  const spots = [[-39.8785, 175.9655], 0, 1, 2, 3];
+  const h = await open(E === 'wk' ? 'iPhone 15 Pro' : 'Pixel 7', { init, hash: '#m' }), p = h.p;
+  await p.evaluate(() => { const cv = document.getElementById('mc'); window.__pt = (t, id, x, y) => cv.dispatchEvent(new PointerEvent(t, { pointerId: id, pointerType: 'touch', isPrimary: id === 11, clientX: x, clientY: y, bubbles: true, cancelable: true, buttons: t === 'pointerup' ? 0 : 1 }));
+    cv.setPointerCapture = () => {}; const nx = () => new Promise(r => requestAnimationFrame(r)); window.__pinch = async (x, y, a, b, n) => { __pt('pointerdown', 11, x, y - a); __pt('pointerdown', 12, x, y + a); for (let i = 1; i <= n; i++) { const d = a + (b - a) * i / n; __pt('pointermove', 11, x, y - d); __pt('pointermove', 12, x, y + d); await nx(); } __pt('pointerup', 12, x, y + b); __pt('pointerup', 11, x, y - b); };
+    window.__pan = async (dx, dy, n) => { __pt('pointerdown', 11, 200, 340); for (let i = 1; i <= n; i++) { __pt('pointermove', 11, 200 + dx * i / n, 340 + dy * i / n); await nx(); } __pt('pointerup', 11, 200 + dx, 340 + dy); }; });
+  const st = async n => { const r = await p.evaluate(() => { const f = window.__fr.splice(0), m = document.getElementById('mp').dataset; return ['s', (+m.s).toFixed(1), 'names', m.names, 'dots', m.marks, window.__mem(), 'null', window.__nul, 'worst', Math.round(Math.max(...f)), 'slow', f.filter(x => x > 50).length + '/' + f.length].join(' '); }); log('CLOSE', E, n, r); };
+  await st('open'); for (let i = 0; i < 7; i++) { await p.evaluate(() => window.__pinch(200, 340, 60, 110, 14)); await sleep(60); await st('pinch' + i); if (i > 2) { await h.pic(E + '-now' + i); } await sleep(1500); await st('still' + i); if (i > 2) await h.pic(E + '-s' + i); }
+  for (let i = 0; i < 6; i++) { await p.evaluate(i => window.__pan([-150, 0, 150, 150, 0, -150][i], [0, 250, 0, 0, 250, 250][i], 16), i); await sleep(80); await h.pic(E + '-pn' + i); await sleep(1400); await st('pan' + i); await h.pic(E + '-p' + i); }
+};
