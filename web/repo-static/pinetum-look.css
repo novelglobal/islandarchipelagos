@@ -18,3 +18,5 @@ html #ttl b, html #ttl.stay b { position: relative; padding-left: 22px; font: 40
 #pk.cd summary { font-weight: 400; font-size: 15.5px; } #pk.cd .cdl button, #pk.cd .cdl a { font-weight: 400; }
 #pk.cd .cdh > .tl { background: none; }
 @media (max-width: 350px) { html #ttl b, html #ttl.stay b { font-size: 18px; } #pk.cd .pki b { font-size: 24px; } }
+/* a path, tapped: its name, its length and More on one low card */
+#pk.wc { row-gap: 0; } #pk.wc .pki b { font: 400 25px/1.05 var(--ser); } #pk.wc .pki em { color: var(--ink); } #pk.wc:not(.all) .pka { grid-column: 2 / 4; grid-row: 1 / 3; align-self: center; justify-self: end; margin-right: 44px; } #pk.wc.all .pka { margin-top: 10px; }
